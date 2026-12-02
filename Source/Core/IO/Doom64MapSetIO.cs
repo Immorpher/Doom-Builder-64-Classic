@@ -66,8 +66,12 @@ namespace CodeImp.DoomBuilder.IO
 		public override int MaxThings { get { return int.MaxValue; } }
 		public override int MinTextureOffset { get { return short.MinValue; } }
 		public override int MaxTextureOffset { get { return short.MaxValue; } }
-		public override int VertexDecimals { get { return 0; } }
-		public override string DecimalsFormat { get { return "0"; } }
+		// VERTEXES is 16.16 fixed point, so vertices may sit between whole units (the original maps do this).
+		// 5 decimals is finer than 1/65536, so a read/snap/write cycle preserves the stored value.
+		public override int VertexDecimals { get { return 5; } }
+		// Things are stored as whole Int16 units
+		public override int ThingDecimals { get { return 0; } }
+		public override string DecimalsFormat { get { return "0.#####"; } }
 		public override bool HasLinedefTag { get { return true; } }
 		public override bool HasThingTag { get { return true; } }
 		public override bool HasCustomFields { get { return false; } }
@@ -235,6 +239,15 @@ namespace CodeImp.DoomBuilder.IO
             double r = Math.Round((double)value, MidpointRounding.AwayFromZero);
             if (r < short.MinValue) return short.MinValue;
             if (r > short.MaxValue) return short.MaxValue;
+            return (int)r;
+        }
+
+        // Converts a map coordinate to 16.16 fixed point, clamped to the Int32 range
+        private static int ToFixed16(float value)
+        {
+            double r = Math.Round((double)value * 65536.0, MidpointRounding.AwayFromZero);
+            if (r < int.MinValue) return int.MinValue;
+            if (r > int.MaxValue) return int.MaxValue;
             return (int)r;
         }
 
@@ -436,7 +449,8 @@ namespace CodeImp.DoomBuilder.IO
 			MemoryStream mem;
 			Dictionary<int, Vertex> link;
 			BinaryReader reader;
-			int num, i, x, y;
+			int num, i;
+			double x, y;
 			Vertex v;
 			
 			// Get the lump from wad file
@@ -456,8 +470,9 @@ namespace CodeImp.DoomBuilder.IO
 			for(i = 0; i < num; i++)
 			{
 				// Read properties from stream
-				x = (int)Math.Round(reader.ReadInt32() / 65536.0, MidpointRounding.AwayFromZero);
-				y = (int)Math.Round(reader.ReadInt32() / 65536.0, MidpointRounding.AwayFromZero);
+				// 16.16 fixed point; keep the fractional part
+				x = reader.ReadInt32() / 65536.0;
+				y = reader.ReadInt32() / 65536.0;
 
 				// Create new item
 				v = map.CreateVertex(new Vector2D((float)x, (float)y));
@@ -1024,8 +1039,8 @@ namespace CodeImp.DoomBuilder.IO
 			foreach(Vertex v in map.Vertices)
 			{
 				// Write properties to stream
-				writer.Write((Int32)(RoundToShort(v.Position.x) * 65536));
-				writer.Write((Int32)(RoundToShort(v.Position.y) * 65536));
+				writer.Write(ToFixed16(v.Position.x));
+				writer.Write(ToFixed16(v.Position.y));
 			}
 
 			// Find insert position and remove old lump

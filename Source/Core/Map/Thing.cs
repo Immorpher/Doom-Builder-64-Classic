@@ -395,9 +395,9 @@ namespace CodeImp.DoomBuilder.Map
 		public void SnapToAccuracy()
 		{
 			// Round the coordinates
-			Vector3D newpos = new Vector3D((float)Math.Round(pos.x, General.Map.FormatInterface.VertexDecimals),
-										   (float)Math.Round(pos.y, General.Map.FormatInterface.VertexDecimals),
-										   (float)Math.Round(pos.z, General.Map.FormatInterface.VertexDecimals));
+			Vector3D newpos = new Vector3D((float)Math.Round(pos.x, General.Map.FormatInterface.ThingDecimals),
+										   (float)Math.Round(pos.y, General.Map.FormatInterface.ThingDecimals),
+										   (float)Math.Round(pos.z, General.Map.FormatInterface.ThingDecimals));
 			this.Move(newpos);
 		}
 		

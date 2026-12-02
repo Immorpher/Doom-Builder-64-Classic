@@ -45,7 +45,7 @@ namespace CodeImp.DoomBuilder.Controls
 		{
 			// Vertex info
 			vertexinfo.Text = " Vertex " + v.Index + " ";
-			position.Text = v.Position.x.ToString("0.##") + ", " + v.Position.y.ToString("0.##");
+			position.Text = v.Position.x.ToString("0.###") + ", " + v.Position.y.ToString("0.###");
 			
 			// Show the whole thing
 			this.Show();

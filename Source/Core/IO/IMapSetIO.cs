@@ -34,6 +34,7 @@ namespace CodeImp.DoomBuilder.IO
 	{
 		int MaxSidedefs { get; }
 		int VertexDecimals { get; }
+		int ThingDecimals { get; }
 		string DecimalsFormat { get; }
 		int MaxVertices { get; }
 		int MaxLinedefs { get; }
