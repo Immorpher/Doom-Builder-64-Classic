@@ -103,7 +103,9 @@ namespace CodeImp.DoomBuilder.VisualModes
 		private List<Sidedef> cullingsidedefs = new List<Sidedef>();
 		private OcclusionLine[] occlusionprojected = new OcclusionLine[0];
 		private float[] occlusionbuffer;
-		private bool occlusionenabled = true;
+		// The occlusion emulation is not accurate enough yet: it can remove walls that the game still draws, which then show
+		// up as black gaps from some camera angles. It is off by default; set OcclusionEnabled to turn it back on.
+		private bool occlusionenabled = false;
 		
 		// Lines that were processed by the visibility culling (kept to reuse the collection)
 		private Dictionary<Linedef, Linedef> cullinglines = new Dictionary<Linedef, Linedef>(200);
