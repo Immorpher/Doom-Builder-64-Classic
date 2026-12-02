@@ -106,7 +106,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 			else
 			{
-				base.RenderPass = RenderPass.Solid;
+				// Flats with transparent pixels (grates) must show what is behind them
+				base.RenderPass = GetFlatRenderPass(base.Texture);
 			}
 
 			// A sky is never drawn as a plane by the engine, so keep it for picking only

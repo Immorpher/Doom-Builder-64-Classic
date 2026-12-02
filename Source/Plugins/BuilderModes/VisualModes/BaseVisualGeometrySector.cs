@@ -124,6 +124,18 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 		
+		// A flat with transparent pixels (a grate, for example) must not be drawn as a solid surface, because
+		// the transparent pixels would show up black. Partial transparency is alpha blended, while fully
+		// transparent pixels are alpha tested (the same as the middle textures). Until the image is loaded
+		// the surface is solid; it is set up again once the image has been loaded.
+		protected static RenderPass GetFlatRenderPass(ImageData texture)
+		{
+			if((texture != null) && texture.IsImageLoaded && texture.HasTransparency)
+				return texture.IsTranslucent ? RenderPass.Alpha : RenderPass.Mask;
+
+			return RenderPass.Solid;
+		}
+
 		// Processing
 		public virtual void OnProcess(double deltatime)
 		{

@@ -55,6 +55,7 @@ namespace CodeImp.DoomBuilder.Data
 		protected bool worldpanning;
 		protected bool usecolorcorrection;
 		private bool istranslucent;	// True when texture has partial transparency
+		private bool hastransparency;	// True when texture has any pixel that is not fully opaque
         private int palindex;   // villsa
 		protected bool palettebaked;	// True when the alternate thing palette was already applied at decode time
 
@@ -107,6 +108,9 @@ namespace CodeImp.DoomBuilder.Data
 
 		// True when texture has partial transparency
 		public bool IsTranslucent { get { return istranslucent; } }
+
+		// True when any pixel is not fully opaque (fully transparent pixels count, unlike IsTranslucent)
+		public bool HasTransparency { get { return hastransparency; } }
         public int PalIndex { get { return palindex; } set { palindex = value; } } // villsa
 		
 		#endregion
@@ -342,6 +346,7 @@ namespace CodeImp.DoomBuilder.Data
 
                     // Determine when texture has partial transparency
                     istranslucent = false;
+                    hastransparency = false;
                     try
                     {
                         BitmapData scandata = bitmap.LockBits(new Rectangle(0, 0, bitmap.Size.Width, bitmap.Size.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
@@ -349,6 +354,7 @@ namespace CodeImp.DoomBuilder.Data
                         int pixelcount = scandata.Width * scandata.Height;
                         for(int i = 0; i < pixelcount; i++)
                         {
+                            if(scanpixels[i].a < 255) hastransparency = true;
                             if((scanpixels[i].a > 0) && (scanpixels[i].a < 255))
                             {
                                 istranslucent = true;
@@ -361,6 +367,7 @@ namespace CodeImp.DoomBuilder.Data
                     {
                         General.ErrorLogger.Add(ErrorType.Warning, "Cannot scan image '" + name + "' for translucency.\n" + e.GetType().Name + ": " + e.Message);
                         istranslucent = false;
+                        hastransparency = false;
                     }
 
                     // This applies brightness correction on the image

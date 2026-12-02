@@ -92,6 +92,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 					setuponloadedtexture = s.LongCeilTexture;
 			}
 			
+			// Flats with transparent pixels (grates) must show what is behind them
+			base.RenderPass = GetFlatRenderPass(base.Texture);
+
 			// A sky is never drawn as a plane by the engine, so keep it for picking only
 			base.PickOnly = IsSkyFlat(s.CeilTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
