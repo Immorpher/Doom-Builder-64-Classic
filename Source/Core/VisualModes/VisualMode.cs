@@ -103,9 +103,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 		private List<Sidedef> cullingsidedefs = new List<Sidedef>();
 		private OcclusionLine[] occlusionprojected = new OcclusionLine[0];
 		private float[] occlusionbuffer;
-		// The occlusion emulation is not accurate enough yet: it can remove walls that the game still draws, which then show
-		// up as black gaps from some camera angles. It is off by default; set OcclusionEnabled to turn it back on.
-		private bool occlusionenabled = false;
+		private bool occlusionenabled = true;
 		
 		// Lines that were processed by the visibility culling (kept to reuse the collection)
 		private Dictionary<Linedef, Linedef> cullinglines = new Dictionary<Linedef, Linedef>(200);
@@ -545,6 +543,11 @@ namespace CodeImp.DoomBuilder.VisualModes
 			if(count == 0) return;
 			
 			Vector3D cam = General.Map.VisualCamera.Position;
+			
+			// The visual camera looks along (sin(AngleXY), -cos(AngleXY)), see Vector3D.FromAngleXYZ. That is not
+			// (cos, sin) as in the game, where the view angle is the real direction: AngleXY is the view direction
+			// plus 90 degrees. The projection below takes that into account, so the depth is along the view
+			// direction and x is the screen position, positive to the right.
 			float sin = (float)Math.Sin(General.Map.VisualCamera.AngleXY);
 			float cos = (float)Math.Cos(General.Map.VisualCamera.AngleXY);
 			float tanhalf = (float)Math.Tan(Angle2D.DegToRad((float)General.Settings.VisualFOV) * 0.5f);
@@ -565,8 +568,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 				Vector2D p2 = sd.Line.End.Position;
 				float dx1 = p1.x - cam.x, dy1 = p1.y - cam.y;
 				float dx2 = p2.x - cam.x, dy2 = p2.y - cam.y;
-				float x1 = dx1 * sin - dy1 * cos, y1 = dx1 * cos + dy1 * sin;
-				float x2 = dx2 * sin - dy2 * cos, y2 = dx2 * cos + dy2 * sin;
+				float x1 = -(dx1 * cos + dy1 * sin), y1 = dx1 * sin - dy1 * cos;
+				float x2 = -(dx2 * cos + dy2 * sin), y2 = dx2 * sin - dy2 * cos;
 				
 				if((y1 >= NEARCLIP) || (y2 >= NEARCLIP))
 				{
