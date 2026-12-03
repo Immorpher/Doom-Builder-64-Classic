@@ -445,8 +445,16 @@ namespace CodeImp.DoomBuilder.Data
 					memstream = new MemoryStream((img.Size.Width * img.Size.Height * 4) + 4096);
 					img.Save(memstream, ImageFormat.Bmp);
 					memstream.Seek(0, SeekOrigin.Begin);
+					
+					// Textures with holes (grates, fences) that are drawn alpha tested must not be mipmapped: averaging
+					// the holes into the solid parts lowers the alpha of the distant mip levels below the alpha test
+					// reference, so the whole surface would vanish at a distance. The N64 does not mipmap either.
+					// Partially translucent textures are alpha blended, which averages correctly, so they keep their mipmaps.
+					int levels = mipmaplevels;
+					if(hastransparency && !istranslucent) levels = 1;
+					
 					texture = Texture.FromStream(General.Map.Graphics.Device, memstream, (int)memstream.Length,
-									img.Size.Width, img.Size.Height, mipmaplevels, Usage.None, Format.Unknown,
+									img.Size.Width, img.Size.Height, levels, Usage.None, Format.Unknown,
 									Pool.Managed, General.Map.Graphics.PostFilter, General.Map.Graphics.MipGenerateFilter, 0);
 					memstream.Dispose();
 				}
