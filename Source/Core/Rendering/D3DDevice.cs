@@ -338,6 +338,23 @@ namespace CodeImp.DoomBuilder.Rendering
 			e.Cancel = true;
 		}
 		
+		// A 16 bit depth buffer is far too coarse for a near plane of 1 and a view distance of thousands of
+		// units: surfaces that are close together fight over the same depth value at a distance. Use at least 24 bits.
+		private Format ChooseDepthFormat(int adapter, Format adapterformat)
+		{
+			Format[] candidates = new Format[] { Format.D24S8, Format.D24X8, Format.D32, Format.D16 };
+			foreach(Format f in candidates)
+			{
+				try
+				{
+					if(d3d.CheckDepthStencilMatch(adapter, DeviceType.Hardware, adapterformat, adapterformat, f))
+						return f;
+				}
+				catch(Exception) { }
+			}
+			return Format.D16;
+		}
+		
 		// This creates present parameters
 		private PresentParameters CreatePresentParameters(int adapter)
 		{
@@ -355,7 +372,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			displaypp.BackBufferWidth = rendertarget.ClientSize.Width;
 			displaypp.BackBufferHeight = rendertarget.ClientSize.Height;
 			displaypp.EnableAutoDepthStencil = true;
-			displaypp.AutoDepthStencilFormat = Format.D16;
+			displaypp.AutoDepthStencilFormat = ChooseDepthFormat(adapter, currentmode.Format);
 			displaypp.Multisample = MultisampleType.None;
 			displaypp.PresentationInterval = PresentInterval.Immediate;
 
