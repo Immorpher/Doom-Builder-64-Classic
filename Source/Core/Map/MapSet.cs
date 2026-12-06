@@ -31,6 +31,7 @@ using CodeImp.DoomBuilder.Editing;
 using CodeImp.DoomBuilder.IO;
 using CodeImp.DoomBuilder.Types;
 using System.IO;
+using System.Threading;
 using CodeImp.DoomBuilder.Config;
 
 #endregion
@@ -1044,7 +1045,7 @@ namespace CodeImp.DoomBuilder.Map
 			// Update all sectors
 			if(dosectors)
 			{
-				foreach(Sector s in sectors) s.Triangulate();
+				TriangulateSectors();
 				
 				General.Map.CRenderer2D.Surfaces.AllocateBuffers();
 				
@@ -1054,6 +1055,55 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 		
+		// Only dirty sectors need CPU work. Keep surface updates on the calling thread.
+		private void TriangulateSectors()
+		{
+			List<Sector> pending = new List<Sector>();
+			foreach(Sector s in sectors) if(s.NeedsTriangulation) pending.Add(s);
+			int count = Math.Min(8, Math.Max(1, Environment.ProcessorCount - 1));
+			if(count == 1 || pending.Count < 32)
+			{
+				foreach(Sector s in pending) s.Triangulate();
+				return;
+			}
+
+			Sector.PreparedTriangulation[] results = new Sector.PreparedTriangulation[pending.Count];
+			int next = -1;
+			int failed = 0;
+			ThreadStart work = delegate
+			{
+				try
+				{
+					int i;
+					while((i = Interlocked.Increment(ref next)) < pending.Count)
+						results[i] = pending[i].PrepareTriangulation();
+				}
+				catch(Exception) { Interlocked.Exchange(ref failed, 1); }
+			};
+			List<Thread> workers = new List<Thread>(count - 1);
+			try
+			{
+				for(int i = 1; i < count; i++)
+				{
+					Thread worker = new Thread(work);
+					worker.IsBackground = true;
+					worker.Start();
+					workers.Add(worker);
+				}
+				work();
+			}
+			catch(Exception) { Interlocked.Exchange(ref failed, 1); }
+			finally { foreach(Thread worker in workers) worker.Join(); }
+
+			// No partial results are published on failure.
+			if(failed != 0)
+			{
+				foreach(Sector s in pending) s.Triangulate();
+				return;
+			}
+			for(int i = 0; i < pending.Count; i++) pending[i].ApplyTriangulation(results[i]);
+		}
+
 		/// <summary>
 		/// This updates the cache of all elements that is required after a configuration or settings change.
 		/// </summary>

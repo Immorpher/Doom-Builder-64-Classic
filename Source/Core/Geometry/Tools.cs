@@ -730,11 +730,13 @@ namespace CodeImp.DoomBuilder.Geometry
 		// This finds the ideal label positions for a sector
 		public static List<LabelPositionInfo> FindLabelPositions(Sector s)
 		{
+			return FindLabelPositions(s.Triangles);
+		}
+
+		internal static List<LabelPositionInfo> FindLabelPositions(Triangulation triangles)
+		{
 			List<LabelPositionInfo> positions = new List<LabelPositionInfo>(2);
 			int islandoffset = 0;
-			
-			// Do we have a triangulation?
-			Triangulation triangles = s.Triangles;
 			if(triangles != null)
 			{
 				// Go for all islands
@@ -843,7 +845,7 @@ namespace CodeImp.DoomBuilder.Geometry
 			else
 			{
 				// No triangulation was made. FAIL!
-				General.Fail("No triangulation exists for sector " + s + " Triangulation is required to create label positions for a sector.");
+				General.Fail("No triangulation exists. Triangulation is required to create label positions for a sector.");
 			}
 			
 			// Done

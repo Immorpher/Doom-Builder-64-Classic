@@ -322,29 +322,39 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 		
-		// This triangulates the sector geometry
+		// CPU-only preparation; map topology must remain unchanged until workers join.
+		internal bool NeedsTriangulation { get { return updateneeded && (triangulationneeded || triangles == null); } }
+
+		internal sealed class PreparedTriangulation
+		{
+			internal Triangulation Triangles;
+			internal System.Collections.ObjectModel.ReadOnlyCollection<LabelPositionInfo> Labels;
+		}
+
+		internal PreparedTriangulation PrepareTriangulation()
+		{
+			PreparedTriangulation result = new PreparedTriangulation();
+			result.Triangles = Triangulation.Create(this);
+			result.Labels = Array.AsReadOnly<LabelPositionInfo>(Tools.FindLabelPositions(result.Triangles).ToArray());
+			return result;
+		}
+
+		// Publish only on the editor thread: surface allocation is not thread safe.
+		internal void ApplyTriangulation(PreparedTriangulation result)
+		{
+			triangles = result.Triangles;
+			labels = result.Labels;
+			triangulationneeded = false;
+			updateneeded = true;
+			if(triangles.Vertices.Count != surfaceentries.totalvertices)
+				General.Map.CRenderer2D.Surfaces.FreeSurfaces(surfaceentries);
+		}
+
 		internal void Triangulate()
 		{
-			if(updateneeded)
-			{
-				// Triangulate again?
-				if(triangulationneeded || (triangles == null))
-				{
-					// Triangulate sector
-					triangles = Triangulation.Create(this);
-					triangulationneeded = false;
-					updateneeded = true;
-					
-					// Make label positions
-					labels = Array.AsReadOnly<LabelPositionInfo>(Tools.FindLabelPositions(this).ToArray());
-
-                    // Number of vertices changed?
-                    if(triangles.Vertices.Count != surfaceentries.totalvertices)
-                        General.Map.CRenderer2D.Surfaces.FreeSurfaces(surfaceentries);
-                }
-			}
+			if(NeedsTriangulation) ApplyTriangulation(PrepareTriangulation());
 		}
-		
+
 		// This makes new vertices as well as floor and ceiling surfaces
 		internal void CreateSurfaces()
 		{
