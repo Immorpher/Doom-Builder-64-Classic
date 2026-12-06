@@ -472,7 +472,7 @@ namespace CodeImp.DoomBuilder.Data
 		}
 
 		// This draws a preview
-		public virtual void DrawPreview(Graphics target, Point targetpos)
+		public virtual void DrawPreview(Graphics target, Point targetpos, float scale = 1f)
 		{
 			lock(this)
 			{
@@ -480,21 +480,21 @@ namespace CodeImp.DoomBuilder.Data
 				if(!loadfailed && (previewstate == ImageLoadState.Ready))
 				{
 					// Draw preview
-					General.Map.Data.Previews.DrawPreview(previewindex, target, targetpos);
+					General.Map.Data.Previews.DrawPreview(previewindex, target, targetpos, scale);
 				}
 				// Loading failed?
 				else if(loadfailed)
 				{
 					// Draw error bitmap
-					targetpos = new Point(targetpos.X + ((General.Map.Data.Previews.MaxImageWidth - Properties.Resources.Hourglass.Width) >> 1),
-										  targetpos.Y + ((General.Map.Data.Previews.MaxImageHeight - Properties.Resources.Hourglass.Height) >> 1));
+					targetpos = new Point(targetpos.X + (int)Math.Round((General.Map.Data.Previews.MaxImageWidth * scale - Properties.Resources.Hourglass.Width) / 2),
+										  targetpos.Y + (int)Math.Round((General.Map.Data.Previews.MaxImageHeight * scale - Properties.Resources.Hourglass.Height) / 2));
 					target.DrawImageUnscaled(Properties.Resources.Failed, targetpos);
 				}
 				else
 				{
 					// Draw loading bitmap
-					targetpos = new Point(targetpos.X + ((General.Map.Data.Previews.MaxImageWidth - Properties.Resources.Hourglass.Width) >> 1),
-										  targetpos.Y + ((General.Map.Data.Previews.MaxImageHeight - Properties.Resources.Hourglass.Height) >> 1));
+					targetpos = new Point(targetpos.X + (int)Math.Round((General.Map.Data.Previews.MaxImageWidth * scale - Properties.Resources.Hourglass.Width) / 2),
+										  targetpos.Y + (int)Math.Round((General.Map.Data.Previews.MaxImageHeight * scale - Properties.Resources.Hourglass.Height) / 2));
 					target.DrawImageUnscaled(Properties.Resources.Hourglass, targetpos);
 				}
 			}

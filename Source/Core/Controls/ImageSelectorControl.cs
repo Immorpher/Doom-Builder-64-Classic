@@ -37,6 +37,41 @@ using System.Drawing.Drawing2D;
 
 namespace CodeImp.DoomBuilder.Controls
 {
+	// Preview panel: draw the original image at the current client size, without filtering.
+	public class PixelPreviewPanel : Panel
+	{
+		public PixelPreviewPanel()
+		{
+			SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer, true);
+		}
+
+		protected override void OnPaintBackground(PaintEventArgs e)
+		{
+			e.Graphics.Clear(BackColor);
+			// Paint the frame in client coordinates so DPI scaling cannot hide it.
+			ControlPaint.DrawBorder3D(e.Graphics, ClientRectangle, Border3DStyle.Sunken);
+			int inset = 2 + Math.Max(2, (int)Math.Round(2 * e.Graphics.DpiX / 96f));
+			Rectangle area = ClientRectangle;
+			area.Inflate(-inset, -inset);
+			Image image = BackgroundImage;
+			if(image == null || area.Width <= 0 || area.Height <= 0) return;
+			float scale = Math.Min((float)area.Width / image.Width,
+				(float)area.Height / image.Height);
+			int width = Math.Max(1, (int)Math.Round(image.Width * scale));
+			int height = Math.Max(1, (int)Math.Round(image.Height * scale));
+			Rectangle dest = new Rectangle(area.X + (area.Width - width) / 2,
+				area.Y + (area.Height - height) / 2, width, height);
+			GraphicsState state = e.Graphics.Save();
+			try
+			{
+				e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+				e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
+				e.Graphics.DrawImage(image, dest, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel);
+			}
+			finally { e.Graphics.Restore(state); }
+		}
+	}
+
 	/// <summary>
 	/// Abstract control that provides a list of images.
 	/// </summary>
@@ -83,9 +118,11 @@ namespace CodeImp.DoomBuilder.Controls
 		// When resized
 		private void ImageSelectorControl_Resize(object sender, EventArgs e)
 		{
-			// Fixed size
-			preview.Width = this.ClientSize.Width;
-			preview.Height = this.ClientSize.Height - name.Height - 4;
+			// Fit a square preview without changing the outer selector bounds.
+			int gap = 4;
+			int side = Math.Max(0, Math.Min(ClientSize.Width, ClientSize.Height - name.Height - gap));
+			preview.SetBounds((ClientSize.Width - side) / 2,
+				Math.Max(0, ClientSize.Height - name.Height - gap - side), side, side);
 			name.Width = this.ClientSize.Width;
 			name.Top = this.ClientSize.Height - name.Height;
 		}

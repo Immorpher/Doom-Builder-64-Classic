@@ -12,6 +12,7 @@
     <AssemblyName>Builder</AssemblyName>
     <StartupObject>CodeImp.DoomBuilder.General</StartupObject>
     <ApplicationIcon>Resources\DB2.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Win32Resource>
     </Win32Resource>
     <RunPostBuildEvent>Always</RunPostBuildEvent>

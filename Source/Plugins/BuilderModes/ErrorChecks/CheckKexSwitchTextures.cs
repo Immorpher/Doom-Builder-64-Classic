@@ -26,7 +26,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 {
 	// Doom 64 only. Predicts the KEX Doom 64 problem where a switch texture is paired with the wrong
 	// texture, or where a repeatable switch never returns to its original texture. See KexSwitchRules.
-	[ErrorChecker("Check KEX Doom 64 switch textures", true, 40)]
+	[ErrorChecker("Check KEX switch textures", true, 40)]
 	public class CheckKexSwitchTextures : ErrorChecker
 	{
 		#region ================== Constants

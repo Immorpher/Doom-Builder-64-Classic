@@ -87,8 +87,14 @@ namespace CodeImp.DoomBuilder.Controls
 		// Resized
 		private void ActionSelectorControl_Resize(object sender, EventArgs e)
 		{
-			list.Width = ClientRectangle.Width - list.Left;
-			ClientSize = new Size(ClientSize.Width, list.Height);
+			if(numberpanel == null || number == null || list == null) return;
+			list.Width = Math.Max(1, ClientRectangle.Width - list.Left);
+			int height = Math.Max(list.Height, number.PreferredHeight + numberpanel.Height - numberpanel.ClientSize.Height + 2);
+			numberpanel.Height = height;
+			number.Height = number.PreferredHeight;
+			number.Top = Math.Max(0, (numberpanel.ClientSize.Height - number.Height) / 2);
+			number.Width = Math.Max(1, numberpanel.ClientSize.Width - number.Left * 2);
+			if(ClientSize.Height != height) ClientSize = new Size(ClientSize.Width, height);
 		}
 
 		// Layout change

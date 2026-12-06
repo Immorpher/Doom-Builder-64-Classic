@@ -300,6 +300,15 @@ namespace CodeImp.DoomBuilder.Windows
 		// Tab changes
 		private void tabs_SelectedIndexChanged(object sender, EventArgs e)
 		{
+			if(tabs.SelectedTab == tabkeys)
+			{
+				int width = listactions.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 2;
+				if(width > 0)
+				{
+					columncontrolaction.Width = width * 3 / 5;
+					columncontrolkey.Width = width - columncontrolaction.Width;
+				}
+			}
 			// Enable/disable stuff with tabs
 			if(tabs.SelectedTab != tabkeys) this.AcceptButton = apply; else this.AcceptButton = null;
 			if(tabs.SelectedTab != tabkeys) this.CancelButton = cancel; else this.CancelButton = null;

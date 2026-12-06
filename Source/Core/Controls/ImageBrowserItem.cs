@@ -96,10 +96,13 @@ namespace CodeImp.DoomBuilder.Controls
 			g.PixelOffsetMode = PixelOffsetMode.None;
 
 			// Determine coordinates
+			float scale = g.DpiX / 96f;
+			int previewwidth = (int)Math.Round(General.Map.Data.Previews.MaxImageWidth * scale);
+			int previewheight = (int)Math.Round(General.Map.Data.Previews.MaxImageHeight * scale);
 			SizeF textsize = g.MeasureString(this.Text, this.ListView.Font, bounds.Width * 2);
-			Rectangle imagerect = new Rectangle(bounds.Left + ((bounds.Width - General.Map.Data.Previews.MaxImageWidth) >> 1),
-				bounds.Top + ((bounds.Height - General.Map.Data.Previews.MaxImageHeight - (int)textsize.Height) >> 1),
-				General.Map.Data.Previews.MaxImageWidth, General.Map.Data.Previews.MaxImageHeight);
+			Rectangle imagerect = new Rectangle(bounds.Left + ((bounds.Width - previewwidth) >> 1),
+				bounds.Top + ((bounds.Height - previewheight - (int)textsize.Height) >> 1),
+				previewwidth, previewheight);
 			PointF textpos = new PointF(bounds.Left + ((float)bounds.Width - textsize.Width) * 0.5f, bounds.Bottom - textsize.Height - 2);
 
 			// Determine colors
@@ -120,7 +123,7 @@ namespace CodeImp.DoomBuilder.Controls
 
 			// Draw!
 			g.FillRectangle(backcolor, bounds);
-			icon.DrawPreview(g, imagerect.Location);
+			icon.DrawPreview(g, imagerect.Location, scale);
 			g.DrawString(this.Text, this.ListView.Font, forecolor, textpos);
 		}
 

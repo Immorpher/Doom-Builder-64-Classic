@@ -194,7 +194,7 @@ namespace CodeImp.DoomBuilder.Data
 		#region ================== Public Methods
 
 		// This draws a preview centered in a target
-		internal void DrawPreview(int previewindex, Graphics target, Point targetpos)
+		internal void DrawPreview(int previewindex, Graphics target, Point targetpos, float scale = 1f)
 		{
 			Bitmap image;
 
@@ -202,13 +202,16 @@ namespace CodeImp.DoomBuilder.Data
 			lock(images) { image = images[previewindex]; }
 
 			// Adjust offset for the size of the preview image
-			targetpos.X += (maxpreviewwidth - image.Width) >> 1;
-			targetpos.Y += (maxpreviewheight - image.Height) >> 1;
+			targetpos.X += (int)Math.Round((maxpreviewwidth - image.Width) * scale / 2);
+			targetpos.Y += (int)Math.Round((maxpreviewheight - image.Height) * scale / 2);
 			
 			// Draw from atlas to target
 			lock(image)
 			{
-				target.DrawImageUnscaled(image, targetpos.X, targetpos.Y);
+				if(scale == 1f) target.DrawImageUnscaled(image, targetpos.X, targetpos.Y);
+				else target.DrawImage(image, new Rectangle(targetpos.X, targetpos.Y,
+					Math.Max(1, (int)Math.Round(image.Width * scale)), Math.Max(1, (int)Math.Round(image.Height * scale))),
+					0, 0, image.Width, image.Height, GraphicsUnit.Pixel);
 			}
 		}
 

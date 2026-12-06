@@ -39,6 +39,8 @@ namespace CodeImp.DoomBuilder.Windows
 		{
 			// Initialize
 			InitializeComponent();
+			// Fit the selector to the actual scaled browse button position.
+			action.Width = Math.Max(1, browseaction.Left - action.Left - browseaction.Margin.Left);
 			
 			// Fill flags list
 			foreach(KeyValuePair<string, string> lf in General.Map.Config.LinedefFlags)

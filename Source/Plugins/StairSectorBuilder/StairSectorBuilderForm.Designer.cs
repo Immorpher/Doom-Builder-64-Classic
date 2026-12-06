@@ -164,7 +164,7 @@
 			this.numberofsectors.ButtonStep = 1;
 			this.numberofsectors.Location = new System.Drawing.Point(112, 17);
 			this.numberofsectors.Name = "numberofsectors";
-			this.numberofsectors.Size = new System.Drawing.Size(56, 24);
+			this.numberofsectors.Size = new System.Drawing.Size(72, 24);
 			this.numberofsectors.StepValues = null;
 			this.numberofsectors.TabIndex = 1;
 			this.numberofsectors.WhenTextChanged += new System.EventHandler(this.numberofsectors_WhenTextChanged);
@@ -226,7 +226,7 @@
 			this.spacing.ButtonStep = 8;
 			this.spacing.Location = new System.Drawing.Point(81, 33);
 			this.spacing.Name = "spacing";
-			this.spacing.Size = new System.Drawing.Size(56, 24);
+			this.spacing.Size = new System.Drawing.Size(72, 24);
 			this.spacing.StepValues = null;
 			this.spacing.TabIndex = 5;
 			this.spacing.WhenTextChanged += new System.EventHandler(this.spacing_WhenTextChanged);
@@ -319,7 +319,7 @@
 			this.sectordepth.ButtonStep = 8;
 			this.sectordepth.Location = new System.Drawing.Point(81, 3);
 			this.sectordepth.Name = "sectordepth";
-			this.sectordepth.Size = new System.Drawing.Size(56, 24);
+			this.sectordepth.Size = new System.Drawing.Size(72, 24);
 			this.sectordepth.StepValues = null;
 			this.sectordepth.TabIndex = 1;
 			this.sectordepth.WhenTextChanged += new System.EventHandler(this.sectordepth_WhenTextChanged);
@@ -380,7 +380,7 @@
 			this.autocurveoutervertexmultiplier.ButtonStep = 1;
 			this.autocurveoutervertexmultiplier.Location = new System.Drawing.Point(128, 72);
 			this.autocurveoutervertexmultiplier.Name = "autocurveoutervertexmultiplier";
-			this.autocurveoutervertexmultiplier.Size = new System.Drawing.Size(56, 24);
+			this.autocurveoutervertexmultiplier.Size = new System.Drawing.Size(72, 24);
 			this.autocurveoutervertexmultiplier.StepValues = null;
 			this.autocurveoutervertexmultiplier.TabIndex = 9;
 			this.autocurveoutervertexmultiplier.WhenTextChanged += new System.EventHandler(this.autocurveoutervertexmultiplier_WhenTextChanged);
@@ -393,7 +393,7 @@
 			this.autocurveinnervertexmultiplier.ButtonStep = 1;
 			this.autocurveinnervertexmultiplier.Location = new System.Drawing.Point(128, 45);
 			this.autocurveinnervertexmultiplier.Name = "autocurveinnervertexmultiplier";
-			this.autocurveinnervertexmultiplier.Size = new System.Drawing.Size(56, 24);
+			this.autocurveinnervertexmultiplier.Size = new System.Drawing.Size(72, 24);
 			this.autocurveinnervertexmultiplier.StepValues = null;
 			this.autocurveinnervertexmultiplier.TabIndex = 8;
 			this.autocurveinnervertexmultiplier.WhenTextChanged += new System.EventHandler(this.autocurveinnervertexmultiplier_WhenTextChanged);
@@ -465,7 +465,7 @@
 			this.splineoutervertexmultiplier.ButtonStep = 1;
 			this.splineoutervertexmultiplier.Location = new System.Drawing.Point(128, 72);
 			this.splineoutervertexmultiplier.Name = "splineoutervertexmultiplier";
-			this.splineoutervertexmultiplier.Size = new System.Drawing.Size(56, 24);
+			this.splineoutervertexmultiplier.Size = new System.Drawing.Size(72, 24);
 			this.splineoutervertexmultiplier.StepValues = null;
 			this.splineoutervertexmultiplier.TabIndex = 9;
 			this.splineoutervertexmultiplier.WhenTextChanged += new System.EventHandler(this.splineoutervertexmultiplier_WhenTextChanged);
@@ -478,7 +478,7 @@
 			this.splineinnervertexmultiplier.ButtonStep = 1;
 			this.splineinnervertexmultiplier.Location = new System.Drawing.Point(128, 45);
 			this.splineinnervertexmultiplier.Name = "splineinnervertexmultiplier";
-			this.splineinnervertexmultiplier.Size = new System.Drawing.Size(56, 24);
+			this.splineinnervertexmultiplier.Size = new System.Drawing.Size(72, 24);
 			this.splineinnervertexmultiplier.StepValues = null;
 			this.splineinnervertexmultiplier.TabIndex = 8;
 			this.splineinnervertexmultiplier.WhenTextChanged += new System.EventHandler(this.splineinnervertexmultiplier_WhenTextChanged);
@@ -509,7 +509,7 @@
 			this.numberofcontrolpoints.ButtonStep = 1;
 			this.numberofcontrolpoints.Location = new System.Drawing.Point(128, 99);
 			this.numberofcontrolpoints.Name = "numberofcontrolpoints";
-			this.numberofcontrolpoints.Size = new System.Drawing.Size(56, 24);
+			this.numberofcontrolpoints.Size = new System.Drawing.Size(72, 24);
 			this.numberofcontrolpoints.StepValues = null;
 			this.numberofcontrolpoints.TabIndex = 3;
 			this.numberofcontrolpoints.WhenTextChanged += new System.EventHandler(this.numberofcontrolpoints_WhenTextChanged);
@@ -536,16 +536,16 @@
 			// floorflattexture
 			// 
 			this.floorflattexture.Enabled = false;
-			this.floorflattexture.Location = new System.Drawing.Point(8, 23);
+			this.floorflattexture.Location = new System.Drawing.Point(8, 29);
 			this.floorflattexture.Name = "floorflattexture";
-			this.floorflattexture.Size = new System.Drawing.Size(90, 127);
+			this.floorflattexture.Size = new System.Drawing.Size(90, 121);
 			this.floorflattexture.TabIndex = 1;
 			this.floorflattexture.TextureName = "";
 			// 
 			// floorflat
 			// 
 			this.floorflat.AutoSize = true;
-			this.floorflat.Location = new System.Drawing.Point(9, -1);
+			this.floorflat.Location = new System.Drawing.Point(5, 8);
 			this.floorflat.Name = "floorflat";
 			this.floorflat.Size = new System.Drawing.Size(68, 18);
 			this.floorflat.TabIndex = 0;
@@ -556,7 +556,7 @@
 			// ceilingflat
 			// 
 			this.ceilingflat.AutoSize = true;
-			this.ceilingflat.Location = new System.Drawing.Point(9, -1);
+			this.ceilingflat.Location = new System.Drawing.Point(5, 8);
 			this.ceilingflat.Name = "ceilingflat";
 			this.ceilingflat.Size = new System.Drawing.Size(75, 18);
 			this.ceilingflat.TabIndex = 0;
@@ -577,9 +577,9 @@
 			// ceilingflattexture
 			// 
 			this.ceilingflattexture.Enabled = false;
-			this.ceilingflattexture.Location = new System.Drawing.Point(8, 23);
+			this.ceilingflattexture.Location = new System.Drawing.Point(8, 29);
 			this.ceilingflattexture.Name = "ceilingflattexture";
-			this.ceilingflattexture.Size = new System.Drawing.Size(90, 127);
+			this.ceilingflattexture.Size = new System.Drawing.Size(90, 121);
 			this.ceilingflattexture.TabIndex = 2;
 			this.ceilingflattexture.TextureName = "";
 			// 
@@ -599,12 +599,12 @@
 			this.groupBox6.Size = new System.Drawing.Size(110, 134);
 			this.groupBox6.TabIndex = 13;
 			this.groupBox6.TabStop = false;
-			this.groupBox6.Text = "c";
+			this.groupBox6.Text = "";
 			// 
 			// label14
 			// 
 			this.label14.AutoSize = true;
-			this.label14.Location = new System.Drawing.Point(4, 53);
+			this.label14.Location = new System.Drawing.Point(4, 59);
 			this.label14.Name = "label14";
 			this.label14.Size = new System.Drawing.Size(32, 14);
 			this.label14.TabIndex = 17;
@@ -616,7 +616,7 @@
 			this.floorbase.AllowNegative = true;
 			this.floorbase.AllowRelative = false;
 			this.floorbase.ButtonStep = 8;
-			this.floorbase.Location = new System.Drawing.Point(45, 48);
+			this.floorbase.Location = new System.Drawing.Point(45, 54);
 			this.floorbase.Name = "floorbase";
 			this.floorbase.Size = new System.Drawing.Size(56, 24);
 			this.floorbase.StepValues = null;
@@ -628,7 +628,7 @@
 			this.floorheightmodification.AutoSize = true;
 			this.floorheightmodification.Checked = true;
 			this.floorheightmodification.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.floorheightmodification.Location = new System.Drawing.Point(9, -1);
+			this.floorheightmodification.Location = new System.Drawing.Point(5, 8);
 			this.floorheightmodification.Name = "floorheightmodification";
 			this.floorheightmodification.Size = new System.Drawing.Size(82, 18);
 			this.floorheightmodification.TabIndex = 14;
@@ -678,7 +678,7 @@
 			this.floorheightmod.AllowNegative = true;
 			this.floorheightmod.AllowRelative = false;
 			this.floorheightmod.ButtonStep = 8;
-			this.floorheightmod.Location = new System.Drawing.Point(45, 22);
+			this.floorheightmod.Location = new System.Drawing.Point(45, 28);
 			this.floorheightmod.Name = "floorheightmod";
 			this.floorheightmod.Size = new System.Drawing.Size(56, 24);
 			this.floorheightmod.StepValues = null;
@@ -688,7 +688,7 @@
 			// label
 			// 
 			this.label.AutoSize = true;
-			this.label.Location = new System.Drawing.Point(4, 27);
+			this.label.Location = new System.Drawing.Point(4, 33);
 			this.label.Name = "label";
 			this.label.Size = new System.Drawing.Size(39, 14);
 			this.label.TabIndex = 2;
@@ -699,7 +699,7 @@
 			this.groupBox7.Controls.Add(this.lowerunpegged);
 			this.groupBox7.Controls.Add(this.lowertexturetexture);
 			this.groupBox7.Controls.Add(this.lowertexture);
-			this.groupBox7.Location = new System.Drawing.Point(456, 342);
+			this.groupBox7.Location = new System.Drawing.Point(456, 343);
 			this.groupBox7.Name = "groupBox7";
 			this.groupBox7.Size = new System.Drawing.Size(105, 183);
 			this.groupBox7.TabIndex = 14;
@@ -719,10 +719,10 @@
 			// 
 			// lowertexturetexture
 			// 
-			this.lowertexturetexture.Location = new System.Drawing.Point(8, 23);
+			this.lowertexturetexture.Location = new System.Drawing.Point(8, 29);
 			this.lowertexturetexture.Name = "lowertexturetexture";
 			this.lowertexturetexture.Required = false;
-			this.lowertexturetexture.Size = new System.Drawing.Size(90, 127);
+			this.lowertexturetexture.Size = new System.Drawing.Size(90, 121);
 			this.lowertexturetexture.TabIndex = 2;
 			this.lowertexturetexture.TextureName = "";
 			// 
@@ -731,7 +731,7 @@
 			this.lowertexture.AutoSize = true;
 			this.lowertexture.Checked = true;
 			this.lowertexture.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.lowertexture.Location = new System.Drawing.Point(9, -1);
+			this.lowertexture.Location = new System.Drawing.Point(5, 8);
 			this.lowertexture.Name = "lowertexture";
 			this.lowertexture.Size = new System.Drawing.Size(95, 18);
 			this.lowertexture.TabIndex = 0;
@@ -764,10 +764,10 @@
 			// 
 			// uppertexturetexture
 			// 
-			this.uppertexturetexture.Location = new System.Drawing.Point(8, 23);
+			this.uppertexturetexture.Location = new System.Drawing.Point(8, 29);
 			this.uppertexturetexture.Name = "uppertexturetexture";
 			this.uppertexturetexture.Required = false;
-			this.uppertexturetexture.Size = new System.Drawing.Size(90, 127);
+			this.uppertexturetexture.Size = new System.Drawing.Size(90, 121);
 			this.uppertexturetexture.TabIndex = 1;
 			this.uppertexturetexture.TextureName = "";
 			// 
@@ -776,7 +776,7 @@
 			this.uppertexture.AutoSize = true;
 			this.uppertexture.Checked = true;
 			this.uppertexture.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.uppertexture.Location = new System.Drawing.Point(9, -1);
+			this.uppertexture.Location = new System.Drawing.Point(5, 8);
 			this.uppertexture.Name = "uppertexture";
 			this.uppertexture.Size = new System.Drawing.Size(92, 18);
 			this.uppertexture.TabIndex = 0;
@@ -826,7 +826,7 @@
 			this.ceilingheightmod.AllowNegative = true;
 			this.ceilingheightmod.AllowRelative = false;
 			this.ceilingheightmod.ButtonStep = 8;
-			this.ceilingheightmod.Location = new System.Drawing.Point(45, 22);
+			this.ceilingheightmod.Location = new System.Drawing.Point(45, 28);
 			this.ceilingheightmod.Name = "ceilingheightmod";
 			this.ceilingheightmod.Size = new System.Drawing.Size(56, 24);
 			this.ceilingheightmod.StepValues = null;
@@ -836,7 +836,7 @@
 			// label2
 			// 
 			this.label2.AutoSize = true;
-			this.label2.Location = new System.Drawing.Point(4, 27);
+			this.label2.Location = new System.Drawing.Point(4, 33);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(39, 14);
 			this.label2.TabIndex = 19;
@@ -858,12 +858,12 @@
 			this.groupBox9.Size = new System.Drawing.Size(110, 134);
 			this.groupBox9.TabIndex = 18;
 			this.groupBox9.TabStop = false;
-			this.groupBox9.Text = "c";
+			this.groupBox9.Text = "";
 			// 
 			// label15
 			// 
 			this.label15.AutoSize = true;
-			this.label15.Location = new System.Drawing.Point(4, 53);
+			this.label15.Location = new System.Drawing.Point(4, 59);
 			this.label15.Name = "label15";
 			this.label15.Size = new System.Drawing.Size(32, 14);
 			this.label15.TabIndex = 27;
@@ -875,7 +875,7 @@
 			this.ceilingbase.AllowNegative = true;
 			this.ceilingbase.AllowRelative = false;
 			this.ceilingbase.ButtonStep = 8;
-			this.ceilingbase.Location = new System.Drawing.Point(45, 48);
+			this.ceilingbase.Location = new System.Drawing.Point(45, 54);
 			this.ceilingbase.Name = "ceilingbase";
 			this.ceilingbase.Size = new System.Drawing.Size(56, 24);
 			this.ceilingbase.StepValues = null;
@@ -887,7 +887,7 @@
 			this.ceilingheightmodification.AutoSize = true;
 			this.ceilingheightmodification.Checked = true;
 			this.ceilingheightmodification.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.ceilingheightmodification.Location = new System.Drawing.Point(9, -1);
+			this.ceilingheightmodification.Location = new System.Drawing.Point(5, 8);
 			this.ceilingheightmodification.Name = "ceilingheightmodification";
 			this.ceilingheightmodification.Size = new System.Drawing.Size(89, 18);
 			this.ceilingheightmodification.TabIndex = 14;
@@ -983,17 +983,17 @@
 			// middletexturetexture
 			// 
 			this.middletexturetexture.Enabled = false;
-			this.middletexturetexture.Location = new System.Drawing.Point(8, 23);
+			this.middletexturetexture.Location = new System.Drawing.Point(8, 29);
 			this.middletexturetexture.Name = "middletexturetexture";
 			this.middletexturetexture.Required = false;
-			this.middletexturetexture.Size = new System.Drawing.Size(90, 127);
+			this.middletexturetexture.Size = new System.Drawing.Size(90, 121);
 			this.middletexturetexture.TabIndex = 2;
 			this.middletexturetexture.TextureName = "";
 			// 
 			// middletexture
 			// 
 			this.middletexture.AutoSize = true;
-			this.middletexture.Location = new System.Drawing.Point(9, -1);
+			this.middletexture.Location = new System.Drawing.Point(5, 8);
 			this.middletexture.Name = "middletexture";
 			this.middletexture.Size = new System.Drawing.Size(93, 18);
 			this.middletexture.TabIndex = 0;

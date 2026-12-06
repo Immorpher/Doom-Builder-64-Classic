@@ -396,8 +396,59 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			DoRedrawDisplay();
 		}
 
+		// The native scrollbar can lose its arrows when its height is less than
+		// two DPI-scaled scrollbar buttons. Keep its value-change logic, but
+		// use compact arrow buttons in this dialog only.
+		private static void FixStairSpinner(ButtonsNumericTextbox field)
+		{
+			VScrollBar scroll = field.Controls.OfType<VScrollBar>().FirstOrDefault();
+			if(scroll == null) return;
+
+			Button up = new Button { TabStop = false, Margin = Padding.Empty };
+			Button down = new Button { TabStop = false, Margin = Padding.Empty };
+			up.AccessibleName = "Increase " + field.Name;
+			down.AccessibleName = "Decrease " + field.Name;
+			up.Paint += delegate(object sender, PaintEventArgs e) {
+				ControlPaint.DrawScrollButton(e.Graphics, up.ClientRectangle, ScrollButton.Up,
+					up.Enabled ? ButtonState.Normal : ButtonState.Inactive);
+			};
+			down.Paint += delegate(object sender, PaintEventArgs e) {
+				ControlPaint.DrawScrollButton(e.Graphics, down.ClientRectangle, ScrollButton.Down,
+					down.Enabled ? ButtonState.Normal : ButtonState.Inactive);
+			};
+			up.Click += delegate { if(scroll.Enabled) scroll.Value -= 1; };
+			down.Click += delegate { if(scroll.Enabled) scroll.Value += 1; };
+			EventHandler update = delegate {
+				Rectangle r = scroll.Bounds;
+				int half = r.Height / 2;
+				up.SetBounds(r.X, r.Y, r.Width, half);
+				down.SetBounds(r.X, r.Y + half, r.Width, r.Height - half);
+				up.Enabled = down.Enabled = scroll.Enabled;
+			};
+			field.Controls.Add(up);
+			field.Controls.Add(down);
+			up.BringToFront();
+			down.BringToFront();
+			scroll.Visible = false;
+			scroll.SizeChanged += update;
+			scroll.LocationChanged += update;
+			scroll.EnabledChanged += update;
+			update(null, EventArgs.Empty);
+		}
+
 		private void StairSectorBuilderForm_Load(object sender, EventArgs e)
 		{
+			foreach(ButtonsNumericTextbox field in new[] { numberofsectors, sectordepth, spacing,
+				autocurveinnervertexmultiplier, autocurveoutervertexmultiplier,
+				splineinnervertexmultiplier, splineoutervertexmultiplier, numberofcontrolpoints,
+				floorheightmod, ceilingheightmod, floorbase, ceilingbase })
+				FixStairSpinner(field);
+
+			// Fit both prefab columns to the actual DPI-scaled list width.
+			int width = Math.Max(0, prefabs.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4);
+			columnHeader1.Width = width * 2 / 3;
+			columnHeader2.Width = width - columnHeader1.Width;
+
 			// Set up the texture and flat selectors (autocomplete, name length, right-click to clear)
 			floorflattexture.Initialize();
 			ceilingflattexture.Initialize();

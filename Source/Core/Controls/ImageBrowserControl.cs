@@ -103,7 +103,38 @@ namespace CodeImp.DoomBuilder.Controls
 
 			// Size of preview images
 			if(General.Map != null)
-				list.TileSize = new Size(General.Map.Data.Previews.MaxImageWidth + 26, General.Map.Data.Previews.MaxImageHeight + 26);
+				{
+				using(Graphics g = list.CreateGraphics())
+				{
+					float scale = g.DpiX / 96f;
+					list.TileSize = new Size((int)Math.Ceiling((General.Map.Data.Previews.MaxImageWidth + 26) * scale),
+						(int)Math.Ceiling((General.Map.Data.Previews.MaxImageHeight + 26) * scale));
+				}
+			}
+		}
+
+		protected override void OnLoad(EventArgs e)
+		{
+			base.OnLoad(e);
+			if(!DesignMode) ApplySettings();
+			LayoutSearchPanel();
+		}
+
+		private void LayoutSearchPanel()
+		{
+			if(splitter == null || objectname == null || label == null || texturesize == null || texturesizelabel == null || splitter.Panel2Collapsed) return;
+			int padding = Math.Max(4, objectname.PreferredHeight / 4);
+			int height = Math.Max(objectname.PreferredHeight, label.PreferredHeight) + padding * 2;
+			int distance = splitter.ClientSize.Height - splitter.SplitterWidth - height;
+			if(distance < splitter.Panel1MinSize || height < splitter.Panel2MinSize) return;
+			if(splitter.SplitterDistance != distance) splitter.SplitterDistance = distance;
+			objectname.Top = (height - objectname.Height) / 2;
+			label.Top = (height - label.Height) / 2;
+			objectname.Left = label.Right + label.Margin.Right + objectname.Margin.Left;
+			texturesizelabel.Top = (height - texturesizelabel.Height) / 2;
+			texturesize.Top = (height - texturesize.Height) / 2;
+			texturesizelabel.Left = objectname.Right + padding * 2;
+			texturesize.Left = texturesizelabel.Right + padding;
 		}
 
 		// This cleans everything up
@@ -221,6 +252,7 @@ namespace CodeImp.DoomBuilder.Controls
 		// Control is resized
 		private void ImageBrowserControl_Resize(object sender, EventArgs e)
 		{
+			LayoutSearchPanel();
 			UpdateTextureSizeLabel();
 		}
 

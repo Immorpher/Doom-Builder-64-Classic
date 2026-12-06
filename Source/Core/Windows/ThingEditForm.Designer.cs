@@ -37,7 +37,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.angle = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.heightlabel = new System.Windows.Forms.Label();
 			this.anglecontrol = new CodeImp.DoomBuilder.Controls.AngleControl();
-			this.spritetex = new System.Windows.Forms.Panel();
+			this.spritetex = new CodeImp.DoomBuilder.Controls.PixelPreviewPanel();
 			this.settingsgroup = new System.Windows.Forms.GroupBox();
 			this.flags = new CodeImp.DoomBuilder.Controls.CheckboxArrayControl();
 			this.groupBox3 = new System.Windows.Forms.GroupBox();
@@ -163,10 +163,10 @@ namespace CodeImp.DoomBuilder.Windows
 			this.spritetex.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.spritetex.BackColor = System.Drawing.SystemColors.AppWorkspace;
 			this.spritetex.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom;
-			this.spritetex.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+			this.spritetex.BorderStyle = System.Windows.Forms.BorderStyle.None;
 			this.spritetex.Location = new System.Drawing.Point(298, 279);
 			this.spritetex.Name = "spritetex";
-			this.spritetex.Size = new System.Drawing.Size(104, 100);
+			this.spritetex.Size = new System.Drawing.Size(100, 100);
 			this.spritetex.TabIndex = 22;
 			// 
 			// settingsgroup

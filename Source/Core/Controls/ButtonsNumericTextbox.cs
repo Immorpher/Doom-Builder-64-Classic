@@ -93,10 +93,15 @@ namespace CodeImp.DoomBuilder.Controls
 		// Control resizes
 		private void ClickableNumericTextbox_Resize(object sender, EventArgs e)
 		{
-			buttons.Height = textbox.Height + 4;
-			textbox.Width = ClientRectangle.Width - buttons.Width - 2;
+			if(textbox == null || buttons == null) return;
+			textbox.Height = textbox.PreferredHeight;
+			buttons.Height = textbox.Height + 2 * Math.Max(2, textbox.Top);
+			textbox.Width = Math.Max(1, ClientRectangle.Width - buttons.Width - 2);
 			buttons.Left = textbox.Width + 2;
-			this.Height = buttons.Height;
+			if(this.Height != buttons.Height) this.Height = buttons.Height;
+			// Keep the textbox within the client area without changing the outer layout.
+			int top = Math.Max(0, (ClientSize.Height - textbox.Height) / 2);
+			if(textbox.Top > top) textbox.Top = top;
 		}
 		
 		// Text in textbox changes

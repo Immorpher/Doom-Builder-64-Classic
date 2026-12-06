@@ -29,7 +29,7 @@ namespace CodeImp.DoomBuilder.Controls
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.preview = new System.Windows.Forms.Panel();
+			this.preview = new CodeImp.DoomBuilder.Controls.PixelPreviewPanel();
 			this.name = new CodeImp.DoomBuilder.Controls.AutoSelectTextbox();
 			this.SuspendLayout();
 			// 
@@ -37,7 +37,7 @@ namespace CodeImp.DoomBuilder.Controls
 			// 
 			this.preview.BackColor = System.Drawing.SystemColors.AppWorkspace;
 			this.preview.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom;
-			this.preview.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+			this.preview.BorderStyle = System.Windows.Forms.BorderStyle.None;
 			this.preview.Location = new System.Drawing.Point(0, 0);
 			this.preview.Name = "preview";
 			this.preview.Size = new System.Drawing.Size(68, 60);

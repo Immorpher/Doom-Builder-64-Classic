@@ -53,6 +53,8 @@ namespace CodeImp.DoomBuilder.Windows
 		{
 			// Initialize
 			InitializeComponent();
+			// Fit the selector to the actual scaled browse button position.
+			effect.Width = Math.Max(1, browseeffect.Left - effect.Left - browseeffect.Margin.Left);
 
             color = new PixelColor(255, 255, 255, 255);
             initialcolor = new PixelColor[Sector.NUM_COLORS];
@@ -78,7 +80,7 @@ namespace CodeImp.DoomBuilder.Windows
 
                 brightness.Hide();
                 label9.Hide();
-                groupeffect.Height = 64;
+                groupeffect.Height = Math.Max(effect.Bottom, browseeffect.Bottom) + browseeffect.Margin.Bottom + browseeffect.Height / 2;
             }
 			
 			// Initialize image selectors
@@ -109,6 +111,19 @@ namespace CodeImp.DoomBuilder.Windows
 			cancel.Top = apply.Top = this.ClientSize.Height - 10 - cancel.Height;
 		}
 		
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            // Align the lighting tag fields after WinForms has completed DPI scaling.
+            ButtonsNumericTextbox[] tags = { ceilingcolortag, topcolortag, thingcolortag, lowercolortag, floorcolortag };
+            Button[] tagbuttons = { ceilingcolornewtag, topcolornewtag, thingcolornewtag, lowercolornewtag, floorcolornewtag };
+            for(int i = 0; i < tags.Length; i++)
+            {
+                tags[i].Top = tagbuttons[i].Top + (tagbuttons[i].Height - tags[i].Height) / 2;
+                tags[i].BringToFront();
+            }
+        }
+
 		// This sets up the form to edit the given sectors
 		public void Setup(ICollection<Sector> sectors)
 		{

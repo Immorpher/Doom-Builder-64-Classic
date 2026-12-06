@@ -67,6 +67,15 @@ namespace CodeImp.DoomBuilder.Controls
 
 		#endregion
 
+		protected override void OnLoad(EventArgs e)
+		{
+			base.OnLoad(e);
+			int height = Math.Max(addresource.PreferredSize.Height, editresource.PreferredSize.Height) + 4;
+			int distance = splitContainer1.ClientSize.Height - splitContainer1.SplitterWidth - height;
+			if(distance >= splitContainer1.Panel1MinSize && height >= splitContainer1.Panel2MinSize)
+				splitContainer1.SplitterDistance = distance;
+		}
+
 		#region ================== Methods
 
 		// This gets the icon index for a resource location type

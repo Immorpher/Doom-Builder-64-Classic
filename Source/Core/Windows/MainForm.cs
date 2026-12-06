@@ -216,6 +216,7 @@ namespace CodeImp.DoomBuilder.Windows
 			
 			// Fetch pointer
 			windowptr = base.Handle;
+            InitializeToolbarDpi();
 			
 			// Make array for view modes
 			viewmodesbuttons = new ToolStripButton[Renderer2D.NUM_VIEW_MODES];
@@ -502,6 +503,42 @@ namespace CodeImp.DoomBuilder.Windows
 				}
 			}
 		}
+
+
+        private int toolbarIconSize = 16;
+        private readonly HashSet<Image> scaledToolbarImages = new HashSet<Image>();
+
+        // Scale original pixel art once, without ToolStrip's interpolated resizing.
+        private void ScaleToolbarIcon(ToolStripItem item)
+        {
+            if(toolbarIconSize == 16 || item.Image == null || scaledToolbarImages.Contains(item.Image)) return;
+            Image source = item.Image;
+            int width = Math.Max(1, (int)Math.Round(source.Width * toolbarIconSize / 16.0));
+            int height = Math.Max(1, (int)Math.Round(source.Height * toolbarIconSize / 16.0));
+            Bitmap scaled = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using(Graphics g = Graphics.FromImage(scaled))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                g.DrawImage(source, new Rectangle(0, 0, width, height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel);
+            }
+            scaledToolbarImages.Add(scaled);
+            item.Image = scaled;
+            item.ImageScaling = ToolStripItemImageScaling.None;
+            item.Disposed += delegate { scaledToolbarImages.Remove(scaled); scaled.Dispose(); };
+        }
+
+        private void InitializeToolbarDpi()
+        {
+            using(Graphics g = CreateGraphics())
+                toolbarIconSize = Math.Max(16, (int)Math.Round(16 * g.DpiX / 96.0));
+            if(toolbarIconSize == 16) return;
+            toolbar.ImageScalingSize = modestoolbar.ImageScalingSize = new Size(toolbarIconSize, toolbarIconSize);
+            foreach(ToolStripItem item in toolbar.Items) ScaleToolbarIcon(item);
+            toolbar.Height = Math.Max(toolbar.Height, toolbarIconSize + 9);
+            modestoolbar.Width = Math.Max(modestoolbar.Width, toolbarIconSize + 11);
+        }
 
 		// Window is loaded
 		private void MainForm_Load(object sender, EventArgs e)
@@ -1580,6 +1617,8 @@ namespace CodeImp.DoomBuilder.Windows
 			// Put all toolbar buttons back in the toolbar, so they can be found by the code below
 			RestoreToolbarItems();
 
+			ScaleToolbarIcon(button);
+
 			// Fix tags to full action names
 			ToolStripItemCollection items = new ToolStripItemCollection(toolbar, new ToolStripItem[0]);
 			items.Add(button);
@@ -1692,6 +1731,7 @@ namespace CodeImp.DoomBuilder.Windows
 		// This adds an item to the editing modes buttons
 		private void AddModeBarItem(ToolStripItem item)
 		{
+			ScaleToolbarIcon(item);
 			modebaritems.Add(item);
 			LayoutModeBar();
 		}
