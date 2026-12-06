@@ -64,7 +64,7 @@ namespace CodeImp.DoomBuilder.Data
 		#region ================== Methods
 
 		private static readonly object lumpreadlock = new object();
-		private static uint[] crctable;
+		private static volatile uint[] crctable;
 
 		// CRC32 as used by PNG chunks
 		private static uint PngCrc(byte[] data, int offset, int length)
@@ -140,10 +140,9 @@ namespace CodeImp.DoomBuilder.Data
 			byte[] membytes;
 
 			// Leave when already loaded
-			if(this.IsImageLoaded) return;
-
 			lock(this)
 			{
+				if(this.IsImageLoaded) return;
 				// Get the lump data stream
 				lumpdata = General.Map.Data.GetSpriteData(Name);
 				if(lumpdata != null)

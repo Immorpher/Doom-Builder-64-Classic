@@ -63,6 +63,9 @@ namespace CodeImp.DoomBuilder
 		internal static extern int SendMessage(IntPtr hwnd, uint Msg, int wParam, int lParam);
 
 		[DllImport("user32.dll", SetLastError = true)]
+		internal static extern bool PostMessage(IntPtr hwnd, uint Msg, int wParam, int lParam);
+
+		[DllImport("user32.dll", SetLastError = true)]
 		internal static extern bool MessageBeep(MessageBeepType type);
 
 		[DllImport("kernel32.dll")]

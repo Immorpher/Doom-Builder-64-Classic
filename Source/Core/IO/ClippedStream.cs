@@ -272,10 +272,13 @@ namespace CodeImp.DoomBuilder.IO
 		// This returns all the bytes in the stream
 		public byte[] ReadAllBytes()
 		{
-			byte[] bytes = new byte[length];
-			Seek(0, SeekOrigin.Begin);
-			Read(bytes, 0, length);
-			return bytes;
+			lock(basestream)
+			{
+				byte[] bytes = new byte[length];
+				Seek(0, SeekOrigin.Begin);
+				Read(bytes, 0, length);
+				return bytes;
+			}
 		}
 		
 		#endregion

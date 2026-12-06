@@ -78,11 +78,11 @@ namespace CodeImp.DoomBuilder.Data
 			byte[] membytes;
 			
 			// Checks
-			if(this.IsImageLoaded) return;
 			if((width == 0) || (height == 0)) return;
 			
 			lock(this)
 			{
+				if(this.IsImageLoaded) return;
 				// Create texture bitmap
 				try
 				{

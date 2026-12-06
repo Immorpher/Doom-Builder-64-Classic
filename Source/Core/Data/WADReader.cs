@@ -185,7 +185,7 @@ namespace CodeImp.DoomBuilder.Data
             if (lump != null)
             {
                 // Read the PLAYPAL from stream
-                return new Playpal(lump.Stream);
+                return new Playpal(new MemoryStream(lump.Stream.ReadAllBytes()));
             }
             else
             {
@@ -291,7 +291,7 @@ namespace CodeImp.DoomBuilder.Data
 
 			// Find the lump anywhere
 			lump = file.FindLump(pname);
-			if(lump != null) return lump.Stream;
+			if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
 
 			return null;
 		}
@@ -620,7 +620,7 @@ namespace CodeImp.DoomBuilder.Data
 
 			// Find the lump anywhere
 			lump = file.FindLump(pname);
-			if(lump != null) return lump.Stream;
+			if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
 			
 			return null;
 		}
@@ -637,7 +637,7 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(LumpRange range in textureranges)
 			{
 				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return lump.Stream;
+				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
 			}
 
 			return null;
@@ -727,7 +727,7 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(LumpRange range in flatranges)
 			{
 				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return lump.Stream;
+				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
 			}
 			
 			return null;
@@ -761,7 +761,7 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(LumpRange range in spriteranges)
 			{
 				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return lump.Stream;
+				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
 			}
 
 			return null;

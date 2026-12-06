@@ -230,12 +230,21 @@ namespace CodeImp.DoomBuilder.Data
 			// Do the loading
 			LocalLoadImage();
 
-			// Notify the main thread about the change so that sectors can update their buffers
-			IntPtr strptr = Marshal.StringToCoTaskMemAuto(this.name);
-			if(this is SpriteImage)
-				General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.SpriteDataLoaded, strptr.ToInt32(), 0);
-			else
-				General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.ImageDataLoaded, strptr.ToInt32(), 0);
+			// Never synchronously call the UI while a worker holds an image lock.
+			// Ignore queued notifications belonging to a map that has since closed.
+			DataManager owner = (General.Map != null) ? General.Map.Data : null;
+			MainForm window = General.MainWindow;
+			if(window != null && window.IsHandleCreated && !window.IsDisposed)
+			{
+				MethodInvoker notify = delegate
+				{
+					if(owner == null || General.Map == null || General.Map.Data != owner || IsDisposed) return;
+					if(this is SpriteImage) window.DelayedRedraw();
+					else window.ImageDataLoaded(owner.GetFlatImage(name));
+				};
+				try { window.BeginInvoke(notify); }
+				catch(InvalidOperationException) { /* Window is closing. */ }
+			}
 		}
 		
 		// This requests loading the image
@@ -290,23 +299,13 @@ namespace CodeImp.DoomBuilder.Data
                         General.Map.FormatInterface.InDoom64Mode &&
                         bitmap.PixelFormat == PixelFormat.Format32bppArgb && name.Length >= 4)
                     {
-                        TextureIndexInfo target = null;
-                        foreach (TextureIndexInfo tp in General.Map.Config.ThingPalettes)
-                        {
-                            if (tp.Index == palindex && General.Map.Data.ThingPalette.ContainsKey(tp.Title))
-                            {
-                                target = tp;
-                                break;
-                            }
-                        }
-
-                        if (target != null)
+                        Playpal altpal = General.Map.Data.GetThingPaletteByIndex(palindex);
+                        if (altpal != null)
                         {
                             string basename = "PAL" + name.Substring(0, 4) + "0";
                             Playpal basepal = General.Map.Data.GetOrLoadThingPalette(basename);
                             if (basepal != null)
                             {
-                                Playpal altpal = General.Map.Data.ThingPalette[target.Title];
 
                                 // Build reverse lookup: RGB -> palette index (first match wins on duplicates)
                                 Dictionary<int, int> reverse = new Dictionary<int, int>();

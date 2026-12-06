@@ -71,10 +71,9 @@ namespace CodeImp.DoomBuilder.Data
 			byte[] membytes;
 
 			// Checks
-			if(this.IsImageLoaded) return;
-
 			lock(this)
 			{
+				if(this.IsImageLoaded) return;
 				// Get the patch data stream
 				if(bitmap != null) bitmap.Dispose(); bitmap = null;
 				patchdata = General.Map.Data.GetTextureData(lumpname);

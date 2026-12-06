@@ -72,7 +72,11 @@ namespace CodeImp.DoomBuilder.Data
 		
 		// Background loading
 		private Queue<ImageData> imageque;
-		private Thread backgroundloader;
+		private Thread[] backgroundloaders;
+		private volatile bool stopbackground;
+		private int activeimages;
+		private readonly object loaderstatuslock = new object();
+		private readonly object palettelock = new object();
 		private volatile bool updatedusedtextures;
 		private bool notifiedbusy;
 		
@@ -137,7 +141,7 @@ namespace CodeImp.DoomBuilder.Data
 			{
 				if(imageque != null)
 				{
-					return (backgroundloader != null) && backgroundloader.IsAlive && ((imageque.Count > 0) || previews.IsLoading);
+					lock(imageque) { return (backgroundloaders != null) && (updatedusedtextures || imageque.Count > 0 || activeimages > 0 || previews.IsLoading); }
 				}
 				else
 				{
@@ -605,15 +609,21 @@ namespace CodeImp.DoomBuilder.Data
 			loadfinishtime = 0;
 			
 			// If a loader is already running, stop it first
-			if(backgroundloader != null) StopBackgroundLoader();
+			if(backgroundloaders != null) StopBackgroundLoader();
 
 			// Start a low priority thread to load images in background
 			General.WriteLogLine("Starting background resource loading...");
-			backgroundloader = new Thread(new ThreadStart(BackgroundLoad));
-			backgroundloader.Name = "Background Loader";
-			backgroundloader.Priority = ThreadPriority.Lowest;
-			backgroundloader.IsBackground = true;
-			backgroundloader.Start();
+			stopbackground = false;
+			int count = Math.Max(1, Math.Min(4, Environment.ProcessorCount - 1));
+			backgroundloaders = new Thread[count];
+			for(int i = 0; i < count; i++)
+			{
+				backgroundloaders[i] = new Thread(new ThreadStart(BackgroundLoad));
+				backgroundloaders[i].Name = "Background Loader " + (i + 1);
+				backgroundloaders[i].Priority = ThreadPriority.BelowNormal;
+				backgroundloaders[i].IsBackground = true;
+				backgroundloaders[i].Start();
+			}
 		}
 		
 		// This stops background loading
@@ -622,11 +632,11 @@ namespace CodeImp.DoomBuilder.Data
 			ImageData img;
 			
 			General.WriteLogLine("Stopping background resource loading...");
-			if(backgroundloader != null)
+			if(backgroundloaders != null)
 			{
 				// Stop the thread and wait for it to end
-				backgroundloader.Interrupt();
-				backgroundloader.Join();
+				stopbackground = true;
+				foreach(Thread worker in backgroundloaders) worker.Join();
 
 				// Reset load states on all images in the list
 				while(imageque.Count > 0)
@@ -658,121 +668,89 @@ namespace CodeImp.DoomBuilder.Data
 				
 				// Done
 				notifiedbusy = false;
-				backgroundloader = null;
+				backgroundloaders = null;
 				General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
 			}
 		}
 		
-		// The background loader
+		// Workers share the queue, but never hold its lock while decoding an image.
 		private void BackgroundLoad()
 		{
-			try
+			while(!stopbackground)
 			{
-				do
+				if(updatedusedtextures) BackgroundUpdateUsedTextures();
+				ImageData image = null;
+				lock(imageque)
 				{
-					// Do we have to update the used-in-map status?
-					if(updatedusedtextures) BackgroundUpdateUsedTextures();
-					
-					// Get next item
-					ImageData image = null;
-					lock(imageque)
+					if(imageque.Count > 0)
 					{
-						// Fetch next image to process
-						if(imageque.Count > 0) image = imageque.Dequeue();
-					}
-					
-					// Any image to process?
-					if(image != null)
-					{
-						// Load this image?
-						if(image.IsReferenced && (image.ImageState != ImageLoadState.Ready))
-						{
-							image.LoadImage();
-						}
-						
-						// Unload this image?
-						if(!image.IsReferenced && image.AllowUnload && (image.ImageState != ImageLoadState.None))
-						{
-							// Still unreferenced?
-							image.UnloadImage();
-						}
-					}
-					
-					// Doing something?
-					if(image != null)
-					{
-						// Wait a bit and update icon
-						if(!notifiedbusy)
-						{
-							notifiedbusy = true;
-							General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
-						}
-						Thread.Sleep(0);
-					}
-					else
-					{
-						// Process previews only when we don't have images to process
-						// because these are lower priority than the actual images
-						if(previews.BackgroundLoad())
-						{
-							// Wait a bit and update icon
-							if(!notifiedbusy)
-							{
-								notifiedbusy = true;
-								General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
-							}
-							Thread.Sleep(0);
-						}
-						else
-						{
-							if(notifiedbusy)
-							{
-								notifiedbusy = false;
-								General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
-							}
-							
-							// Timing
-							if(loadfinishtime == 0)
-							{
-								loadfinishtime = General.stopwatch.Elapsed.TotalMilliseconds;
-								double deltatimesec = (loadfinishtime - loadstarttime) / 1000.0d;
-								General.WriteLogLine("Resources loading took " + deltatimesec.ToString("########0.00") + " seconds");
-							}
-							
-							// Wait longer to release CPU resources
-							Thread.Sleep(50);
-						}
+						image = imageque.Dequeue();
+						activeimages++;
 					}
 				}
-				while(true);
-			}
-			catch(ThreadInterruptedException)
-			{
-				return;
+				bool worked = image != null;
+				if(image != null)
+				{
+					try
+					{
+						lock(image)
+						{
+							if(!image.IsDisposed)
+							{
+								if(image.IsReferenced && !image.IsImageLoaded) image.LoadImage();
+								if(!image.IsReferenced && image.AllowUnload && image.ImageState != ImageLoadState.None) image.UnloadImage();
+								if(image.ImageState == ImageLoadState.Unloading) image.ImageState = ImageLoadState.Ready;
+								if(image.ImageState == ImageLoadState.Loading) image.ImageState = ImageLoadState.None;
+							}
+						}
+					}
+					finally { lock(imageque) { activeimages--; } }
+				}
+				else if(!stopbackground) worked = previews.BackgroundLoad();
+
+				lock(loaderstatuslock)
+				{
+					bool busy = IsLoading;
+					if(busy != notifiedbusy)
+					{
+						notifiedbusy = busy;
+						General.PostMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
+					}
+					if(!busy && loadfinishtime == 0)
+					{
+						loadfinishtime = General.stopwatch.Elapsed.TotalMilliseconds;
+						double seconds = (loadfinishtime - loadstarttime) / 1000.0d;
+						General.WriteLogLine("Resources loading took " + seconds.ToString("########0.00") + " seconds");
+					}
+				}
+				Thread.Sleep(worked ? 0 : 50);
 			}
 		}
-		
+
 		// This adds an image for background loading or unloading
 		internal void ProcessImage(ImageData img)
 		{
-			// Load this image?
-			if((img.ImageState == ImageLoadState.None) && img.IsReferenced)
+			lock(img)
 			{
-				// Add for loading
-				img.ImageState = ImageLoadState.Loading;
-				lock(imageque) { imageque.Enqueue(img); }
-			}
+				// Load this image?
+				if((img.ImageState == ImageLoadState.None) && img.IsReferenced)
+				{
+					// Add for loading
+					img.ImageState = ImageLoadState.Loading;
+					lock(imageque) { imageque.Enqueue(img); }
+				}
 			
-			// Unload this image?
-			if((img.ImageState == ImageLoadState.Ready) && !img.IsReferenced && img.AllowUnload)
-			{
-				// Add for unloading
-				img.ImageState = ImageLoadState.Unloading;
-				lock(imageque) { imageque.Enqueue(img); }
-			}
+				// Unload this image?
+				if((img.ImageState == ImageLoadState.Ready) && !img.IsReferenced && img.AllowUnload)
+				{
+					// Add for unloading
+					img.ImageState = ImageLoadState.Unloading;
+					lock(imageque) { imageque.Enqueue(img); }
+				}
 			
+			}
 			// Update icon
-			General.SendMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
+			General.PostMessage(General.MainWindow.Handle, (int)MainForm.ThreadMessages.UpdateStatus, 0, 0);
 		}
 
 		// This updates the used-in-map status on all textures and flats
@@ -780,6 +758,7 @@ namespace CodeImp.DoomBuilder.Data
 		{
 			lock(usedimages)
 			{
+				if(!updatedusedtextures) return;
 				// Set used on all textures
 				foreach(KeyValuePair<long, ImageData> i in textures)
 				{
@@ -829,15 +808,18 @@ namespace CodeImp.DoomBuilder.Data
         // in the game configuration's "thingpalettes" section (or null when not loaded).
         public Playpal GetThingPaletteByIndex(int palindex)
         {
-            if (thingpalettes == null || General.Map == null) return null;
-
-            foreach (TextureIndexInfo tp in General.Map.Config.ThingPalettes)
+            lock(palettelock)
             {
-                if (tp.Index == palindex && thingpalettes.ContainsKey(tp.Title))
-                    return thingpalettes[tp.Title];
-            }
+                if (thingpalettes == null || General.Map == null) return null;
 
-            return null;
+                foreach (TextureIndexInfo tp in General.Map.Config.ThingPalettes)
+                {
+                    if (tp.Index == palindex && thingpalettes.ContainsKey(tp.Title))
+                        return thingpalettes[tp.Title];
+                }
+
+                return null;
+            }
         }
 
         // styd: on-demand palette loader for a sprite's OWN base palette (e.g. PALTROO0 for any
@@ -846,20 +828,23 @@ namespace CodeImp.DoomBuilder.Data
         // remapping a PNG sprite's baked-in colors to an alternate palette — see ImageData.LocalLoadImage.
         public Playpal GetOrLoadThingPalette(string name)
         {
-            if (thingpalettes.ContainsKey(name))
-                return thingpalettes[name];
-
-            for (int i = containers.Count - 1; i >= 0; i--)
+            lock(palettelock)
             {
-                Playpal pal = containers[i].LoadThingPalette(name);
-                if (pal != null)
-                {
-                    thingpalettes[name] = pal;
-                    return pal;
-                }
-            }
+                if (thingpalettes.ContainsKey(name))
+                    return thingpalettes[name];
 
-            return null;
+                for (int i = containers.Count - 1; i >= 0; i--)
+                {
+                    Playpal pal = containers[i].LoadThingPalette(name);
+                    if (pal != null)
+                    {
+                        thingpalettes[name] = pal;
+                        return pal;
+                    }
+                }
+
+                return null;
+            }
         }
 
         #endregion

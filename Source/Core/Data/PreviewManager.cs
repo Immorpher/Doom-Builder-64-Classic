@@ -55,6 +55,7 @@ namespace CodeImp.DoomBuilder.Data
 		
 		// Processing
 		private Queue<ImageData> imageque;
+		private int activepreviews;
 		
 		// Disposing
 		private bool isdisposed = false;
@@ -75,7 +76,7 @@ namespace CodeImp.DoomBuilder.Data
 		{
 			get
 			{
-				return (imageque.Count > 0);
+				lock(imageque) { return imageque.Count > 0 || activepreviews > 0; }
 			}
 		}
 		
@@ -236,14 +237,18 @@ namespace CodeImp.DoomBuilder.Data
 			lock(imageque)
 			{
 				// Fetch next image to process
-				if(imageque.Count > 0) image = imageque.Dequeue();
+				if(imageque.Count > 0) { image = imageque.Dequeue(); activepreviews++; }
 			}
 
 			// Any image to process?
 			if(image != null)
 			{
 				// Make image preview?
-				if(!image.IsPreviewLoaded) MakeImagePreview(image);
+				try
+				{
+					lock(image) { if(!image.IsPreviewLoaded && !image.IsDisposed) MakeImagePreview(image); }
+				}
+				finally { lock(imageque) { activepreviews--; } }
 			}
 
 			return (image != null);

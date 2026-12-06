@@ -57,10 +57,9 @@ namespace CodeImp.DoomBuilder.Data
 			byte[] membytes;
 			
 			// Leave when already loaded
-			if(this.IsImageLoaded) return;
-
 			lock(this)
 			{
+				if(this.IsImageLoaded) return;
 				// Get the lump data stream
 				lumpdata = General.Map.Data.GetFlatData(Name);
 				if(lumpdata != null)

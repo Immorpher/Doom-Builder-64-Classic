@@ -83,10 +83,9 @@ namespace CodeImp.DoomBuilder.Data
 		protected override void LocalLoadImage()
 		{
 			// Leave when already loaded
-			if(this.IsImageLoaded) return;
-
 			lock(this)
 			{
+				if(this.IsImageLoaded) return;
 				// Load file data
 				if(bitmap != null) bitmap.Dispose(); bitmap = null;
 				MemoryStream filedata = new MemoryStream(File.ReadAllBytes(filepathname));
