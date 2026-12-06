@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.ComponentModel;
+using System.Threading;
 using System.Windows.Forms;
 using CodeImp.DoomBuilder.Editing;
 using CodeImp.DoomBuilder.Geometry;
@@ -46,9 +47,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             General.Interface.DisplayStatus(StatusType.Busy, "Building Visible Geometry snapshot...");
             try
             {
-                VisgeoModel model = new VisgeoModel(General.Map.BuildVisgeoSnapshot());
-                spacing = 16;
-                while ((model.MaxX-model.MinX)/spacing * (model.MaxY-model.MinY)/spacing > 160000) spacing *= 2;
+                VisgeoModel model = null;
                 // Modal progress window keeps map editing disabled while the worker runs.
                 // The worker only accesses the isolated compiled snapshot.
                 List<Sample> result = new List<Sample>();
@@ -60,9 +59,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     progress.FormBorderStyle = FormBorderStyle.FixedDialog;
                     progress.StartPosition = FormStartPosition.CenterParent;
                     progress.ControlBox = false;
-                    Label label = new Label { Left=12, Top=10, Width=336, Text="Analyzing viewpoints..." };
-                    ProgressBar bar = new ProgressBar { Left=12, Top=32, Width=336, Height=20 };
-                    Button cancel = new Button { Left=268, Top=65, Width=80, Text="Cancel" };
+                    Label label = new Label { Left=12, Top=10, Width=336, Text="Preparing temporary map and building nodes..." };
+                    ProgressBar bar = new ProgressBar { Left=12, Top=32, Width=336, Height=20, Style=ProgressBarStyle.Marquee };
+                    Button cancel = new Button { Left=268, Top=65, Width=80, Text="Cancel", Enabled=false };
                     progress.Controls.AddRange(new Control[] { label, bar, cancel });
                     worker.WorkerReportsProgress = true;
                     worker.WorkerSupportsCancellation = true;
@@ -74,32 +73,103 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     {
                         float startY=(float)Math.Floor(model.MinY/spacing)*spacing+spacing/2;
                         float startX=(float)Math.Floor(model.MinX/spacing)*spacing+spacing/2;
-                        int rows=Math.Max(1,(int)Math.Ceiling((model.MaxY-startY)/spacing));
-                        int row=0, last=-1;
-                        for(float y=startY; y<model.MaxY; y+=spacing)
+                        int rows=Math.Max(0,(int)Math.Ceiling((model.MaxY-startY)/spacing));
+                        int columns=Math.Max(0,(int)Math.Ceiling((model.MaxX-startX)/spacing));
+                        int total=rows*columns;
+                        Sample[] ordered=new Sample[total];
+                        int next=-1, completed=0, last=-1, stop=0;
+                        object gate=new object();
+                        Exception analysisError=null;
+                        int count=Math.Min(Math.Max(1,Environment.ProcessorCount-1),Math.Max(1,total));
+                        List<Thread> threads=new List<Thread>();
+                        ThreadStart analyze=delegate
                         {
-                            for(float x=startX; x<model.MaxX; x+=spacing)
+                            try
                             {
-                                if(worker.CancellationPending) { args.Cancel=true; return; }
-                                int sector=model.SectorAt(x,y);
-                                if(sector<0) continue;
-                                Sample sample=new Sample { X=x, Y=y };
-                                for(int a=0;a<16;a++)
+                                VisgeoModel local=model.CreateWorker();
+                                while(Interlocked.CompareExchange(ref stop,0,0)==0 && !worker.CancellationPending)
                                 {
-                                    double angle=a*Math.PI/8, cost=model.Score(x,y,angle,sector);
-                                    if(cost>sample.Cost) { sample.Cost=cost; sample.Angle=angle; }
+                                    int index=Interlocked.Increment(ref next);
+                                    if(index>=total)break;
+                                    float x=startX+(index%columns)*spacing;
+                                    float y=startY+(index/columns)*spacing;
+                                    int sector=local.SectorAt(x,y);
+                                    if(sector>=0)
+                                    {
+                                        Sample sample=new Sample { X=x,Y=y };
+                                        for(int a=0;a<16;a++)
+                                        {
+                                            if(worker.CancellationPending || Interlocked.CompareExchange(ref stop,0,0)!=0)return;
+                                            double angle=a*Math.PI/8, cost=local.Score(x,y,angle,sector);
+                                            if(cost>sample.Cost){sample.Cost=cost;sample.Angle=angle;}
+                                        }
+                                        ordered[index]=sample;
+                                    }
+                                    int done=Interlocked.Increment(ref completed);
+                                    int percent=(int)((long)done*100/total);
+                                    lock(gate)
+                                    {
+                                        if(percent>last){worker.ReportProgress(percent);last=percent;}
+                                    }
                                 }
-                                result.Add(sample);
                             }
-                            int percent=Math.Min(100,++row*100/rows);
-                            if(percent!=last) { worker.ReportProgress(percent); last=percent; }
+                            catch(Exception e)
+                            {
+                                lock(gate){if(analysisError==null)analysisError=e;}
+                                Interlocked.Exchange(ref stop,1);
+                            }
+                        };
+                        try
+                        {
+                            for(int i=1;i<count;i++)
+                            {
+                                Thread thread=new Thread(analyze);
+                                thread.IsBackground=true;
+                                thread.Start();
+                                threads.Add(thread);
+                            }
+                            analyze();
+                            foreach(Thread thread in threads)thread.Join();
                         }
+                        finally
+                        {
+                            Interlocked.Exchange(ref stop,1);
+                            foreach(Thread thread in threads)thread.Join();
+                        }
+                        if(analysisError!=null)throw analysisError;
+                        if(worker.CancellationPending){args.Cancel=true;return;}
+                        foreach(Sample sample in ordered)if(sample!=null)result.Add(sample);
+                        worker.ReportProgress(100);
                     };
                     worker.ProgressChanged += delegate(object sender, ProgressChangedEventArgs args)
                     { bar.Value=args.ProgressPercentage; if(cancel.Enabled) label.Text="Analyzing viewpoints: "+args.ProgressPercentage+"%"; };
                     worker.RunWorkerCompleted += delegate(object sender, RunWorkerCompletedEventArgs args)
                     { failure=args.Error; cancelled=args.Cancelled || worker.CancellationPending; progress.Close(); };
-                    progress.Shown += delegate { worker.RunWorkerAsync(); };
+                    progress.Shown += delegate
+                    {
+                        // Paint the modal window before synchronous map serialization/nodebuilding.
+                        // These operations access editor state and must stay on the UI thread.
+                        progress.BeginInvoke(new MethodInvoker(delegate
+                        {
+                            try
+                            {
+                                progress.Refresh();
+                                model = new VisgeoModel(General.Map.BuildVisgeoSnapshot());
+                                spacing = 16;
+                                while ((model.MaxX-model.MinX)/spacing * (model.MaxY-model.MinY)/spacing > 160000) spacing *= 2;
+                                bar.Style = ProgressBarStyle.Blocks;
+                                bar.Value = 0;
+                                label.Text = "Analyzing viewpoints: 0%";
+                                cancel.Enabled = true;
+                                worker.RunWorkerAsync();
+                            }
+                            catch(Exception e)
+                            {
+                                failure = e;
+                                progress.Close();
+                            }
+                        }));
+                    };
                     progress.ShowDialog();
                     if(failure!=null) throw failure;
                     if(cancelled) { General.Interface.DisplayStatus(StatusType.Info,"Visible Geometry cancelled."); ExitAfterCancellation(); return; }
@@ -152,7 +222,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private readonly int[][] leaves;
         private readonly double[] vx, vy;
         private readonly int[] subSector;
-        private readonly bool[] solid = new bool[320];
+        private bool[] solid = new bool[320];
+        // Snapshot arrays are immutable after construction; only traversal state is private.
+        public VisgeoModel CreateWorker()
+        {
+            VisgeoModel copy=(VisgeoModel)MemberwiseClone();
+            copy.solid=new bool[320];
+            return copy;
+        }
         private double eye,cost;
         private int px,py,cs,sn;
         private const int Near = 8 << 16;
