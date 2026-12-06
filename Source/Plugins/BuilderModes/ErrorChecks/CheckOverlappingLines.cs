@@ -69,69 +69,88 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int progress = 0;
 			int stepprogress = 0;
 
-			// Go for all the liendefs
-			foreach(Linedef l in General.Map.Map.Linedefs)
+			Linedef[] lines = new List<Linedef>(General.Map.Map.Linedefs).ToArray();
+			const int batchsize = 2048;
+			for(int offset = 0; offset < lines.Length; offset += batchsize)
 			{
-				// Check if not already done
-				if(!donelines.ContainsKey(l))
+				int first = offset;
+				int count = Math.Min(batchsize, lines.Length - first);
+				List<Linedef>[] matches = new List<Linedef>[count];
+				if(!ComputeBatch(matches, count, delegate(int i)
 				{
-					// And go for all the linedefs that could overlap
-					List<BlockEntry> blocks = blockmap.GetLineBlocks(l.Start.Position, l.End.Position);
-					Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
-					foreach(BlockEntry b in blocks)
-					{
-						foreach(Linedef d in b.Lines)
-						{
-							// Not the same line and not already checked
-							if(!object.ReferenceEquals(l, d) && !doneblocklines.ContainsKey(d))
-							{
-								float lu, du;
-								
-								// Check if the lines touch. Note that I don't include 0.0 and 1.0 here because
-								// the lines may be touching at the ends when sharing the same vertex.
-								if(l.Line.GetIntersection(d.Line, out du, out lu))
-								{
-									if((lu > 0.0f) && (lu < 1.0f) && (du > 0.0f) && (du < 1.0f))
-									{
-										// Check if not the same sector on all sides
-										Sector samesector = null;
-										if(l.Front != null) samesector = l.Front.Sector;
-											else if(l.Back != null) samesector = l.Back.Sector;
-											else if(d.Front != null) samesector = d.Front.Sector;
-											else if(d.Back != null) samesector = d.Back.Sector;
-										if((l.Front == null) || (l.Front.Sector != samesector)) samesector = null;
-											else if((l.Back == null) || (l.Back.Sector != samesector)) samesector = null;
-											else if((d.Front == null) || (d.Front.Sector != samesector)) samesector = null;
-											else if((d.Back == null) || (d.Back.Sector != samesector)) samesector = null;
+					return FindOverlaps(lines[first + i], blockmap);
+				})) return;
 
-										if(samesector == null)
-										{
-											SubmitResult(new ResultLineOverlapping(l, d));
-											donelines[d] = d;
-										}
-									}
-								}
-								
-								// Checked
-								doneblocklines.Add(d, d);
-							}
+				// Preserve the original ordered suppression of already reported lines.
+				for(int i = 0; i < count; i++)
+				{
+					Linedef l = lines[first + i];
+					if(!donelines.ContainsKey(l))
+					{
+						foreach(Linedef d in matches[i])
+						{
+							SubmitResult(new ResultLineOverlapping(l, d));
+							donelines[d] = d;
 						}
 					}
-				}
-				
-				// Handle thread interruption
-				try { Thread.Sleep(0); }
-				catch(ThreadInterruptedException) { return; }
-
-				// We are making progress!
-				if((++progress / PROGRESS_STEP) > stepprogress)
-				{
-					stepprogress = (progress / PROGRESS_STEP);
-					AddProgress(1);
+					try { Thread.Sleep(0); }
+					catch(ThreadInterruptedException) { return; }
+					if((++progress / PROGRESS_STEP) > stepprogress)
+					{
+						stepprogress = progress / PROGRESS_STEP;
+						AddProgress(1);
+					}
 				}
 			}
 		}
-		
+
+		private List<Linedef> FindOverlaps(Linedef l, BlockMap<BlockEntry> blockmap)
+		{
+			List<Linedef> matches = new List<Linedef>();
+			// And go for all the linedefs that could overlap
+			List<BlockEntry> blocks = blockmap.GetLineBlocks(l.Start.Position, l.End.Position);
+			Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
+			foreach(BlockEntry b in blocks)
+			{
+				foreach(Linedef d in b.Lines)
+				{
+					// Not the same line and not already checked
+					if(!object.ReferenceEquals(l, d) && !doneblocklines.ContainsKey(d))
+					{
+						float lu, du;
+
+						// Check if the lines touch. Note that I don't include 0.0 and 1.0 here because
+						// the lines may be touching at the ends when sharing the same vertex.
+						if(l.Line.GetIntersection(d.Line, out du, out lu))
+						{
+							if((lu > 0.0f) && (lu < 1.0f) && (du > 0.0f) && (du < 1.0f))
+							{
+								// Check if not the same sector on all sides
+								Sector samesector = null;
+								if(l.Front != null) samesector = l.Front.Sector;
+									else if(l.Back != null) samesector = l.Back.Sector;
+									else if(d.Front != null) samesector = d.Front.Sector;
+									else if(d.Back != null) samesector = d.Back.Sector;
+								if((l.Front == null) || (l.Front.Sector != samesector)) samesector = null;
+									else if((l.Back == null) || (l.Back.Sector != samesector)) samesector = null;
+									else if((d.Front == null) || (d.Front.Sector != samesector)) samesector = null;
+									else if((d.Back == null) || (d.Back.Sector != samesector)) samesector = null;
+
+								if(samesector == null)
+								{
+									matches.Add(d);
+								}
+							}
+						}
+
+						// Checked
+						doneblocklines.Add(d, d);
+					}
+				}
+			}
+			return matches;
+		}
+
 		#endregion
 	}
 }

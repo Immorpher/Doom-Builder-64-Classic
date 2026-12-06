@@ -70,100 +70,112 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int progress = 0;
 			int stepprogress = 0;
 			
-			// Go for all the things
-			foreach(Thing t in General.Map.Map.Things)
+			Thing[] things = new List<Thing>(General.Map.Map.Things).ToArray();
+			const int batchsize = 512;
+			for(int offset = 0; offset < things.Length; offset += batchsize)
 			{
-				ThingTypeInfo info = General.Map.Data.GetThingInfo(t.Type);
-				bool stucked = false;
-				
-				// Check this thing for getting stucked?
-				if( (info.ErrorCheck == ThingTypeInfo.THING_ERROR_INSIDE_STUCKED) &&
-					(info.Blocking > ThingTypeInfo.THING_BLOCKING_NONE))
+				int first = offset;
+				int count = Math.Min(batchsize, things.Length - first);
+				int[] found = new int[count];
+				if(!ComputeBatch(found, count, delegate(int i) { return CheckThing(things[first + i], blockmap); })) return;
+				for(int i = 0; i < count; i++)
 				{
-					// Make square coordinates from thing
-					float blockingsize = t.Size - ALLOWED_STUCK_DISTANCE;
-					Vector2D lt = new Vector2D(t.Position.x - blockingsize, t.Position.y - blockingsize);
-					Vector2D rb = new Vector2D(t.Position.x + blockingsize, t.Position.y + blockingsize);
-					
-					// Go for all the lines to see if this thing is stucked
-					List<BlockEntry> blocks = blockmap.GetSquareRange(new RectangleF(lt.x, lt.y, (rb.x - lt.x), (rb.y - lt.y)));
-					Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
-					foreach(BlockEntry b in blocks)
+					if(found[i] == 1) SubmitResult(new ResultStuckedThing(things[first + i]));
+					if(found[i] == 2) SubmitResult(new ResultThingOutside(things[first + i]));
+					try { Thread.Sleep(0); }
+					catch(ThreadInterruptedException) { return; }
+					if((++progress / PROGRESS_STEP) > stepprogress)
 					{
-						foreach(Linedef l in b.Lines)
-						{
-							// Only test when sinlge-sided and not already checked
-							if((l.Back == null) && !doneblocklines.ContainsKey(l))
-							{
-								// Test if line ends are inside the thing
-								if(PointInRect(lt, rb, l.Start.Position) ||
-								   PointInRect(lt, rb, l.End.Position))
-								{
-									// Thing stucked in line!
-									stucked = true;
-								}
-								// Test if the line intersects the square
-								else if(Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, lt.y, rb.x, lt.y) ||
-										Line2D.GetIntersection(l.Start.Position, l.End.Position, rb.x, lt.y, rb.x, rb.y) ||
-										Line2D.GetIntersection(l.Start.Position, l.End.Position, rb.x, rb.y, lt.x, rb.y) ||
-										Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, rb.y, lt.x, lt.y))
-								{
-									// Thing stucked in line!
-									stucked = true;
-								}
-								
-								// Checked
-								doneblocklines.Add(l, l);
-							}
-						}
+						stepprogress = progress / PROGRESS_STEP;
+						AddProgress(1);
 					}
-				}
-				
-				// Stucked?
-				if(stucked)
-				{
-					// Make result
-					SubmitResult(new ResultStuckedThing(t));
-				}
-				else
-				{
-					// Check this thing for being outside the map?
-					if(info.ErrorCheck >= ThingTypeInfo.THING_ERROR_INSIDE)
-					{
-						// Get the nearest line to see if the thing is outside the map
-						bool outside = false;
-						Linedef l = General.Map.Map.NearestLinedef(t.Position);
-						if(l.SideOfLine(t.Position) <= 0)
-						{
-							outside = (l.Front == null);
-						}
-						else
-						{
-							outside = (l.Back == null);
-						}
-
-						// Outside the map?
-						if(outside)
-						{
-							// Make result
-							SubmitResult(new ResultThingOutside(t));
-						}
-					}
-				}
-				
-				// Handle thread interruption
-				try { Thread.Sleep(0); }
-				catch(ThreadInterruptedException) { return; }
-
-				// We are making progress!
-				if((++progress / PROGRESS_STEP) > stepprogress)
-				{
-					stepprogress = (progress / PROGRESS_STEP);
-					AddProgress(1);
 				}
 			}
 		}
-		
+
+		private int CheckThing(Thing t, BlockMap<BlockEntry> blockmap)
+		{
+			ThingTypeInfo info = General.Map.Data.GetThingInfo(t.Type);
+			bool stucked = false;
+
+			// Check this thing for getting stucked?
+			if( (info.ErrorCheck == ThingTypeInfo.THING_ERROR_INSIDE_STUCKED) &&
+				(info.Blocking > ThingTypeInfo.THING_BLOCKING_NONE))
+			{
+				// Make square coordinates from thing
+				float blockingsize = t.Size - ALLOWED_STUCK_DISTANCE;
+				Vector2D lt = new Vector2D(t.Position.x - blockingsize, t.Position.y - blockingsize);
+				Vector2D rb = new Vector2D(t.Position.x + blockingsize, t.Position.y + blockingsize);
+
+				// Go for all the lines to see if this thing is stucked
+				List<BlockEntry> blocks = blockmap.GetSquareRange(new RectangleF(lt.x, lt.y, (rb.x - lt.x), (rb.y - lt.y)));
+				Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
+				foreach(BlockEntry b in blocks)
+				{
+					foreach(Linedef l in b.Lines)
+					{
+						// Only test when sinlge-sided and not already checked
+						if((l.Back == null) && !doneblocklines.ContainsKey(l))
+						{
+							// Test if line ends are inside the thing
+							if(PointInRect(lt, rb, l.Start.Position) ||
+							   PointInRect(lt, rb, l.End.Position))
+							{
+								// Thing stucked in line!
+								stucked = true;
+							}
+							// Test if the line intersects the square
+							else if(Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, lt.y, rb.x, lt.y) ||
+									Line2D.GetIntersection(l.Start.Position, l.End.Position, rb.x, lt.y, rb.x, rb.y) ||
+									Line2D.GetIntersection(l.Start.Position, l.End.Position, rb.x, rb.y, lt.x, rb.y) ||
+									Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, rb.y, lt.x, lt.y))
+							{
+								// Thing stucked in line!
+								stucked = true;
+							}
+
+							// Checked
+							doneblocklines.Add(l, l);
+						}
+					}
+				}
+			}
+
+			// Stucked?
+			if(stucked)
+			{
+				// Make result
+				return 1;
+			}
+			else
+			{
+				// Check this thing for being outside the map?
+				if(info.ErrorCheck >= ThingTypeInfo.THING_ERROR_INSIDE)
+				{
+					// Get the nearest line to see if the thing is outside the map
+					bool outside = false;
+					Linedef l = General.Map.Map.NearestLinedef(t.Position);
+					if(l.SideOfLine(t.Position) <= 0)
+					{
+						outside = (l.Front == null);
+					}
+					else
+					{
+						outside = (l.Back == null);
+					}
+
+					// Outside the map?
+					if(outside)
+					{
+						// Make result
+						return 2;
+					}
+				}
+			}
+
+			return 0;
+		}
+
 		// Point in rect?
 		private bool PointInRect(Vector2D lt, Vector2D rb, Vector2D p)
 		{

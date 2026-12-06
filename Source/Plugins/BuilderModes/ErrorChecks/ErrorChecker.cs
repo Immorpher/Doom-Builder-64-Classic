@@ -24,6 +24,7 @@ using System.Text;
 using System.Windows.Forms;
 using System.IO;
 using System.Reflection;
+using System.Threading;
 using CodeImp.DoomBuilder.Windows;
 using CodeImp.DoomBuilder.IO;
 using CodeImp.DoomBuilder.Map;
@@ -79,6 +80,75 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			lastprogress = 0;
 		}
 		
+		// Compute independent items without publishing results from worker threads.
+		// The owning checker joins every worker before returning, including on abort.
+		protected bool ComputeBatch<T>(T[] output, int count, Func<int, T> compute)
+		{
+			int workers = Math.Min(Math.Min(4, Math.Max(1, Environment.ProcessorCount / 2)), (count + 127) / 128);
+			if(workers <= 1)
+			{
+				try { for(int i = 0; i < count; i++) { Thread.Sleep(0); output[i] = compute(i); } }
+				catch(ThreadInterruptedException) { return false; }
+				return true;
+			}
+
+			int next = -1;
+			int stop = 0;
+			Exception failure = null;
+			object failurelock = new object();
+			List<Thread> threads = new List<Thread>();
+			bool cancelled = false;
+			try
+			{
+				for(int w = 0; w < workers; w++)
+				{
+					Thread worker = new Thread(delegate()
+					{
+						try
+						{
+							while(Interlocked.CompareExchange(ref stop, 0, 0) == 0)
+							{
+								int i = Interlocked.Increment(ref next);
+								if(i >= count) break;
+								output[i] = compute(i);
+							}
+						}
+						catch(Exception ex)
+						{
+							lock(failurelock) { if(failure == null) failure = ex; }
+							Interlocked.Exchange(ref stop, 1);
+						}
+					});
+					worker.IsBackground = true;
+					worker.Priority = ThreadPriority.BelowNormal;
+					worker.Start();
+					threads.Add(worker);
+				}
+				foreach(Thread worker in threads) worker.Join();
+			}
+			catch(ThreadInterruptedException) { cancelled = true; }
+			finally
+			{
+				Interlocked.Exchange(ref stop, 1);
+				foreach(Thread worker in threads)
+				{
+					while(worker.IsAlive)
+					{
+						try { worker.Join(); }
+						catch(ThreadInterruptedException) { cancelled = true; }
+					}
+				}
+			}
+			if(cancelled) return false;
+			if(failure != null)
+			{
+				// Retry on the original checker thread; never publish partial batches.
+				try { for(int i = 0; i < count; i++) { Thread.Sleep(0); output[i] = compute(i); } }
+				catch(ThreadInterruptedException) { return false; }
+			}
+			return true;
+		}
+
 		// This submits a result to show in the results list
 		protected void SubmitResult(ErrorResult result)
 		{
