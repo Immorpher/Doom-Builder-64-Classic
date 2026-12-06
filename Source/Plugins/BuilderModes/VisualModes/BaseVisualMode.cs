@@ -410,6 +410,80 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 
+        // Only CPU plane vertex generation is deferred. Sector creation, texture lookup,
+        // wall setup and publishing geometry remain on the editor thread.
+        private List<PlaneBuildJob> planejobs;
+
+        private sealed class PlaneBuildJob
+        {
+            public Func<WorldVertex[]> Build;
+            public Action<WorldVertex[]> Publish;
+            public WorldVertex[] Result;
+        }
+
+        internal void BuildPlane(Func<WorldVertex[]> build, Action<WorldVertex[]> publish)
+        {
+            if(planejobs == null) publish(build());
+            else planejobs.Add(new PlaneBuildJob { Build = build, Publish = publish });
+        }
+
+        protected override void PrepareVisualSectors(IEnumerable<Sidedef> sidedefs)
+        {
+            if(Environment.ProcessorCount < 3) return;
+            List<Sector> pending = new List<Sector>();
+            HashSet<Sector> seen = new HashSet<Sector>();
+            foreach(Sidedef sd in sidedefs)
+                if(!allsectors.ContainsKey(sd.Sector) && seen.Add(sd.Sector)) pending.Add(sd.Sector);
+            if(pending.Count < 8) return;
+
+            List<PlaneBuildJob> jobs = new List<PlaneBuildJob>();
+            List<VisualSector> created = new List<VisualSector>();
+            planejobs = jobs;
+            try
+            {
+                foreach(Sector s in pending) created.Add(CreateVisualSector(s));
+                planejobs = null;
+                int next = -1;
+                Exception failure = null;
+                object failurelock = new object();
+                System.Threading.ThreadStart work = delegate
+                {
+                    try
+                    {
+                        int index;
+                        while((index = System.Threading.Interlocked.Increment(ref next)) < jobs.Count)
+                            jobs[index].Result = jobs[index].Build();
+                    }
+                    catch(Exception ex) { lock(failurelock) { if(failure == null) failure = ex; } }
+                };
+                int count = Math.Min(Math.Min(Environment.ProcessorCount - 1, 8), jobs.Count);
+                List<System.Threading.Thread> workers = new List<System.Threading.Thread>();
+                try
+                {
+                    for(int i = 1; i < count; i++)
+                    {
+                        System.Threading.Thread worker = new System.Threading.Thread(work);
+                        worker.IsBackground = true;
+                        worker.Start();
+                        workers.Add(worker);
+                    }
+                    work();
+                }
+                finally { foreach(System.Threading.Thread worker in workers) worker.Join(); }
+                if(failure != null) throw new InvalidOperationException("Plane geometry preparation failed.", failure);
+                foreach(PlaneBuildJob job in jobs) job.Publish(job.Result);
+                for(int i = 0; i < pending.Count; i++)
+                    if(created[i] != null) allsectors.Add(pending[i], created[i]);
+            }
+            catch
+            {
+                // Fall back to the ordinary synchronous culling path.
+                foreach(VisualSector sector in created)
+                    if(sector != null) { allsectors.Remove(sector.Sector); sector.Dispose(); }
+            }
+            finally { planejobs = null; }
+        }
+
 		// This creates a visual sector
 		protected override VisualSector CreateVisualSector(Sector s)
 		{

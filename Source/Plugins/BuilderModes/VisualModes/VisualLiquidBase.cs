@@ -68,19 +68,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int brightness = s.FloorColor.GetColor();
 			base.RenderPass = RenderPass.Solid;
 
-			WorldVertex[] verts = new WorldVertex[s.Triangles.Vertices.Count];
-			for(int i = 0; i < verts.Length; i++)
-			{
-				verts[i].c = brightness;
-				verts[i].u = s.Triangles.Vertices[i].x / 64;
-				verts[i].v = -s.Triangles.Vertices[i].y / 64;
-				verts[i].x = s.Triangles.Vertices[i].x;
-				verts[i].y = s.Triangles.Vertices[i].y;
-				verts[i].z = (float)s.FloorHeight;
-			}
-
-			base.SetVertices(verts);
-			active = (verts.Length > 0);
+            active = BuildPlaneVertices(s, brightness, s.FloorHeight, 64f, 64f, false);
 			return active;
 		}
 

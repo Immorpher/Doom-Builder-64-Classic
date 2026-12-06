@@ -475,6 +475,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 				if(General.Map.FormatInterface.InDoom64Mode && occlusionenabled)
 					ApplyDoom64Occlusion(cullingsidedefs);
 
+				PrepareVisualSectors(cullingsidedefs);
+
 				// Create the visual sectors and geometry for the remaining sidedefs
 				foreach(Sidedef sd in cullingsidedefs)
 					ProcessSidedefCulling(sd);
@@ -658,6 +660,9 @@ namespace CodeImp.DoomBuilder.VisualModes
 				   (back.FloorHeight == back.CeilHeight);
 		}
 		
+		// Optional batch preparation before the normal ordered culling pass.
+		protected virtual void PrepareVisualSectors(IEnumerable<Sidedef> sidedefs) { }
+
 		// This finds and adds visible sectors
 		private void ProcessSidedefCulling(Sidedef sd)
 		{

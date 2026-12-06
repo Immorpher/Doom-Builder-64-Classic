@@ -76,7 +76,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This builds the geometry. Returns false when no geometry created.
 		public override bool Setup()
 		{
-			WorldVertex[] verts;
 			Sector s = base.Sector.Sector;
             //int brightness = mode.CalculateBrightness(s.Brightness);
             int brightness = s.FloorColor.GetColor();
@@ -114,38 +113,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.PickOnly = IsSkyFlat(s.FloorTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
-			// Make vertices
-			verts = new WorldVertex[s.Triangles.Vertices.Count];
-			for(int i = 0; i < s.Triangles.Vertices.Count; i++)
-			{
-				// Use sector brightness for color shading
-				verts[i].c = brightness;
-
-				// Grid aligned texture coordinates
-				// Make sure floor textures stretch to 64x64 for Doom 64
-				if(base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode)
-				{
-					verts[i].u = s.Triangles.Vertices[i].x / base.Texture.ScaledWidth;
-					verts[i].v = -s.Triangles.Vertices[i].y / base.Texture.ScaledHeight;
-				}
-				else
-				{
-					verts[i].u = s.Triangles.Vertices[i].x / 64;
-					verts[i].v = -s.Triangles.Vertices[i].y / 64;
-				}
-
-				// Vertex coordinates
-				verts[i].x = s.Triangles.Vertices[i].x;
-				verts[i].y = s.Triangles.Vertices[i].y;
-				verts[i].z = (float)s.FloorHeight;
-			}
-			
-			// Apply vertices
-			base.SetVertices(verts);
-
-			// Keep the bottom layer of a liquid floor in sync
-			if(base.Sector.LiquidBase != null) base.Sector.LiquidBase.Setup();
-			return (verts.Length > 0);
+            bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;
+            bool built = BuildPlaneVertices(s, brightness, s.FloorHeight,
+                scaled ? base.Texture.ScaledWidth : 64f,
+                scaled ? base.Texture.ScaledHeight : 64f, false);
+            if(base.Sector.LiquidBase != null) base.Sector.LiquidBase.Setup();
+            return built;
 		}
 		
 		#endregion

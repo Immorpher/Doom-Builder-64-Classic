@@ -73,8 +73,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This builds the geometry. Returns false when no geometry created.
 		public override bool Setup()
 		{
-			WorldVertex[] verts;
-			WorldVertex v;
 			Sector s = base.Sector.Sector;
             //int brightness = mode.CalculateBrightness(s.Brightness);
             int brightness = s.CeilColor.GetColor();
@@ -99,47 +97,11 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.PickOnly = IsSkyFlat(s.CeilTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
-			// Make vertices
-			verts = new WorldVertex[s.Triangles.Vertices.Count];
-			for(int i = 0; i < s.Triangles.Vertices.Count; i++)
-			{
-				// Use sector brightness for color shading
-				verts[i].c = brightness;
-
-				// Grid aligned texture coordinates
-				// Make sure ceiling textures stretch to 64x64 for Doom 64
-				if(base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode)
-				{
-					verts[i].u = s.Triangles.Vertices[i].x / base.Texture.ScaledWidth;
-					verts[i].v = -s.Triangles.Vertices[i].y / base.Texture.ScaledHeight;
-				}
-				else
-				{
-					verts[i].u = s.Triangles.Vertices[i].x / 64;
-					verts[i].v = -s.Triangles.Vertices[i].y / 64;
-				}
-				
-				// Vertex coordinates
-				verts[i].x = s.Triangles.Vertices[i].x;
-				verts[i].y = s.Triangles.Vertices[i].y;
-				verts[i].z = (float)s.CeilHeight;
-			}
-
-			// The sector triangulation created clockwise triangles that
-			// are right up for the floor. For the ceiling we must flip
-			// the triangles upside down.
-			// Swap some vertices to flip all triangles
-			for(int i = 0; i < verts.Length; i += 3)
-			{
-				// Swap
-				v = verts[i];
-				verts[i] = verts[i + 1];
-				verts[i + 1] = v;
-			}
-			
-			// Apply vertices
-			base.SetVertices(verts);
-			return (verts.Length > 0);
+            bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;
+            bool built = BuildPlaneVertices(s, brightness, s.CeilHeight,
+                scaled ? base.Texture.ScaledWidth : 64f,
+                scaled ? base.Texture.ScaledHeight : 64f, true);
+            return built;
 		}
 		
 		#endregion

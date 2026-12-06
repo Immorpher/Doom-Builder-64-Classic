@@ -136,6 +136,36 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			return RenderPass.Solid;
 		}
 
+        // Capture all inputs on the editor thread. Workers only read the immutable
+        // triangulation and write their own vertex arrays; SetVertices runs on the editor thread.
+        protected bool BuildPlaneVertices(Sector s, int color, float height, float width, float depth, bool ceiling)
+        {
+            System.Collections.ObjectModel.ReadOnlyCollection<Vector2D> points = s.Triangles.Vertices;
+            mode.BuildPlane(delegate
+            {
+                WorldVertex[] verts = new WorldVertex[points.Count];
+                for(int i = 0; i < verts.Length; i++)
+                {
+                    Vector2D point = points[i];
+                    verts[i].c = color;
+                    verts[i].x = point.x;
+                    verts[i].y = point.y;
+                    verts[i].z = height;
+                    verts[i].u = point.x / width;
+                    verts[i].v = -point.y / depth;
+                }
+                if(ceiling)
+                    for(int i = 0; i < verts.Length; i += 3)
+                    {
+                        WorldVertex v = verts[i];
+                        verts[i] = verts[i + 1];
+                        verts[i + 1] = v;
+                    }
+                return verts;
+            }, delegate(WorldVertex[] verts) { SetVertices(verts); });
+            return points.Count > 0;
+        }
+
 		// Processing
 		public virtual void OnProcess(double deltatime)
 		{
