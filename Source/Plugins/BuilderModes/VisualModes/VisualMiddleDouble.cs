@@ -68,7 +68,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This builds the geometry. Returns false when no geometry created.
 		public override bool Setup()
 		{
-			WorldVertex[] verts;
 
 			//int brightness = mode.CalculateBrightness(Sidedef.Sector.Brightness);
             int c1;
@@ -193,20 +192,22 @@ namespace CodeImp.DoomBuilder.BuilderModes
                         }
 
                         // Make vertices
-                        verts = new WorldVertex[6];
-                        verts[0] = new WorldVertex(v1.x, v1.y, texbottom, c2, t1.x, t2.y);
-                        verts[1] = new WorldVertex(v1.x, v1.y, textop, c1, t1.x, t1.y);
-                        verts[2] = new WorldVertex(v2.x, v2.y, textop, c1, t2.x, t1.y);
-                        verts[3] = verts[0];
-                        verts[4] = verts[2];
-                        verts[5] = new WorldVertex(v2.x, v2.y, texbottom, c2, t2.x, t2.y);
+                        mode.BuildGeometry(delegate
+                        {
+                            WorldVertex[] verts = new WorldVertex[6];
+                            verts[0] = new WorldVertex(v1.x, v1.y, texbottom, c2, t1.x, t2.y);
+                            verts[1] = new WorldVertex(v1.x, v1.y, textop, c1, t1.x, t1.y);
+                            verts[2] = new WorldVertex(v2.x, v2.y, textop, c1, t2.x, t1.y);
+                            verts[3] = verts[0];
+                            verts[4] = verts[2];
+                            verts[5] = new WorldVertex(v2.x, v2.y, texbottom, c2, t2.x, t2.y);
+                            return verts;
+                        }, delegate(WorldVertex[] result) { base.SetVertices(result); });
 
                         // Keep properties
                         base.top = textop;
                         base.bottom = texbottom;
 
-                        // Apply vertices
-                        base.SetVertices(verts);
                         return true;
                     }
                 }
@@ -215,8 +216,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// No geometry for invisible wall
 			base.top = geotop;
 			base.bottom = geotop;	// bottom same as top so that it has a height of 0 (otherwise it will still be picked up by object picking)
-			verts = new WorldVertex[0];
-			base.SetVertices(verts);
+			base.SetVertices(new WorldVertex[0]);
 			return false;
 		}
 		

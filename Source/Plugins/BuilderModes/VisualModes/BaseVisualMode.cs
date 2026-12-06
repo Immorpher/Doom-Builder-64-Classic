@@ -410,7 +410,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 
-        // Only CPU plane vertex generation is deferred. Sector creation, texture lookup,
+        // Only CPU vertex generation is deferred. Sector creation, texture lookup,
         // wall setup and publishing geometry remain on the editor thread.
         private List<PlaneBuildJob> planejobs;
 
@@ -421,7 +421,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             public WorldVertex[] Result;
         }
 
-        internal void BuildPlane(Func<WorldVertex[]> build, Action<WorldVertex[]> publish)
+        internal void BuildGeometry(Func<WorldVertex[]> build, Action<WorldVertex[]> publish)
         {
             if(planejobs == null) publish(build());
             else planejobs.Add(new PlaneBuildJob { Build = build, Publish = publish });
@@ -470,7 +470,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     work();
                 }
                 finally { foreach(System.Threading.Thread worker in workers) worker.Join(); }
-                if(failure != null) throw new InvalidOperationException("Plane geometry preparation failed.", failure);
+                if(failure != null) throw new InvalidOperationException("Visual geometry preparation failed.", failure);
                 foreach(PlaneBuildJob job in jobs) job.Publish(job.Result);
                 for(int i = 0; i < pending.Count; i++)
                     if(created[i] != null) allsectors.Add(pending[i], created[i]);

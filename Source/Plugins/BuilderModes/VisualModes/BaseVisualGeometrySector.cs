@@ -141,7 +141,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
         protected bool BuildPlaneVertices(Sector s, int color, float height, float width, float depth, bool ceiling)
         {
             System.Collections.ObjectModel.ReadOnlyCollection<Vector2D> points = s.Triangles.Vertices;
-            mode.BuildPlane(delegate
+            mode.BuildGeometry(delegate
             {
                 WorldVertex[] verts = new WorldVertex[points.Count];
                 for(int i = 0; i < verts.Length; i++)

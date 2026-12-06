@@ -178,20 +178,22 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				}
 
 				// Make vertices
-				WorldVertex[] verts = new WorldVertex[6];
-				verts[0] = new WorldVertex(v1.x, v1.y, geobottom, c2, t1.x, t2.y);
-				verts[1] = new WorldVertex(v1.x, v1.y, geotop, c1, t1.x, t1.y);
-				verts[2] = new WorldVertex(v2.x, v2.y, geotop, c1, t2.x, t1.y);
-				verts[3] = verts[0];
-				verts[4] = verts[2];
-                verts[5] = new WorldVertex(v2.x, v2.y, geobottom, c2, t2.x, t2.y);
+				mode.BuildGeometry(delegate
+				{
+				    WorldVertex[] verts = new WorldVertex[6];
+				    verts[0] = new WorldVertex(v1.x, v1.y, geobottom, c2, t1.x, t2.y);
+				    verts[1] = new WorldVertex(v1.x, v1.y, geotop, c1, t1.x, t1.y);
+				    verts[2] = new WorldVertex(v2.x, v2.y, geotop, c1, t2.x, t1.y);
+				    verts[3] = verts[0];
+				    verts[4] = verts[2];
+				    verts[5] = new WorldVertex(v2.x, v2.y, geobottom, c2, t2.x, t2.y);
+				    return verts;
+				}, delegate(WorldVertex[] result) { base.SetVertices(result); });
 
 				// Keep properties
 				base.top = geotop;
 				base.bottom = geobottom;
-				
-				// Apply vertices
-				base.SetVertices(verts);
+
 				return true;
 			}
 			else

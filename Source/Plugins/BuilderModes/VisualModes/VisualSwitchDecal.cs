@@ -214,17 +214,20 @@ namespace CodeImp.DoomBuilder.BuilderModes
             Vector2D p1 = offsetCenter - walkdir * half;
             Vector2D p2 = offsetCenter + walkdir * half;
 
-            WorldVertex[] verts = new WorldVertex[6];
-            verts[0] = new WorldVertex(p1.x, p1.y, bottomY, color, 0f, 1f);
-            verts[1] = new WorldVertex(p1.x, p1.y, topY, color, 0f, 0f);
-            verts[2] = new WorldVertex(p2.x, p2.y, topY, color, 1f, 0f);
-            verts[3] = verts[0];
-            verts[4] = verts[2];
-            verts[5] = new WorldVertex(p2.x, p2.y, bottomY, color, 1f, 1f);
+            mode.BuildGeometry(delegate
+            {
+                WorldVertex[] verts = new WorldVertex[6];
+                verts[0] = new WorldVertex(p1.x, p1.y, bottomY, color, 0f, 1f);
+                verts[1] = new WorldVertex(p1.x, p1.y, topY, color, 0f, 0f);
+                verts[2] = new WorldVertex(p2.x, p2.y, topY, color, 1f, 0f);
+                verts[3] = verts[0];
+                verts[4] = verts[2];
+                verts[5] = new WorldVertex(p2.x, p2.y, bottomY, color, 1f, 1f);
+                return verts;
+            }, delegate(WorldVertex[] result) { base.SetVertices(result); });
 
             base.top = topY;
             base.bottom = bottomY;
-            base.SetVertices(verts);
 
             // styd: remember the decal's actual horizontal span for PickFastReject -
             // center (unoffset by the z-fighting normal nudge is fine, it's perpendicular
