@@ -836,6 +836,53 @@ namespace CodeImp.DoomBuilder
 		#region ================== Nodebuild
 
 		// This builds the nodes in the temproary file with the given configuration name
+        // Compile an isolated snapshot for static rendering analysis, without saving the map.
+        public Dictionary<string, byte[]> BuildVisgeoSnapshot()
+        {
+            NodebuilderInfo builder = General.GetNodebuilderByName(configinfo.NodebuilderTest);
+            if(builder == null) throw new InvalidOperationException("Configure a test nodebuilder first.");
+            using(Compiler compiler = builder.CreateCompiler())
+            {
+                string input = General.MakeTempFilename(compiler.Location);
+                string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
+                WAD wad = new WAD(input);
+                MapSet copy = map.Clone();
+                try
+                {
+                    wad.Insert(TEMP_MAP_HEADER, 0, 0);
+                    CreateRequiredLumps(wad, TEMP_MAP_HEADER);
+                    MapSetIO.Create(config.FormatInterface, wad, this).Write(copy, TEMP_MAP_HEADER, 0);
+                    // Match the normal nodebuilder input layout and marker.
+                    WAD build = new WAD(input + ".build");
+                    try { CopyLumpsByType(wad, TEMP_MAP_HEADER, build, BUILD_MAP_HEADER, true, false, false, true); }
+                    finally { build.Dispose(); }
+                }
+                finally { copy.Dispose(); wad.Dispose(); }
+                File.Delete(input);
+                File.Move(input + ".build", input);
+                compiler.Parameters = builder.Parameters;
+                compiler.InputFile = Path.GetFileName(input);
+                compiler.OutputFile = Path.GetFileName(output);
+                compiler.SourceFile = input;
+                compiler.WorkingDirectory = compiler.Location;
+                if(!compiler.Run()) throw new InvalidOperationException("Visible Geometry nodebuilding failed.");
+                wad = new WAD(output, true);
+                try
+                {
+                    Dictionary<string, byte[]> result = new Dictionary<string, byte[]>();
+                    foreach(string name in new string[] { "VERTEXES", "LINEDEFS", "SIDEDEFS", "SECTORS", "SEGS", "SSECTORS", "NODES", "LEAFS" })
+                    {
+                        Lump lump = wad.FindLump(name);
+                        if(lump == null) throw new InvalidDataException("Missing " + name);
+                        lump.Stream.Seek(0, SeekOrigin.Begin);
+                        result.Add(name, lump.Stream.ReadAllBytes());
+                    }
+                    return result;
+                }
+                finally { wad.Dispose(); }
+            }
+        }
+
 		private bool BuildNodes(string nodebuildername, bool failaswarning)
 		{
 			NodebuilderInfo nodebuilder;
