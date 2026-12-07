@@ -138,6 +138,8 @@
     <Compile Include="VisualModes\VisualMiddleSingle.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ClassicModes\SectorsMode.cs" />
+    <Compile Include="ClassicModes\SoundPropagationMode.cs" />
+    <Compile Include="ClassicModes\EchoMode.cs" />
     <Compile Include="ClassicModes\ThingsMode.cs" />
     <Compile Include="ClassicModes\VerticesMode.cs" />
     <Compile Include="VisualModes\VisualMiddleDouble.cs" />
@@ -160,6 +162,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\SectorsMode.png" />
+    <EmbeddedResource Include="Resources\SoundPropagationMode.png" />
+    <EmbeddedResource Include="Resources\EchoMode.png" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
