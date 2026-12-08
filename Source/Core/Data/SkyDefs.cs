@@ -14,6 +14,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 #endregion
@@ -27,6 +28,72 @@ namespace CodeImp.DoomBuilder.Data
 
 		private static readonly Regex commentsregex = new Regex(@"//[^\r\n]*|/\*.*?\*/", RegexOptions.Singleline | RegexOptions.Compiled);
 		private static readonly Regex skyregex = new Regex(@"(?<![\w])sky\s+""?([^\s""{}]+)""?\s*\{", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        public sealed class Definition
+        {
+            public string Pic = "", BackPic = "";
+            public int BaseColor = unchecked((int)0xff000000), HighColor = unchecked((int)0xff000000), LowColor = unchecked((int)0xff000000), FogColor = unchecked((int)0xff000000);
+            public int FogFactor = 985;
+            public bool Cloud, Fire, Thunder, Void, FadeInBackground;
+        }
+
+        // Parse transactionally: callers keep the previous definitions on failure.
+        public static Dictionary<string, Definition> Parse(string text)
+        {
+            var result = new Dictionary<string, Definition>(StringComparer.OrdinalIgnoreCase);
+            var tokens = new List<string>();
+            foreach(Match m in Regex.Matches(commentsregex.Replace(text ?? "", " "), "\"[^\"]*\"|[{}=]|[^\\s{}=\"]+|\""))
+                tokens.Add(m.Value.Trim('"'));
+            int i = 0;
+            while(i < tokens.Count)
+            {
+                if(!string.Equals(Take(tokens, ref i), "sky", StringComparison.OrdinalIgnoreCase)) throw new FormatException("Expected sky");
+                string name = Take(tokens, ref i);
+                if(Take(tokens, ref i) != "{") throw new FormatException("Expected sky block");
+                var d = new Definition();
+                while(true)
+                {
+                    string key = Take(tokens, ref i).ToLowerInvariant();
+                    if(key == "}") break;
+                    switch(key)
+                    {
+                        case "cloud": d.Cloud = true; continue;
+                        case "fire": d.Fire = true; continue;
+                        case "thunder": d.Thunder = true; continue;
+                        case "void": d.Void = true; continue;
+                        case "fadeinbackground": d.FadeInBackground = true; continue;
+                    }
+                    if(Take(tokens, ref i) != "=") throw new FormatException("Expected = after " + key);
+                    switch(key)
+                    {
+                        case "pic": d.Pic = Take(tokens, ref i); break;
+                        case "backpic": d.BackPic = Take(tokens, ref i); break;
+                        case "fogfactor": d.FogFactor = int.Parse(Take(tokens, ref i), CultureInfo.InvariantCulture); break;
+                        case "basecolor": d.BaseColor = ReadColor(tokens, ref i); break;
+                        case "highcolor": d.HighColor = ReadColor(tokens, ref i); break;
+                        case "lowcolor": d.LowColor = ReadColor(tokens, ref i); break;
+                        case "fogcolor": d.FogColor = ReadColor(tokens, ref i); break;
+                        default: throw new FormatException("Unknown sky property " + key);
+                    }
+                }
+                result[name] = d;
+            }
+            return result;
+        }
+
+        private static string Take(List<string> tokens, ref int i)
+        {
+            if(i >= tokens.Count) throw new FormatException("Unexpected end of SKYDEFS");
+            return tokens[i++];
+        }
+
+        private static int ReadColor(List<string> tokens, ref int i)
+        {
+            int c = unchecked((int)0xff000000);
+            for(int shift = 16; shift >= 0; shift -= 8)
+                c |= byte.Parse(Take(tokens, ref i), NumberStyles.HexNumber, CultureInfo.InvariantCulture) << shift;
+            return c;
+        }
 
 		// Returns the names of the skies defined in SKYDEFS text
 		public static List<string> ParseNames(string text)

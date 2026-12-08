@@ -15,6 +15,7 @@ struct PixelData
     float4 pos		: POSITION;
     float4 color	: COLOR0;
     float2 uv		: TEXCOORD0;
+    float depth : TEXCOORD1;
 };
 
 // Modulation color
@@ -28,6 +29,10 @@ float4 uvoffset;
 
 // Additive sector glow (Doom 64 light level / 255), added to the texture color before lighting
 float glowlevel;
+
+// Doom 64 projected-depth fog: x - y / depth, enabled by z.
+float4 doom64fog;
+float4 doom64fogcolor;
 
 // Matrix for final transformation
 float4x4 worldviewproj;
@@ -56,11 +61,19 @@ PixelData vs_main(VertexData vd)
     
     // Fill pixel data input
     pd.pos = mul(float4(vd.pos.x, vd.pos.y, vd.pos.z + uvoffset.z, 1.0f), worldviewproj);
+    pd.depth = pd.pos.w;
     pd.color = vd.color;
     pd.uv = vd.uv + uvoffset.xy;
     
     // Return result
     return pd;
+}
+
+float4 ApplyDoom64Fog(PixelData pd, float4 color)
+{
+    float amount = saturate(doom64fog.x - doom64fog.y / max(8.0f, pd.depth)) * doom64fog.z;
+    color.rgb = lerp(color.rgb, doom64fogcolor.rgb, amount);
+    return color;
 }
 
 // Normal pixel shader
@@ -70,7 +83,7 @@ float4 ps_main(PixelData pd) : COLOR
 	tcolor.rgb = saturate(tcolor.rgb + glowlevel);
 	
 	// Blend texture color, vertex color and modulation color
-    return tcolor * pd.color * modulatecolor;
+    return ApplyDoom64Fog(pd, tcolor * pd.color * modulatecolor);
 }
 
 // Full-bright pixel shader
@@ -92,7 +105,7 @@ float4 ps_main_highlight(PixelData pd) : COLOR
 	tcolor.rgb = saturate(tcolor.rgb + glowlevel);
 	
 	// Blend texture color, vertex color and modulation color
-	float4 ncolor = tcolor * pd.color * modulatecolor;
+	float4 ncolor = ApplyDoom64Fog(pd, tcolor * pd.color * modulatecolor);
 	float4 hcolor = float4(highlightcolor.rgb, ncolor.a);
 	
     //return lerp(ncolor, hcolor, highlightcolor.a);

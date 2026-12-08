@@ -59,6 +59,120 @@ namespace CodeImp.DoomBuilder.Rendering
 		private Matrix view2d;
 		private Matrix world;
 		private Vector3D cameraposition;
+        private float skyturn, skypitch;
+        private bool useworldfog;
+        private double cloudlast = -1, cloudx, cloudy;
+        private SkyDefs.Definition clouddefinition;
+        private double thunderremaining = 180;
+        private int lightningcounter;
+        private readonly Random thunderrandom = new Random();
+        private readonly Dictionary<string, ImageData> skypictures = new Dictionary<string, ImageData>(StringComparer.OrdinalIgnoreCase);
+        private DataManager skypictureowner;
+        private Texture firetexture;
+        private byte[] firepixels;
+        private readonly int[] fireupload = new int[64];
+        private SkyDefs.Definition firedefinition;
+        private DataManager fireowner;
+        private double firelast;
+        private int firerandom;
+        private static readonly byte[] firerandomtable = {
+			0,   8, 109, 220, 222, 241, 149, 107,  75, 248, 254, 140,  16,  66,
+			74,  21, 211,  47,  80, 242, 154,  27, 205, 128, 161,  89,  77,  36,
+			95, 110,  85,  48, 212, 140, 211, 249,  22,  79, 200,  50,  28, 188,
+			52, 140, 202, 120,  68, 145,  62,  70, 184, 190,  91, 197, 152, 224,
+			149, 104,  25, 178, 252, 182, 202, 182, 141, 197,   4,  81, 181, 242,
+			145,  42,  39, 227, 156, 198, 225, 193, 219,  93, 122, 175, 249,   0,
+			175, 143,  70, 239,  46, 246, 163,  53, 163, 109, 168, 135,   2, 235,
+			25,  92,  20, 145, 138,  77,  69, 166,  78, 176, 173, 212, 166, 113,
+			94, 161,  41,  50, 239,  49, 111, 164,  70,  60,   2,  37, 171,  75,
+			136, 156,  11,  56,  42, 146, 138, 229,  73, 146,  77,  61,  98, 196,
+			135, 106,  63, 197, 195,  86,  96, 203, 113, 101, 170, 247, 181, 113,
+			80, 250, 108,   7, 255, 237, 129, 226,  79, 107, 112, 166, 103, 241,
+			24, 223, 239, 120, 198,  58,  60,  82, 128,   3, 184,  66, 143, 224,
+			145, 224,  81, 206, 163,  45,  63,  90, 168, 114,  59,  33, 159,  95,
+			28, 139, 123,  98, 125, 196,  15,  70, 194, 253,  54,  14, 109, 226,
+			71,  17, 161,  93, 186,  87, 244, 138,  20,  52, 123, 251,  26,  36,
+			17,  46,  52, 231, 232,  76,  31, 221,  84,  37, 216, 165, 212, 106,
+			197, 242,  98,  43,  39, 175, 254, 145, 190,  84, 118, 222, 187, 136,
+			120, 163, 236, 249
+		        };
+
+        private void ClearFireSky()
+        {
+            if(firetexture != null) firetexture.Dispose();
+            firetexture = null;
+            firepixels = null;
+            firedefinition = null;
+            fireowner = null;
+        }
+
+
+        private void ClearSkyPictures()
+        {
+            ClearFireSky();
+            foreach(ImageData image in skypictures.Values) if(image != null) image.Dispose();
+            skypictures.Clear();
+            skypictureowner = null;
+        }
+
+        // Sky pictures are standalone WAD lumps, not wall textures or flats.
+        private sealed class SkyPictureImage : ImageData
+        {
+            private readonly byte[] bytes;
+            internal SkyPictureImage(string name, byte[] bytes)
+            {
+                this.bytes = bytes;
+                SetName(name);
+                AllowUnload = false;
+                // Sky pictures retain their original RGB values, including pure black.
+                UseColorCorrection = false;
+                MipMapLevels = 1;
+                scale.x = scale.y = 1f;
+            }
+            protected override void LocalLoadImage()
+            {
+                using(MemoryStream stream = new MemoryStream(bytes))
+                using(Image source = Image.FromStream(stream))
+                {
+                    bitmap = new Bitmap(source);
+                }
+                base.LocalLoadImage();
+            }
+        }
+
+        private ImageData GetSkyPicture(string name)
+        {
+            DataManager data = General.Map.Data;
+            if(skypictureowner != data)
+            {
+                ClearSkyPictures();
+                skypictureowner = data;
+            }
+            ImageData image;
+            if(skypictures.TryGetValue(name, out image)) return image;
+            try
+            {
+                string source;
+                byte[] bytes = General.Map.GetGlobalLumpData(name, out source);
+                if(bytes != null && bytes.Length > 0)
+                {
+                    image = new SkyPictureImage(name, bytes);
+                    try { image.LoadImage(); }
+                    catch { image.Dispose(); throw; }
+                    skypictures[name] = image;
+                    return image;
+                }
+            }
+            catch(Exception e)
+            {
+                General.WriteLogLine("Unable to load sky picture '" + name + "': " + e.Message);
+            }
+            if(data.GetTextureExists(name)) return data.GetTextureImage(name);
+            if(data.GetFlatExists(name)) return data.GetFlatImage(name);
+            General.WriteLogLine("Sky picture not found or unreadable: " + name);
+            skypictures[name] = null;
+            return null;
+        }
 		private int shaderpass;
 		
 		// Options
@@ -160,6 +274,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			if(!isdisposed)
 			{
 				// Clean up
+                ClearSkyPictures();
 				if(thingcage != null) thingcage.Dispose();
                 if (thingarrow != null) thingarrow.Dispose();   // villsa 9/15/11
 				if(wirebuffer != null) wirebuffer.Dispose();
@@ -185,6 +300,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		// (when resized or display adapter was changed)
 		public override void UnloadResource()
 		{
+            ClearSkyPictures();
 			crosshairverts = null;
 			if(thingcage != null) thingcage.Dispose();
             if (thingarrow != null) thingarrow.Dispose();   // villsa 9/15/11
@@ -371,6 +487,8 @@ namespace CodeImp.DoomBuilder.Rendering
 			delta = lookat - pos;
 			anglexy = delta.GetAngleXY();
 			anglez = delta.GetAngleZ();
+            skyturn = (float)Math.Atan2(delta.y, delta.x);
+            skypitch = (float)Math.Atan2(delta.z, Math.Sqrt(delta.x * delta.x + delta.y * delta.y));
 
 			// Create frustum
 			frustum = new ProjectedFrustum2D(pos, anglexy, anglez, PROJ_NEAR_PLANE,
@@ -420,6 +538,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			// Start drawing
 			if(graphics.StartRendering(true, General.Colors.Background.ToColorValue(), graphics.BackBuffer, graphics.DepthBuffer))
 			{
+				useworldfog = false;
 				// Beginning renderstates
 				graphics.Device.SetRenderState(RenderState.CullMode, Cull.None);
 				graphics.Device.SetRenderState(RenderState.ZEnable, false);
@@ -444,6 +563,9 @@ namespace CodeImp.DoomBuilder.Rendering
 				graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
 				graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
 				graphics.Device.SetSamplerState(0, SamplerState.AddressW, TextureAddress.Wrap);
+
+				// Draw the map-wide sky before world geometry, without writing depth.
+                RenderPictureSky();
 
 				// Matrices
 				world = Matrix.Identity;
@@ -479,6 +601,292 @@ namespace CodeImp.DoomBuilder.Rendering
 			}
 		}
 		
+        // XE picture skies scroll one pixel per 1/1024 turn in both axes.
+        private void RenderPictureSky()
+        {
+            SkyDefs.Definition sky = General.Map.GetVisualSky();
+            if(sky == null || sky.Void || !sky.Fire) ClearFireSky();
+            if(sky == null || sky.Void || !sky.Cloud || sky.Fire) clouddefinition = null;
+            if(sky == null) return;
+            world = Matrix.Identity;
+            ApplyMatrices2D();
+            graphics.Device.SetRenderState(RenderState.ZWriteEnable, false);
+            graphics.Device.SetRenderState(RenderState.AlphaBlendEnable, true);
+            DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, sky.BaseColor);
+            float scale = windowsize.Width * projection.M11 / 320f;
+            if(scale <= 0) return;
+            float horizon = windowsize.Height * 0.5f;
+            float shift = skypitch * (1024f / (2f * (float)Math.PI));
+            if(!sky.Void && sky.Fire)
+                DrawFireSky(sky, scale, horizon, shift);
+            else if(!sky.Void && sky.Cloud)
+                DrawCloudSky(sky);
+            if(!sky.Void && !sky.Cloud && !sky.Fire)
+            {
+                // R_RenderEvilSky draws the main picture twice before the background trigger.
+                // XE repeats both copies in either pitch direction to cover the viewport.
+                DrawSkyPicture(sky.Pic, 128, scale, horizon, shift, true, sky.FadeInBackground);
+                if(sky.FadeInBackground)
+                    DrawSkyPicture(sky.Pic, 240, scale, horizon, shift, true, true);
+            }
+            if(!sky.Void && !sky.FadeInBackground)
+                DrawSkyPicture(sky.BackPic, 170, scale, horizon, shift, false);
+            graphics.Device.SetRenderState(RenderState.AlphaBlendEnable, false);
+            graphics.Device.SetRenderState(RenderState.ZWriteEnable, true);
+        }
+
+        // The original fire is a 64x64 intensity image, updated on alternate 30 Hz tics.
+        private void DrawFireSky(SkyDefs.Definition sky, float scale, float horizon, float shift)
+        {
+            ImageData seed = GetSkyPicture("FIRE");
+            if(seed == null) return;
+            if(!seed.IsImageLoaded) seed.LoadImage();
+            if(seed.LoadFailed || seed.Width != 64 || seed.Height != 64) return;
+            double now = General.stopwatch.Elapsed.TotalSeconds;
+            bool dirty = false;
+            if(firepixels == null || firedefinition != sky || fireowner != General.Map.Data)
+            {
+                ClearFireSky();
+                firedefinition = sky;
+                fireowner = General.Map.Data;
+                firepixels = new byte[4096];
+                Bitmap bitmap = seed.GetBitmap();
+                lock(bitmap)
+                    for(int y = 0; y < 64; y++)
+                        for(int x = 0; x < 64; x++)
+                            firepixels[y * 64 + x] = bitmap.GetPixel(x, y).R;
+                firelast = now;
+                firerandom = 0;
+                dirty = true;
+            }
+            int steps = (int)(Math.Min(0.25, Math.Max(0, now - firelast)) * 15);
+            if(now - firelast > 0.25) firelast = now - steps / 15.0;
+            for(int i = 0; i < steps; i++)
+            {
+                int r = firerandomtable[(++firerandom) & 255];
+                for(int x = 0; x < 64; x++)
+                    for(int y = 1; y < 64; y++)
+                    {
+                        int pixel = firepixels[y * 64 + x];
+                        if(pixel == 0) firepixels[(y - 1) * 64 + x] = 0;
+                        else
+                        {
+                            int random = firerandomtable[r];
+                            r = (r + 2) & 255;
+                            int dest = (x - (random & 3) + 1) & 63;
+                            firepixels[(y - 1) * 64 + dest] = (byte)Math.Max(0, pixel - ((random & 1) << 4));
+                        }
+                    }
+                firelast += 1.0 / 15;
+                dirty = true;
+            }
+            if(firetexture == null || firetexture.Disposed)
+            {
+                firetexture = new Texture(graphics.Device, 64, 64, 1, Usage.None, Format.A8R8G8B8, Pool.Managed);
+                dirty = true;
+            }
+            if(dirty)
+            {
+                DataRectangle rect = firetexture.LockRectangle(0, LockFlags.None);
+                try
+                {
+                    for(int y = 0; y < 64; y++)
+                    {
+                        for(int x = 0; x < 64; x++)
+                        {
+                            int v = firepixels[y * 64 + x];
+                            fireupload[x] = unchecked((int)0xff000000) | (v << 16) | (v << 8) | v;
+                        }
+                        rect.Data.Seek((long)y * rect.Pitch, SeekOrigin.Begin);
+                        rect.Data.WriteRange(fireupload, 0, 64);
+                    }
+                }
+                finally { firetexture.UnlockRectangle(0); }
+            }
+
+            // XE moves the fire down with pitch, without repeating it above the screen.
+            DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, unchecked((int)0xff000000));
+            float y0 = horizon + (shift - 120) * scale;
+            float y1 = horizon + shift * scale;
+            float top = Math.Max(0, y0), bottom = Math.Min(windowsize.Height, y1);
+            if(bottom <= top) return;
+            float f0 = (top - y0) / (y1 - y0), f1 = (bottom - y0) / (y1 - y0);
+            float u = (160f - windowsize.Width / (2f * scale) - skyturn * 1024f / (2f * (float)Math.PI)) / 64f;
+            float u2 = u + windowsize.Width / (scale * 64f);
+            int c0 = FireColor(sky.HighColor, sky.LowColor, f0), c1 = FireColor(sky.HighColor, sky.LowColor, f1);
+            FlatVertex[] verts = {
+                new FlatVertex { x = 0, y = top, c = c0, u = u, v = f0 },
+                new FlatVertex { x = windowsize.Width, y = top, c = c0, u = u2, v = f0 },
+                new FlatVertex { x = 0, y = bottom, c = c1, u = u, v = f1 },
+                new FlatVertex { x = windowsize.Width, y = bottom, c = c1, u = u2, v = f1 }
+            };
+            graphics.Device.SetTexture(0, firetexture);
+            graphics.Shaders.Display2D.Texture1 = firetexture;
+            graphics.Shaders.Display2D.Begin();
+            graphics.Shaders.Display2D.SetSettings(1f / 64, 1f / 64, 0f, 1f, true);
+            graphics.Shaders.Display2D.BeginPass(1);
+            graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
+            graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Clamp);
+            graphics.Device.DrawUserPrimitives<FlatVertex>(PrimitiveType.TriangleStrip, 0, 2, verts);
+            graphics.Shaders.Display2D.EndPass();
+            graphics.Shaders.Display2D.End();
+            graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
+        }
+
+        private static int FireColor(int high, int low, float f)
+        {
+            int result = unchecked((int)0xff000000);
+            for(int shift = 0; shift <= 16; shift += 8)
+            {
+                int a = (high >> shift) & 255, b = (low >> shift) & 255;
+                result |= (int)(a + (b - a) * f) << shift;
+            }
+            return result;
+        }
+
+        // XE's slanted cloud plane, sampled by camera rays. Horizontal strips
+        // approximate perspective without changing the existing display shader.
+        private void DrawCloudSky(SkyDefs.Definition sky)
+        {
+            ImageData image = GetSkyPicture(sky.Pic);
+            if(image == null) return;
+            if(!image.IsImageLoaded) image.LoadImage();
+            if(image.LoadFailed || image.Width <= 0 || image.Height <= 0) return;
+            double now = General.stopwatch.Elapsed.TotalSeconds;
+            if(clouddefinition != sky || cloudlast < 0)
+            {
+                clouddefinition = sky;
+                cloudx = cloudy = 0;
+                cloudlast = now;
+                thunderremaining = 180;
+                lightningcounter = 0;
+            }
+            double ticks = Math.Min(0.25, Math.Max(0, now - cloudlast)) * 30;
+            cloudlast = now;
+            // RE R_CloudThunder: six alternating transitions, timed in 60 Hz VBLs.
+            if(sky.Thunder)
+            {
+                thunderremaining -= ticks * 2;
+                while(thunderremaining <= 0)
+                {
+                    if(lightningcounter == 6)
+                    {
+                        lightningcounter = 0;
+                        thunderremaining += 60 * (thunderrandom.Next(8) + 1);
+                    }
+                    else
+                    {
+                        lightningcounter++;
+                        thunderremaining += thunderrandom.Next(8) + 1;
+                    }
+                }
+            }
+            int flash = sky.Thunder && (lightningcounter & 1) != 0 ? 17 : 0;
+            cloudx = (cloudx - Math.Floor(Math.Cos(skyturn) * 4) * ticks / 4096.0) % 4;
+            cloudy = (cloudy + Math.Floor(Math.Sin(skyturn) * 8) * ticks / 4096.0) % 4;
+            double sn = Math.Sin(skypitch), cs = Math.Cos(skypitch);
+            double up = Math.Max(0, Math.Min(1, skypitch / (Math.PI / 3)));
+            double kv = 1 - (1 - 42841.0 / 65536) * up;
+            double voff = 768.0 / 4096 * up;
+            // The original plane ends at the world horizon. Below it is black.
+            DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, unchecked((int)0xff000000));
+            var background = new List<FlatVertex>();
+            var clouds = new List<FlatVertex>();
+            for(int y = 0; y <= windowsize.Height; y++)
+            {
+                double q = (1.0 - 2.0 * y / windowsize.Height) / projection.M22;
+                double d = cs - q * sn, h = sn + q * cs;
+                if(h < 0) break;
+                double denom = h + 6.0 / 7 * d;
+                if(denom <= 0) continue;
+                double t = (1800.0 / 7) / denom;
+                double row = (t * d - 160) / 140;
+                double half = t / projection.M11 / 600;
+                double u = cloudx - skyturn / Math.PI;
+                double v = cloudy + 2 * row * kv - voff;
+                int color = CloudGradient(sky.HighColor, sky.LowColor, Math.Max(0, Math.Min(1, row)), flash);
+                int tint = (sky.BaseColor & 0xffffff) | (96 << 24);
+                background.Add(new FlatVertex { x = 0, y = y, c = color });
+                background.Add(new FlatVertex { x = windowsize.Width, y = y, c = color });
+                clouds.Add(new FlatVertex { x = 0, y = y, c = tint, u = (float)(u + 0.5 - half), v = (float)v });
+                clouds.Add(new FlatVertex { x = windowsize.Width, y = y, c = tint, u = (float)(u + 0.5 + half), v = (float)v });
+            }
+            DrawCloudStrip(General.Map.Data.WhiteTexture, background);
+            DrawCloudStrip(image, clouds);
+        }
+
+        private static int CloudGradient(int high, int low, double f, int flash)
+        {
+            int result = unchecked((int)0xff000000);
+            for(int shift = 0; shift <= 16; shift += 8)
+            {
+                int a = Math.Min(255, (((high >> shift) & 255) * 2 & 255) + flash * 2);
+                int b = Math.Min(255, (((low >> shift) & 255) * 2 & 255) + flash * 2);
+                result |= (int)(a + (b - a) * f) << shift;
+            }
+            return result;
+        }
+
+        private void DrawCloudStrip(ImageData image, List<FlatVertex> vertices)
+        {
+            if(vertices.Count < 4) return;
+            if(image.Texture == null || image.Texture.Disposed) image.CreateTexture();
+            if(image.Texture == null || image.Texture.Disposed) return;
+            graphics.Device.SetTexture(0, image.Texture);
+            graphics.Shaders.Display2D.Texture1 = image.Texture;
+            graphics.Shaders.Display2D.Begin();
+            graphics.Shaders.Display2D.SetSettings(1f / image.Width, 1f / image.Height, 0f, 1f, true);
+            graphics.Shaders.Display2D.BeginPass(1);
+            graphics.Device.DrawUserPrimitives<FlatVertex>(PrimitiveType.TriangleStrip, 0, vertices.Count - 2, vertices.ToArray());
+            graphics.Shaders.Display2D.EndPass();
+            graphics.Shaders.Display2D.End();
+        }
+
+        private void DrawSkyPicture(string name, int bottom, float scale, float horizon, float shift, bool repeat, bool repeatBoth = false)
+        {
+            if(string.IsNullOrEmpty(name)) return;
+            ImageData image = GetSkyPicture(name);
+            if(image == null) return;
+            if(!image.IsImageLoaded) image.LoadImage();
+            if(image.LoadFailed || image.Width <= 0 || image.Height <= 0) return;
+            float height = image.Height * scale;
+            float y = horizon + (bottom - 120 + shift) * scale - height;
+            float u = (160f - windowsize.Width / (2f * scale) - skyturn * 1024f / (2f * (float)Math.PI)) / image.Width;
+            float u2 = u + windowsize.Width / (scale * image.Width);
+            bool repeating = repeat && (shift > 0 || (repeatBoth && shift != 0));
+            if(repeating) while(y > 0) y -= height;
+            float limit = repeating && repeatBoth ? windowsize.Height : horizon + (bottom - 120 + shift) * scale;
+            do
+            {
+                float top = Math.Max(0, y), end = Math.Min(windowsize.Height, y + height);
+                if(end > top) DrawSkyQuad(image, top, end, u, u2, (top-y)/height, (end-y)/height, -1);
+                y += height;
+            } while(repeating && y < limit - 0.01f && y < windowsize.Height);
+        }
+
+        private void DrawSkyQuad(ImageData image, float top, float bottom, float u1, float u2, float v1, float v2, int color)
+        {
+            if(image.Texture == null || image.Texture.Disposed) image.CreateTexture();
+            if(image.Texture == null || image.Texture.Disposed) return;
+            FlatVertex[] verts = new FlatVertex[4];
+            verts[0] = new FlatVertex { x = 0, y = top, c = color, u = u1, v = v1 };
+            verts[1] = new FlatVertex { x = windowsize.Width, y = top, c = color, u = u2, v = v1 };
+            verts[2] = new FlatVertex { x = 0, y = bottom, c = color, u = u1, v = v2 };
+            verts[3] = new FlatVertex { x = windowsize.Width, y = bottom, c = color, u = u2, v = v2 };
+            graphics.Device.SetTexture(0, image.Texture);
+            graphics.Shaders.Display2D.Texture1 = image.Texture;
+            graphics.Shaders.Display2D.Begin();
+            graphics.Shaders.Display2D.SetSettings(1f / image.Width, 1f / image.Height, 0f, 1f, true);
+            graphics.Shaders.Display2D.BeginPass(1);
+            // Picture tiles repeat horizontally, but must not sample the opposite vertical edge.
+            graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
+            graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Clamp);
+            graphics.Device.DrawUserPrimitives<FlatVertex>(PrimitiveType.TriangleStrip, 0, 2, verts);
+            graphics.Shaders.Display2D.EndPass();
+            graphics.Shaders.Display2D.End();
+            graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
+        }
+
 		// This begins rendering world geometry
 		public void StartGeometry()
 		{
@@ -533,7 +941,25 @@ namespace CodeImp.DoomBuilder.Rendering
 			wirelines.Clear();
 		}
 
-		// This ends rendering world geometry
+		// Match the original 8..3808 projection independently of editor view distance.
+        private void SetupWorldFog(bool enabled, bool additive)
+        {
+            Vector4 parameters = new Vector4(0f, 0f, 0f, 0f);
+            int color = unchecked((int)0xff000000);
+            if(enabled && useworldfog && General.Map.FormatInterface.InDoom64Mode && !Renderer.FullBrightness)
+            {
+                SkyDefs.Definition sky = General.Map.GetVisualSky();
+                int near = Math.Max(0, Math.Min(999, sky == null ? 985 : sky.FogFactor));
+                float range = 1000f - near;
+                const float farDepth = 1000f * 3808f / 3800f;
+                const float depthScale = 8f * farDepth;
+                parameters = new Vector4((farDepth - near) / range, depthScale / range, 1f, 0f);
+                if(sky != null && !additive) color = sky.FogColor;
+            }
+            graphics.Shaders.World3D.SetDoom64Fog(parameters, color);
+        }
+
+        // This ends rendering world geometry
 		public void FinishGeometry()
 		{
 			// Initial renderstates
@@ -543,6 +969,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			graphics.Device.SetRenderState(RenderState.AlphaBlendEnable, false);
 			graphics.Device.SetRenderState(RenderState.AlphaTestEnable, false);
 			graphics.Device.SetRenderState(RenderState.TextureFactor, -1);
+			SetupWorldFog(true, false);
 			graphics.Shaders.World3D.Begin();
 
 			// SOLID PASS
@@ -567,6 +994,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			RenderSinglePass((int)RenderPass.Alpha);
 
 			// THINGS
+            SetupWorldFog(false, false);
 			if(renderthingcages) RenderThingCages();
             RenderThingArrows();    // villsa
 			
@@ -574,6 +1002,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			RenderWireframe();
 
 			// ADDITIVE PASS
+            SetupWorldFog(true, true);
 			world = Matrix.Identity;
 			ApplyMatrices3D();
 			graphics.Device.SetRenderState(RenderState.DestinationBlend, Blend.One);
@@ -1263,7 +1692,10 @@ namespace CodeImp.DoomBuilder.Rendering
 		// This switches fog on and off
 		public void SetFogMode(bool usefog)
 		{
-			graphics.Device.SetRenderState(RenderState.FogEnable, usefog);
+			useworldfog = usefog;
+            // Avoid applying legacy view-distance fog on top of Doom 64 shader fog.
+            graphics.Device.SetRenderState(RenderState.FogEnable, usefog &&
+                (!General.Map.FormatInterface.InDoom64Mode || !graphics.Shaders.Enabled));
 		}
 
 		// This siwtches crosshair busy icon on and off

@@ -49,6 +49,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		private EffectHandle highlightcolor;
 		private EffectHandle glowlevel;
 		private EffectHandle uvoffset;
+		private EffectHandle doom64fog, doom64fogcolor;
 		
 		#endregion
 
@@ -61,7 +62,14 @@ namespace CodeImp.DoomBuilder.Rendering
 
 		#region ================== Constructor / Disposer
 
-		// Constructor
+		public void SetDoom64Fog(Vector4 parameters, int color)
+        {
+            if(!manager.Enabled) return;
+            effect.SetValue(doom64fog, parameters);
+            effect.SetValue(doom64fogcolor, new Color4(color));
+        }
+
+        // Constructor
 		public World3DShader(ShaderManager manager) : base(manager)
 		{
 			// Load effect from file
@@ -78,6 +86,8 @@ namespace CodeImp.DoomBuilder.Rendering
 				highlightcolor = effect.GetParameter(null, "highlightcolor");
 				glowlevel = effect.GetParameter(null, "glowlevel");
 				uvoffset = effect.GetParameter(null, "uvoffset");
+				doom64fog = effect.GetParameter(null, "doom64fog");
+				doom64fogcolor = effect.GetParameter(null, "doom64fogcolor");
 			}
 
 			// Initialize world vertex declaration
@@ -109,6 +119,8 @@ namespace CodeImp.DoomBuilder.Rendering
 				if(highlightcolor != null) highlightcolor.Dispose();
 				if(glowlevel != null) glowlevel.Dispose();
 				if(uvoffset != null) uvoffset.Dispose();
+				if(doom64fog != null) doom64fog.Dispose();
+				if(doom64fogcolor != null) doom64fogcolor.Dispose();
 
 				// Done
 				base.Dispose();

@@ -96,6 +96,8 @@ namespace CodeImp.DoomBuilder
 
 		// Names of the sky flats defined in SKYDEFS (null when they must be read again)
 		private HashSet<string> skyflatnames;
+		private Dictionary<string, SkyDefs.Definition> skydefinitions;
+		private bool skydefinitionsdirty = true;
 		private GridSetup grid;
 		private UndoManager undoredo;
 		private CopyPasteManager copypaste;
@@ -1161,8 +1163,31 @@ namespace CodeImp.DoomBuilder
 		// This forgets the cached sky definitions, so they are read again from SKYDEFS the next time they are needed
 		public void InvalidateSkyFlats()
 		{
-			skyflatnames = null;
+			skyflatnames = null; skydefinitionsdirty = true;
 		}
+
+        internal SkyDefs.Definition GetVisualSky()
+        {
+            if(FormatInterface == null || !FormatInterface.InDoom64Mode) return null;
+            if(skydefinitionsdirty)
+            {
+                skydefinitionsdirty = false;
+                try
+                {
+                    string source;
+                    byte[] bytes = GetGlobalLumpData(LUMP_SKYDEFS, out source);
+                    skydefinitions = SkyDefs.Parse(bytes == null ? "" : Encoding.ASCII.GetString(bytes).Replace('\0', ' '));
+                }
+                catch(Exception e) { General.WriteLogLine("Invalid SKYDEFS: " + e.Message); }
+            }
+            if(skydefinitions == null) return null;
+            Sector last = null;
+            foreach(Sector sector in map.Sectors)
+                if((last == null || sector.Index > last.Index) && IsSkyFlat(sector.CeilTexture)) last = sector;
+            if(last == null) return null;
+            SkyDefs.Definition def;
+            return skydefinitions.TryGetValue(last.CeilTexture, out def) ? def : null;
+        }
 
 		// This returns true when the flat is a sky in Doom 64: the engine never draws it as a floor or ceiling plane,
 		// and does not draw upper walls against a ceiling that uses it. Stock F_SKY* flats and the skies
@@ -1204,7 +1229,7 @@ namespace CodeImp.DoomBuilder
 			if((lumpdata != null) && (lumpdata.Length == 0)) lumpdata = null;
 			globallumps[lumpname] = lumpdata;
 			if(lumpname == LUMP_ANIMDEFS) animdefschanged = true;
-			if(lumpname == LUMP_SKYDEFS) skyflatnames = null;
+			if(lumpname == LUMP_SKYDEFS) InvalidateSkyFlats();
 			
 			// The scripts changed, but not the map itself (so nodes do not need to be rebuilt)
 			scriptschanged = true;
@@ -1996,6 +2021,7 @@ namespace CodeImp.DoomBuilder
 			General.Editing.UpdateCurrentEditModes();
 			
 			// Reload data resources
+            InvalidateSkyFlats();
 			General.WriteLogLine("Reloading data resources...");
 			resolvetexturehashes = false;
 			data = new DataManager();
