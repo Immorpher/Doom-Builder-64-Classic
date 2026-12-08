@@ -44,6 +44,8 @@ namespace CodeImp.DoomBuilder.Rendering
 		// Properties
 		ProjectedFrustum2D Frustum2D { get; }
 		bool DrawThingCages { get; set; }
+        bool ShowSkyAndFog { get; set; }
+        bool CleanView { get; set; }
 		bool FullBrightness { get; set; }
 		bool ShowSelection { get; set; }
 		bool ShowHighlight { get; set; }

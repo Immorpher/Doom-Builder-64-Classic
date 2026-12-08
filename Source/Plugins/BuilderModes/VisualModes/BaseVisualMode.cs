@@ -592,10 +592,46 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			General.ShowHelp("e_visual.html");
 		}
 
+        private ToolStripButton skybutton, cleanbutton;
+        private static ToolStripButton MakeViewButton(string title, string data, EventHandler click)
+        {
+            ToolStripButton button = new ToolStripButton();
+            button.Text = title;
+            button.ToolTipText = title;
+            button.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            using(MemoryStream stream = new MemoryStream(Convert.FromBase64String(data)))
+            using(System.Drawing.Image image = System.Drawing.Image.FromStream(stream))
+                button.Image = new System.Drawing.Bitmap(image);
+            button.Click += click;
+            return button;
+        }
+
+        [BeginAction("toggleskyandfog")]
+        public void ToggleSkyAndFog()
+        {
+            renderer.ShowSkyAndFog = !renderer.ShowSkyAndFog;
+            if(skybutton != null) skybutton.Checked = renderer.ShowSkyAndFog;
+            General.Interface.RedrawDisplay();
+        }
+
+        [BeginAction("togglecleanview")]
+        public void ToggleCleanView()
+        {
+            renderer.CleanView = !renderer.CleanView;
+            if(cleanbutton != null) cleanbutton.Checked = renderer.CleanView;
+            General.Interface.RedrawDisplay();
+        }
+
 		// When entering this mode
 		public override void OnEngage()
 		{
 			base.OnEngage();
+            skybutton = MakeViewButton("Show Sky and Fog", "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAAsTAAALEwEAmpwYAAABtElEQVQ4jZWRTStEYRTH/+feZ2bcGTNlxkuEhFn5ACwoG6XEVrHwDWwVdlhY2PoGPoGysFAsZBYoRRaU8lJeBo0Yrx2dc+/cuWYITz33Puc5//M7Lw+YGb/tmVSEF9Jxlr/Yk5Br10fyma2uYACYvnmmKSKeYyZ4a74pxsl0HCHHxlv+A+9P73qfO89j4vSRSGiNnSmYqFGniC737iEQgYnPSUVQuvLZF5xlssUKosmwOp5uX7WSv1aA73pua6nlf81giogTjVHNsvjm+GUOn1xpK8HSa5Jxvr598O9IALKkjZWmJMQiBiRMVJu7FzoL0Sw1JHzQ6EVO4VQADPY2ayo1Pb5rM5bXT6mjvYpduiciwv7RnQsYG2qVhrwoVRQpegYOjnNlL6Hy8ZF0IPgbhZ8V2Dm8L3ObRMz+IaqUyKgIW2VkU+nYboJA5YUh+nPwQvq6arCxnf3CNjGnpILAkIqFyPxIwf3dtVjLXPuvZJyIAAoB8ncp+joq8s6BBAM9dVjdutIyTSRMSi/vWUIFrYiSdyHYllgEyxgLIdtCyJC35exuY4sNGO/e2BZUbwhDvfUK+QRnQwdc90wJ7wAAAABJRU5ErkJggg==", delegate { ToggleSkyAndFog(); });
+            cleanbutton = MakeViewButton("Clean View", "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAABYWAAAWFgE/1zTDAAAAx0lEQVQ4jaVTMQ7DIAw0iI+gbhn6gnZC5RNZO+Y5HbPyCSq2vqBDtoqnUDlRIiAY0fQWizN3YBtYCAFyWGv3JABorVnO8VYxlWN4A+89KapBSskEip1zR/SglAqikkzW6yH3aZrj2HVzFJS47/uEM8ZsJjEEJT7dBgDA1iyNRw5NxtoUVCIGkOfrlkMOc3lpvFTCIr6Af78ipjwoThmkYgT7zaAVPF5gl7FRn+djtxG50iREvnE1OTzG2CTnSiBfYuvz/vszfQFtg2FU1bwFtAAAAABJRU5ErkJggg==", delegate { ToggleCleanView(); });
+            skybutton.Checked = renderer.ShowSkyAndFog;
+            cleanbutton.Checked = renderer.CleanView;
+            General.Interface.AddButton(skybutton);
+            General.Interface.AddButton(cleanbutton);
 
 			// The sky definitions may have been edited since the last time
 			General.Map.InvalidateSkyFlats();
@@ -608,7 +644,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// When returning to another mode
 		public override void OnDisengage()
 		{
-			base.OnDisengage();
+			General.Interface.RemoveButton(skybutton);
+            General.Interface.RemoveButton(cleanbutton);
+            skybutton.Image.Dispose();
+            cleanbutton.Image.Dispose();
+            skybutton.Dispose();
+            cleanbutton.Dispose();
+            skybutton = cleanbutton = null;
+            base.OnDisengage();
 			General.Map.Map.Update();
 		}
 		
@@ -616,7 +659,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		public override void OnProcess(double deltatime)
 		{
 			// Process things?
-			base.ProcessThings = (BuilderPlug.Me.ShowVisualThings != 0);
+			base.ProcessThings = (renderer.CleanView || BuilderPlug.Me.ShowVisualThings != 0);
 
 			// A cut is done by now, so a delete is a normal delete again
 			thingsonlydelete = false;
@@ -700,7 +743,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				foreach(VisualGeometry g in visiblegeometry)
 					renderer.AddSectorGeometry(g);
 
-				if(BuilderPlug.Me.ShowVisualThings != 0)
+				if(renderer.CleanView || BuilderPlug.Me.ShowVisualThings != 0)
 				{
 					// Render things in cages?
 					renderer.DrawThingCages = ((BuilderPlug.Me.ShowVisualThings & 2) != 0);
@@ -714,7 +757,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				renderer.FinishGeometry();
 				
 				// Render crosshair
-				renderer.RenderCrosshair();
+				if(!renderer.CleanView) renderer.RenderCrosshair();
 				
 				// Present!
 				renderer.Finish();

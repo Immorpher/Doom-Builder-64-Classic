@@ -210,6 +210,8 @@ namespace CodeImp.DoomBuilder.Rendering
 		private ColorImage highlightimage;
 		private ColorImage selectionimage;
 		private bool showselection;
+        public bool ShowSkyAndFog { get; set; }
+        public bool CleanView { get; set; }
 		private bool showhighlight;
 		
 		// Geometry to be rendered.
@@ -256,6 +258,7 @@ namespace CodeImp.DoomBuilder.Rendering
             SetupThingArrow();  // villsa
 			SetupTextures();
 			renderthingcages = true;
+            ShowSkyAndFog = true;
 			showselection = true;
 			showhighlight = true;
 			
@@ -536,7 +539,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		public bool Start()
 		{
 			// Start drawing
-			if(graphics.StartRendering(true, General.Colors.Background.ToColorValue(), graphics.BackBuffer, graphics.DepthBuffer))
+			if(graphics.StartRendering(true, (ShowSkyAndFog ? General.Colors.Background : new PixelColor(255, 0, 0, 0)).ToColorValue(), graphics.BackBuffer, graphics.DepthBuffer))
 			{
 				useworldfog = false;
 				// Beginning renderstates
@@ -565,7 +568,7 @@ namespace CodeImp.DoomBuilder.Rendering
 				graphics.Device.SetSamplerState(0, SamplerState.AddressW, TextureAddress.Wrap);
 
 				// Draw the map-wide sky before world geometry, without writing depth.
-                RenderPictureSky();
+                if(ShowSkyAndFog) RenderPictureSky();
 
 				// Matrices
 				world = Matrix.Identity;
@@ -995,11 +998,11 @@ namespace CodeImp.DoomBuilder.Rendering
 
 			// THINGS
             SetupWorldFog(false, false);
-			if(renderthingcages) RenderThingCages();
-            RenderThingArrows();    // villsa
+			if(!CleanView && renderthingcages) RenderThingCages();
+            if(!CleanView) RenderThingArrows();    // villsa
 			
 			// WIREFRAME OF PICK-ONLY GEOMETRY
-			RenderWireframe();
+			if(!CleanView) RenderWireframe();
 
 			// ADDITIVE PASS
             SetupWorldFog(true, true);
@@ -1094,7 +1097,7 @@ namespace CodeImp.DoomBuilder.Rendering
                 if (t.Thing.IconOffset != 0f) continue;
 
                 // Determine the shader pass we want to use for this object
-                int wantedshaderpass = (((t == highlighted) && showhighlight) || (t.Selected && showselection)) ? highshaderpass : shaderpass;
+                int wantedshaderpass = (((t == highlighted) && showhighlight && !CleanView) || (t.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
 
                 // Switch shader pass?
                 if (currentshaderpass != wantedshaderpass)
@@ -1113,7 +1116,7 @@ namespace CodeImp.DoomBuilder.Rendering
                 // Setup color
                 if (currentshaderpass == highshaderpass)
                 {
-                    Color4 highcolor = CalculateHighlightColor((t == highlighted) && showhighlight, t.Selected && showselection);
+                    Color4 highcolor = CalculateHighlightColor((t == highlighted) && showhighlight && !CleanView, t.Selected && showselection && !CleanView);
                     graphics.Shaders.World3D.SetHighlightColor(highcolor.ToArgb());
                     highcolor.Alpha = 1.0f;
                     graphics.Shaders.World3D.SetModulateColor(highcolor.ToArgb());
@@ -1156,7 +1159,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			foreach(VisualThing t in thingsbydistance)
 			{
 				// Determine the shader pass we want to use for this object
-				int wantedshaderpass = (((t == highlighted) && showhighlight) || (t.Selected && showselection)) ? highshaderpass : shaderpass;
+				int wantedshaderpass = (((t == highlighted) && showhighlight && !CleanView) || (t.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
 
 				// Switch shader pass?
 				if(currentshaderpass != wantedshaderpass)
@@ -1173,7 +1176,7 @@ namespace CodeImp.DoomBuilder.Rendering
 				// Setup color
 				if(currentshaderpass == highshaderpass)
 				{
-					Color4 highcolor = CalculateHighlightColor((t == highlighted) && showhighlight, t.Selected && showselection);
+					Color4 highcolor = CalculateHighlightColor((t == highlighted) && showhighlight && !CleanView, t.Selected && showselection && !CleanView);
 					graphics.Shaders.World3D.SetHighlightColor(highcolor.ToArgb());
 					highcolor.Alpha = 1.0f;
 					graphics.Shaders.World3D.SetModulateColor(highcolor.ToArgb());
@@ -1356,7 +1359,7 @@ namespace CodeImp.DoomBuilder.Rendering
 					if(sector != null)
 					{
 						// Determine the shader pass we want to use for this object
-						int wantedshaderpass = (((g == highlighted) && showhighlight) || (g.Selected && showselection)) ? highshaderpass : shaderpass;
+						int wantedshaderpass = (((g == highlighted) && showhighlight && !CleanView) || (g.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
 						
 						// Switch shader pass?
 						if(currentshaderpass != wantedshaderpass)
@@ -1395,13 +1398,13 @@ namespace CodeImp.DoomBuilder.Rendering
 						// Set the colors to use
 						if(!graphics.Shaders.Enabled)
 						{
-							graphics.Device.SetTexture(2, (g.Selected && showselection) ? selectionimage.Texture : null);
-							graphics.Device.SetTexture(3, ((g == highlighted) && showhighlight) ? highlightimage.Texture : null);
+							graphics.Device.SetTexture(2, (g.Selected && showselection && !CleanView) ? selectionimage.Texture : null);
+							graphics.Device.SetTexture(3, ((g == highlighted) && showhighlight && !CleanView) ? highlightimage.Texture : null);
 						}
 						else
 						{
 							// Only update the highlight color when it differs from the previous draw
-							int highlightargb = CalculateHighlightColor((g == highlighted) && showhighlight, (g.Selected && showselection)).ToArgb();
+							int highlightargb = CalculateHighlightColor((g == highlighted) && showhighlight && !CleanView, (g.Selected && showselection && !CleanView)).ToArgb();
 							if(!havehighlightcolor || (highlightargb != lasthighlightcolor))
 							{
 								graphics.Shaders.World3D.SetHighlightColor(highlightargb);
@@ -1499,7 +1502,7 @@ namespace CodeImp.DoomBuilder.Rendering
 							if(t.GeometryBuffer != null)
 							{
 								// Determine the shader pass we want to use for this object
-								int wantedshaderpass = (((t == highlighted) && showhighlight) || (t.Selected && showselection)) ? highshaderpass : shaderpass;
+								int wantedshaderpass = (((t == highlighted) && showhighlight && !CleanView) || (t.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
 
 								// Switch shader pass?
 								if(currentshaderpass != wantedshaderpass)
@@ -1512,12 +1515,12 @@ namespace CodeImp.DoomBuilder.Rendering
 								// Set the colors to use
 								if(!graphics.Shaders.Enabled)
 								{
-									graphics.Device.SetTexture(2, (t.Selected && showselection) ? selectionimage.Texture : null);
-									graphics.Device.SetTexture(3, ((t == highlighted) && showhighlight) ? highlightimage.Texture : null);
+									graphics.Device.SetTexture(2, (t.Selected && showselection && !CleanView) ? selectionimage.Texture : null);
+									graphics.Device.SetTexture(3, ((t == highlighted) && showhighlight && !CleanView) ? highlightimage.Texture : null);
 								}
 								else
 								{
-									graphics.Shaders.World3D.SetHighlightColor(CalculateHighlightColor((t == highlighted) && showhighlight, (t.Selected && showselection)).ToArgb());
+									graphics.Shaders.World3D.SetHighlightColor(CalculateHighlightColor((t == highlighted) && showhighlight && !CleanView, (t.Selected && showselection && !CleanView)).ToArgb());
 
 									// Things standing in a glowing sector glow with it (camera and trigger icons are fullbright)
 									Thing thing = t.Thing;
@@ -1593,9 +1596,9 @@ namespace CodeImp.DoomBuilder.Rendering
 			if(g.PickOnly)
 			{
 				// It always gets a thin wireframe, so it can be seen
-				if(g.Triangles > 0) g.AppendWireframe(wirelines);
+				if(!CleanView && g.Triangles > 0) g.AppendWireframe(wirelines);
 
-				if(!((g == highlighted) && showhighlight) && !(g.Selected && showselection))
+				if(!((g == highlighted) && showhighlight && !CleanView) && !(g.Selected && showselection && !CleanView))
 					return;
 				
 				// It is drawn as a see-through white sheet, so only the translucent glow shows
@@ -1627,6 +1630,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		{
 			// Select the sprite rotation that faces the camera
 			t.UpdateSpriteFrame();
+            if(CleanView && (!(t.Texture is SpriteImage) || t.Texture.LoadFailed || t.Thing.Type == 0 || t.Thing.Type == 89 || t.Thing.IsFlagSet("32"))) return;
 
 			// Make sure the distance to camera is calculated
 			t.CalculateCameraDistance(cameraposition);
@@ -1692,7 +1696,8 @@ namespace CodeImp.DoomBuilder.Rendering
 		// This switches fog on and off
 		public void SetFogMode(bool usefog)
 		{
-			useworldfog = usefog;
+			usefog = usefog && ShowSkyAndFog;
+            useworldfog = usefog;
             // Avoid applying legacy view-distance fog on top of Doom 64 shader fog.
             graphics.Device.SetRenderState(RenderState.FogEnable, usefog &&
                 (!General.Map.FormatInterface.InDoom64Mode || !graphics.Shaders.Enabled));
