@@ -868,6 +868,17 @@ namespace CodeImp.DoomBuilder
 			// Ask the user to save changes (if any)
 			if(General.AskSaveMap())
 			{
+				// Prefer the native Doom 64 configuration for new maps.
+				foreach(ConfigurationInfo ci in configs)
+				{
+					if(string.Equals(ci.Filename, "Doom64.cfg", StringComparison.OrdinalIgnoreCase))
+					{
+						newoptions.ConfigFile = ci.Filename;
+						newoptions.CurrentName = ci.DefaultLumpName;
+						break;
+					}
+				}
+
 				// Open map options dialog
 				optionswindow = new MapOptionsForm(newoptions);
 				optionswindow.IsForNewMap = true;
