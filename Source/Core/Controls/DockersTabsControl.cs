@@ -150,8 +150,8 @@ namespace CodeImp.DoomBuilder.Controls
 						
 						// Draw tab
 						Rectangle r = new Rectangle(posoffset + 2, 2, tr.Height, tr.Width - 2);
-						renderer.DrawBackground(g, r);
-						g.DrawString(this.TabPages[i].Text, this.Font, SystemBrushes.ControlText, new RectangleF(r.Location, r.Size), drawformat);
+						DrawTabBackground(g, r, renderer, i == highlighttab);
+						g.DrawString(this.TabPages[i].Text, this.Font, (Windows.InterfaceTheme.Dark ? Brushes.Gainsboro : SystemBrushes.ControlText), new RectangleF(r.Location, r.Size), drawformat);
 					}
 					
 					posoffset += tr.Height;
@@ -163,8 +163,8 @@ namespace CodeImp.DoomBuilder.Controls
 					VisualStyleRenderer renderer = new VisualStyleRenderer(VisualStyleElement.Tab.TabItem.Pressed);
 					Rectangle tr = this.GetTabRect(this.SelectedIndex);
 					Rectangle r = new Rectangle(selectedposoffset, 0, tr.Height + 4, tr.Width);
-					renderer.DrawBackground(g, r);
-					g.DrawString(this.TabPages[this.SelectedIndex].Text, this.Font, SystemBrushes.ControlText, new RectangleF(r.X, r.Y, r.Width, r.Height - 2), drawformat);
+					DrawTabBackground(g, r, renderer, true);
+					g.DrawString(this.TabPages[this.SelectedIndex].Text, this.Font, (Windows.InterfaceTheme.Dark ? Brushes.Gainsboro : SystemBrushes.ControlText), new RectangleF(r.X, r.Y, r.Width, r.Height - 2), drawformat);
 				}
 				
 				// Rotate the image and copy to tabsimage
@@ -205,6 +205,15 @@ namespace CodeImp.DoomBuilder.Controls
 		
 		#endregion
 		
+        private static void DrawTabBackground(Graphics g, Rectangle r, VisualStyleRenderer renderer, bool active)
+        {
+            if (!Windows.InterfaceTheme.Dark) { renderer.DrawBackground(g, r); return; }
+            using (SolidBrush brush = new SolidBrush(active ? Windows.InterfaceTheme.Hover : Windows.InterfaceTheme.Surface))
+                g.FillRectangle(brush, r);
+            using (Pen pen = new Pen(Windows.InterfaceTheme.Border))
+                g.DrawRectangle(pen, r.X, r.Y, Math.Max(0, r.Width - 1), Math.Max(0, r.Height - 1));
+        }
+
 		#region ================== Events
 		
 		// Redrawing needed
@@ -216,7 +225,7 @@ namespace CodeImp.DoomBuilder.Controls
 			{
 				RedrawTabs();
 				
-				e.Graphics.Clear(SystemColors.Control);
+				e.Graphics.Clear(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Control);
 				
 				if(this.Alignment == TabAlignment.Left)
 				{

@@ -32,6 +32,32 @@ using CodeImp.DoomBuilder.Editing;
 
 namespace CodeImp.DoomBuilder.Controls
 {
+    // Keep native scrollbar input, keyboard handling and repeat behavior, but paint
+    // the two arrow buttons ourselves in dark mode.
+    internal sealed class NumericArrowScrollBar : VScrollBar
+    {
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg != 0x000F || !CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark || !IsHandleCreated || IsDisposed) return;
+            using (Graphics g = Graphics.FromHwnd(Handle))
+            using (Brush bg = new SolidBrush(CodeImp.DoomBuilder.Windows.InterfaceTheme.Raised))
+            using (Brush ink = new SolidBrush(Enabled ? CodeImp.DoomBuilder.Windows.InterfaceTheme.Text : CodeImp.DoomBuilder.Windows.InterfaceTheme.DisabledText))
+            using (Pen border = new Pen(CodeImp.DoomBuilder.Windows.InterfaceTheme.Border))
+            {
+                int w = ClientSize.Width, h = ClientSize.Height;
+                if (w < 4 || h < 4) return;
+                g.FillRectangle(bg, ClientRectangle);
+                g.DrawRectangle(border, 0, 0, w - 1, h - 1);
+                g.DrawLine(border, 0, h / 2, w - 1, h / 2);
+                int x = w / 2, a = Math.Max(2, Math.Min(w / 4, h / 8));
+                int y = h / 4, z = h * 3 / 4;
+                g.FillPolygon(ink, new Point[] { new Point(x-a,y+a/2), new Point(x+a,y+a/2), new Point(x,y-a) });
+                g.FillPolygon(ink, new Point[] { new Point(x-a,z-a/2), new Point(x+a,z-a/2), new Point(x,z+a) });
+            }
+        }
+    }
+
 	[Designer(typeof(ButtonsNumericTextboxDesigner))]
 	public partial class ButtonsNumericTextbox : UserControl
 	{

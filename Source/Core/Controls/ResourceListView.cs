@@ -34,6 +34,18 @@ namespace CodeImp.DoomBuilder.Controls
 {
 	internal class ResourceListView : ListView
 	{
+        internal static Color NormalText { get { return Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Text : SystemColors.WindowText; } }
+        internal static Color FixedText { get { return Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.DisabledText : SystemColors.GrayText; } }
+        internal void RefreshThemeColors()
+        {
+            foreach (ListViewItem item in Items)
+            {
+                Color old = item.ForeColor;
+                Color next = (old == SystemColors.GrayText || old == Windows.InterfaceTheme.DisabledText) ? FixedText : NormalText;
+                if (old != next) item.ForeColor = next;
+            }
+        }
+
 		#region ================== Constants
 
 		private const string DRAG_TYPE = "ReorderItems";
@@ -88,7 +100,7 @@ namespace CodeImp.DoomBuilder.Controls
 			if((insertatitem == null) || (dragitems.Contains(insertatitem))) return;
 			
 			// Leave when item is grayed
-			if(insertatitem.ForeColor != SystemColors.WindowText) return;
+			if(insertatitem.ForeColor != ResourceListView.NormalText) return;
 			
 			// Begin updating
 			base.BeginUpdate();
@@ -158,7 +170,7 @@ namespace CodeImp.DoomBuilder.Controls
 				}
 
 				// Check if item is grayed
-				if(insertatitem.ForeColor != SystemColors.WindowText)
+				if(insertatitem.ForeColor != ResourceListView.NormalText)
 				{
 					// Cannot insert here
 					e.Effect = DragDropEffects.None;
@@ -253,7 +265,7 @@ namespace CodeImp.DoomBuilder.Controls
 				for(int i = base.SelectedItems.Count - 1; i >= 0; i--)
 				{
 					// Item grayed? Then abort!
-					if(base.SelectedItems[i].ForeColor != SystemColors.WindowText)
+					if(base.SelectedItems[i].ForeColor != ResourceListView.NormalText)
 						return;
 				}
 

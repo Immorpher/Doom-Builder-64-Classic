@@ -39,6 +39,7 @@ namespace CodeImp.DoomBuilder.Windows
 		#region ================== Variables
 
 		private PreferencesController controller;
+		private ComboBox interfacetheme;
 		private bool allowapplycontrol = false;
 		private bool disregardshift = false;
 		private bool disregardcontrol = false;
@@ -63,6 +64,28 @@ namespace CodeImp.DoomBuilder.Windows
 			
 			// Initialize
 			InitializeComponent();
+			// Use the existing Appearance tab and its DPI-scaled control positions.
+			Label themelabel = new Label();
+			themelabel.Text = "Interface theme:";
+			themelabel.AutoSize = true;
+			interfacetheme = new ComboBox();
+			interfacetheme.DropDownStyle = ComboBoxStyle.DropDownList;
+			interfacetheme.Items.AddRange(new object[] { "System default", "Light", "Dark" });
+			interfacetheme.SelectedIndex = InterfaceTheme.Preference;
+			appearancegroup1.Controls.Add(themelabel);
+			appearancegroup1.Controls.Add(interfacetheme);
+			int themegap = Math.Max(4, classicbilinear.Left / 3);
+			int themex = classicbilinear.Left + themelabel.PreferredWidth + themegap;
+			// Give the theme its own row by tightening the existing checkbox spacing.
+			int rowstep = Math.Max(qualitydisplay.Height + themegap / 2, (classicbilinear.Top - qualitydisplay.Top) * 3 / 4);
+			classicbilinear.Top = animatevisualselection.Top = qualitydisplay.Top + rowstep;
+			visualbilinear.Top = blackbrowsers.Top = qualitydisplay.Top + 2 * rowstep;
+			int themey = Math.Max(visualbilinear.Bottom, blackbrowsers.Bottom) + Math.Max(9, themegap * 2);
+			themelabel.BringToFront();
+			interfacetheme.BringToFront();
+			themelabel.Location = new Point(classicbilinear.Left, themey + (interfacetheme.Height - themelabel.PreferredHeight) / 2);
+			interfacetheme.SetBounds(themex, themey, appearancegroup1.ClientSize.Width - classicbilinear.Left - Math.Max(imagebrightness.Left, themex), interfacetheme.Height);
+			interfacetheme.Anchor = AnchorStyles.Top | AnchorStyles.Left;
 			
 			// Interface
 			imagebrightness.Value = General.Settings.ImageBrightness;
@@ -192,6 +215,7 @@ namespace CodeImp.DoomBuilder.Windows
 			reloadresources |= (General.Settings.PreviewImageSize != previewsize.Value);
 
 			// Apply interface
+			InterfaceTheme.SetPreference(interfacetheme.SelectedIndex);
 			General.Settings.ImageBrightness = imagebrightness.Value;
 			General.Settings.DoubleSidedAlpha = 1.0f - (float)(doublesidedalpha.Value * 0.1f);
 			General.Settings.DefaultViewMode = defaultviewmode.SelectedIndex;

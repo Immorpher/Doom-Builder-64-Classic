@@ -152,7 +152,7 @@ namespace CodeImp.DoomBuilder.Controls
 
 			controlledselection = true;
 			splitter.Enabled = false;
-			splitter.BackColor = SystemColors.Control;
+			splitter.BackColor = Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Control;
 			splitter.Width = (int)(2.0f * (this.CurrentAutoScaleDimensions.Width / this.AutoScaleDimensions.Width));
 			expandedtab = tabs.SelectedIndex;
 			expandedwidth = this.Width;

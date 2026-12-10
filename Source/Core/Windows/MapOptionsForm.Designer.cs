@@ -37,12 +37,12 @@ namespace CodeImp.DoomBuilder.Windows
 			this.config = new System.Windows.Forms.ComboBox();
 			this.apply = new System.Windows.Forms.Button();
 			this.cancel = new System.Windows.Forms.Button();
-			this.panelres = new System.Windows.Forms.GroupBox();
+			this.panelres = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.datalocations = new CodeImp.DoomBuilder.Controls.ResourceListEditor();
 			label3 = new System.Windows.Forms.Label();
 			label2 = new System.Windows.Forms.Label();
 			label1 = new System.Windows.Forms.Label();
-			panelsettings = new System.Windows.Forms.GroupBox();
+			panelsettings = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			label4 = new System.Windows.Forms.Label();
 			panelsettings.SuspendLayout();
 			this.panelres.SuspendLayout();

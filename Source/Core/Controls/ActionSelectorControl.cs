@@ -119,8 +119,8 @@ namespace CodeImp.DoomBuilder.Controls
 				if(e.Index < 0)
 				{
 					// Grayed
-					displaybrush = new SolidBrush(SystemColors.GrayText);
-					backbrush = new SolidBrush(SystemColors.Window);
+					displaybrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.DisabledText : SystemColors.GrayText);
+					backbrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Window);
 
 					// Try getting integral number
 					int.TryParse(number.Text, out intnumber);
@@ -155,14 +155,14 @@ namespace CodeImp.DoomBuilder.Controls
 					if(item.Index == 0)
 					{
 						// Grayed
-						displaybrush = new SolidBrush(SystemColors.GrayText);
-						backbrush = new SolidBrush(SystemColors.Window);
+						displaybrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.DisabledText : SystemColors.GrayText);
+						backbrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Window);
 					}
 					else
 					{
 						// Normal color
 						displaybrush = new SolidBrush(list.ForeColor);
-						backbrush = new SolidBrush(SystemColors.Window);
+						backbrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Window);
 					}
 				}
 				else
@@ -184,7 +184,7 @@ namespace CodeImp.DoomBuilder.Controls
 					else
 					{
 						displaybrush = new SolidBrush(list.ForeColor);
-						backbrush = new SolidBrush(SystemColors.Window);
+						backbrush = new SolidBrush(Windows.InterfaceTheme.Dark ? Windows.InterfaceTheme.Surface : SystemColors.Window);
 					}
 				}
 				

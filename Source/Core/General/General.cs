@@ -604,6 +604,7 @@ namespace CodeImp.DoomBuilder
 				mainwindow.SetupInterface();
 				mainwindow.UpdateInterface();
 				mainwindow.UpdateThingsFilters();
+				InterfaceTheme.Start(mainwindow);
 
 				if(!delaymainwindow)
 				{
@@ -1320,7 +1321,7 @@ namespace CodeImp.DoomBuilder
 				if(map.IsChanged)
 				{
 					// Ask to save changes
-					result = MessageBox.Show(mainwindow, "Do you want to save changes to " + map.FileTitle + " (" + map.Options.CurrentName + ")?", Application.ProductName, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+					result = InterfaceTheme.ConfirmSave(mainwindow, "Do you want to save changes to " + map.FileTitle + " (" + map.Options.CurrentName + ")?", Application.ProductName);
 					if(result == DialogResult.Yes)
 					{
 						// Save map

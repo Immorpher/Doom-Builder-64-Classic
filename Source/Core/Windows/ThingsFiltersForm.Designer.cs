@@ -28,12 +28,12 @@ namespace CodeImp.DoomBuilder.Windows
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.listfilters = new System.Windows.Forms.ListView();
+			this.listfilters = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.columnname = new System.Windows.Forms.ColumnHeader();
 			this.addfilter = new System.Windows.Forms.Button();
 			this.deletefilter = new System.Windows.Forms.Button();
-			this.filtergroup = new System.Windows.Forms.GroupBox();
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.filtergroup = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.tabbasic = new System.Windows.Forms.TabPage();
 			this.label6 = new System.Windows.Forms.Label();
 			this.labelzheight = new System.Windows.Forms.Label();

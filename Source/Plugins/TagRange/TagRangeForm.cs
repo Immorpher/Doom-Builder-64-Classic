@@ -25,6 +25,41 @@ namespace CodeImp.DoomBuilder.TagRange
 			InitializeComponent();
 		}
 		
+		protected override void OnLoad(EventArgs e)
+		{
+			base.OnLoad(e);
+			// Align using actual scaled font metrics, not designer label widths.
+			foreach(Label label in new Label[] { label1, label2, label4 })
+				label.Left = rangestart.Left - label.Width - Math.Max(8, Font.Height / 2);
+			label1.Top = rangestart.Top + (rangestart.Height - label1.Height) / 2;
+			itemcountlabel.Left = endtaglabel.Left = rangestart.Left;
+			itemcountlabel.Top = label2.Top;
+			endtaglabel.Top = label4.Top;
+			// Fit both warning variants inside the scaled client area.
+			int gap = Math.Max(8, Font.Height / 2);
+			int width = ClientSize.Width - 4 * gap;
+			int top = Math.Max(endtaglabel.Bottom, label4.Bottom) + 2 * gap;
+			int height = 0;
+			foreach(Label warning in new Label[] { doubletagwarning, outoftagswarning })
+			{
+				warning.Padding = new Padding(gap);
+				warning.TextAlign = ContentAlignment.TopLeft;
+				Size text = TextRenderer.MeasureText(warning.Text, warning.Font,
+					new Size(Math.Max(1, width - 2 * gap - 2), int.MaxValue), TextFormatFlags.WordBreak);
+				warning.SetBounds(2 * gap, top, width, text.Height + 2 * gap + 2);
+				height = Math.Max(height, warning.Height);
+			}
+			skipdoubletags.Left = doubletagwarning.Left + gap;
+			skipdoubletags.Top = doubletagwarning.Bottom;
+			height = Math.Max(height, skipdoubletags.Bottom - top + gap);
+			doubletagwarning.Height = outoftagswarning.Height = height;
+			int buttonTop = top + height + gap;
+			ClientSize = new Size(ClientSize.Width, buttonTop + okbutton.Height + 2 * gap);
+			okbutton.Top = cancelbutton.Top = buttonTop;
+			okbutton.Left = (ClientSize.Width - okbutton.Width - cancelbutton.Width - 2 * gap) / 2;
+			cancelbutton.Left = okbutton.Right + 2 * gap;
+		}
+
 		// This sets up the form
 		public void Setup()
 		{

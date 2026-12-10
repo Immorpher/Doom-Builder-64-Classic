@@ -145,7 +145,12 @@ namespace CodeImp.DoomBuilder.Windows
         private void ActionBrowserForm_Load(object sender, EventArgs e) // villsa
         {
             if (General.Map.FormatInterface.InDoom64Mode)
+            {
                 this.prefixespanel.Hide();
+                int top = this.actions.Top;
+                this.actions.Top = this.prefixespanel.Top;
+                this.actions.Height += top - this.actions.Top;
+            }
         }
 
         private void checkBox6_CheckedChanged(object sender, EventArgs e)

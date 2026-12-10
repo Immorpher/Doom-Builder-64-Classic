@@ -28,7 +28,7 @@ namespace CodeImp.DoomBuilder.Controls
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.buttons = new System.Windows.Forms.VScrollBar();
+			this.buttons = new CodeImp.DoomBuilder.Controls.NumericArrowScrollBar();
 			this.textbox = new CodeImp.DoomBuilder.Controls.NumericTextbox();
 			this.SuspendLayout();
 			// 

@@ -2218,6 +2218,8 @@ namespace CodeImp.DoomBuilder.Controls
 			controlptr = General.CreateWindowEx(0, SCINTILLA_CLASSNAME, "", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0,
 												this.Width, this.Height, this.Handle, 0, new IntPtr(0), null);
 			
+			RefreshNativeTheme(CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark);
+
 			// Get a direct pointer
 			directptr = (int)SlowPerform(2185, 0, 0);
 
@@ -2284,6 +2286,14 @@ namespace CodeImp.DoomBuilder.Controls
 		#endregion
 		
 		#region ================== Methods
+
+        internal void RefreshNativeTheme(bool dark)
+        {
+            if (controlptr == IntPtr.Zero || InvokeRequired) return;
+            try { CodeImp.DoomBuilder.Windows.InterfaceTheme.SetWindowTheme(controlptr, dark ? "DarkMode_Explorer" : null, null); }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+        }
 
 		// Perform a command (using SendMessage)
 		protected UInt32 SlowPerform(UInt32 message, UInt32 wParam, UInt32 lParam)

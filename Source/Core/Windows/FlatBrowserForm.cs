@@ -52,6 +52,14 @@ namespace CodeImp.DoomBuilder.Windows
 		// Properties
 		public string SelectedName { get { return selectedname; } }
 		
+		// Apply interface colors before the first visible paint.
+		protected override void OnLoad(EventArgs e)
+		{
+			InterfaceTheme.ApplyWindow(this);
+			base.OnLoad(e);
+			InterfaceTheme.ApplyWindow(this);
+		}
+
 		// Constructor
 		public FlatBrowserForm(string selecttexture)
 		{
@@ -78,8 +86,8 @@ namespace CodeImp.DoomBuilder.Windows
 				item.Tag = ts;
 				item.ImageIndex = 0;
 				item.UseItemStyleForSubItems = false;
-				item.SubItems.Add(ts.Textures.Count.ToString(), item.ForeColor,
-						item.BackColor, new Font(item.Font, FontStyle.Regular));
+				item.SubItems.Add(ts.Textures.Count.ToString(), Color.Empty,
+						Color.Empty, new Font(item.Font, FontStyle.Regular));
 			}
 			
 			// Add container-specific texture sets
@@ -89,8 +97,8 @@ namespace CodeImp.DoomBuilder.Windows
 				item.Tag = ts;
 				item.ImageIndex = 2 + ts.Location.type;
 				item.UseItemStyleForSubItems = false;
-				item.SubItems.Add(ts.Textures.Count.ToString(), item.ForeColor,
-						item.BackColor, new Font(item.Font, FontStyle.Regular));
+				item.SubItems.Add(ts.Textures.Count.ToString(), Color.Empty,
+						Color.Empty, new Font(item.Font, FontStyle.Regular));
 			}
 
 			// Add All textures set
@@ -99,7 +107,7 @@ namespace CodeImp.DoomBuilder.Windows
 			item.ImageIndex = 1;
 			item.UseItemStyleForSubItems = false;
 			item.SubItems.Add(General.Map.Data.AllTextureSet.Textures.Count.ToString(),
-				item.ForeColor, item.BackColor, new Font(item.Font, FontStyle.Regular));
+				Color.Empty, Color.Empty, new Font(item.Font, FontStyle.Regular));
 
 			// Select the last one that was selected
 			string selectname = General.Settings.ReadSetting("browserwindow.textureset", "");

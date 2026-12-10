@@ -34,20 +34,20 @@ namespace CodeImp.DoomBuilder.Controls
             System.Windows.Forms.Label label2;
             System.Windows.Forms.Label label1;
             this.brightLabel = new System.Windows.Forms.Label();
-            this.sectorinfo = new System.Windows.Forms.GroupBox();
+            this.sectorinfo = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.brightness = new System.Windows.Forms.Label();
             this.height = new System.Windows.Forms.Label();
             this.tag = new System.Windows.Forms.Label();
             this.floor = new System.Windows.Forms.Label();
             this.ceiling = new System.Windows.Forms.Label();
             this.effect = new System.Windows.Forms.Label();
-            this.ceilingpanel = new System.Windows.Forms.GroupBox();
+            this.ceilingpanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.ceilingname = new System.Windows.Forms.Label();
             this.ceilingtex = new System.Windows.Forms.Panel();
-            this.floorpanel = new System.Windows.Forms.GroupBox();
+            this.floorpanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.floorname = new System.Windows.Forms.Label();
             this.floortex = new System.Windows.Forms.Panel();
-            this.lightInfo = new System.Windows.Forms.GroupBox();
+            this.lightInfo = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.ceilingcolor = new System.Windows.Forms.Panel();
             this.label6 = new System.Windows.Forms.Label();
             this.ceilingcolortag = new System.Windows.Forms.Label();   // styd

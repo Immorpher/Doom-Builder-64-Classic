@@ -404,6 +404,7 @@
     </Compile>
     <Compile Include="IO\Configuration.cs" />
     <Compile Include="General\General.cs" />
+    <Compile Include="Windows\InterfaceTheme.cs" />
     <Compile Include="IO\ClippedStream.cs" />
     <Compile Include="IO\FileImageReader.cs" />
     <Compile Include="IO\IImageReader.cs" />

@@ -46,6 +46,7 @@ namespace CodeImp.DoomBuilder.Windows
 		public ErrorsForm()
 		{
 			InitializeComponent();
+			CodeImp.DoomBuilder.Windows.InterfaceTheme.ApplyWindow(this);
 			FillList();
 			checkerrors.Start();
 			checkshow.Checked = General.Settings.ShowErrorsWindow;

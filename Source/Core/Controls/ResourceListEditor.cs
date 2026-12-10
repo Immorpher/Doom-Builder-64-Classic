@@ -108,7 +108,7 @@ namespace CodeImp.DoomBuilder.Controls
 			for(int i = resourceitems.Items.Count - 1; i >= 0; i--)
 			{
 				// Remove item if fixed
-				if(resourceitems.Items[i].ForeColor != SystemColors.WindowText)
+				if(resourceitems.Items[i].ForeColor != ResourceListView.NormalText)
 					resourceitems.Items.RemoveAt(i);
 			}
 			
@@ -121,7 +121,7 @@ namespace CodeImp.DoomBuilder.Controls
 				resourceitems.Items[0].ImageIndex = GetIconIndex(list[i].type, true);
 
 				// Set disabled
-				resourceitems.Items[0].ForeColor = SystemColors.GrayText;
+				resourceitems.Items[0].ForeColor = ResourceListView.FixedText;
 			}
 
 			// Done
@@ -142,7 +142,7 @@ namespace CodeImp.DoomBuilder.Controls
 			for(int i = resourceitems.Items.Count - 1; i >= 0; i--)
 			{
 				// Remove item unless fixed
-				if(resourceitems.Items[i].ForeColor == SystemColors.WindowText)
+				if(resourceitems.Items[i].ForeColor == ResourceListView.NormalText)
 					resourceitems.Items.RemoveAt(i);
 			}
 
@@ -186,7 +186,7 @@ namespace CodeImp.DoomBuilder.Controls
 			resourceitems.Items[index].ImageIndex = GetIconIndex(rl.type, false);
 			
 			// Set normal color
-			resourceitems.Items[index].ForeColor = SystemColors.WindowText;
+			resourceitems.Items[index].ForeColor = ResourceListView.NormalText;
 
 			// Done
 			resourceitems.EndUpdate();
@@ -303,7 +303,7 @@ namespace CodeImp.DoomBuilder.Controls
 				for(int i = resourceitems.SelectedItems.Count - 1; i >= 0; i--)
 				{
 					// Item grayed? Then deselect.
-					if(resourceitems.SelectedItems[i].ForeColor != SystemColors.WindowText)
+					if(resourceitems.SelectedItems[i].ForeColor != ResourceListView.NormalText)
 						resourceitems.SelectedItems[i].Selected = false;
 				}
 			}
@@ -339,7 +339,7 @@ namespace CodeImp.DoomBuilder.Controls
 			for(int i = 0; i < resourceitems.Items.Count; i++)
 			{
 				// Item not grayed?
-				if(resourceitems.Items[i].ForeColor == SystemColors.WindowText)
+				if(resourceitems.Items[i].ForeColor == ResourceListView.NormalText)
 				{
 					// Add item to list
 					list.Add((DataLocation)resourceitems.Items[i].Tag);

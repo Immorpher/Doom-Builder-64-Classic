@@ -30,7 +30,7 @@ namespace CodeImp.DoomBuilder.Controls
 		{
 			this.components = new System.ComponentModel.Container();
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(ScriptEditorPanel));
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.toolbar = new System.Windows.Forms.ToolStrip();
 			this.buttonundo = new System.Windows.Forms.ToolStripButton();
 			this.buttonredo = new System.Windows.Forms.ToolStripButton();
@@ -43,7 +43,7 @@ namespace CodeImp.DoomBuilder.Controls
 			this.buttonkeywordhelp = new System.Windows.Forms.ToolStripButton();
 			this.splitter = new System.Windows.Forms.SplitContainer();
 			this.label1 = new System.Windows.Forms.Label();
-			this.errorlist = new System.Windows.Forms.ListView();
+			this.errorlist = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.colIndex = new System.Windows.Forms.ColumnHeader();
 			this.colDescription = new System.Windows.Forms.ColumnHeader();
 			this.colFile = new System.Windows.Forms.ColumnHeader();
@@ -288,7 +288,7 @@ namespace CodeImp.DoomBuilder.Controls
 		private System.Windows.Forms.ToolStripButton buttonpaste;
 		private System.Windows.Forms.ToolStripSeparator toolStripSeparator3;
 		private System.Windows.Forms.SplitContainer splitter;
-		private System.Windows.Forms.ListView errorlist;
+		private CodeImp.DoomBuilder.Windows.ThemeActionList errorlist;
 		private System.Windows.Forms.Label label1;
 		private System.Windows.Forms.ColumnHeader colIndex;
 		private System.Windows.Forms.ColumnHeader colDescription;

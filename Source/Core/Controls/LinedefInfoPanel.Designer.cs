@@ -32,7 +32,7 @@ namespace CodeImp.DoomBuilder.Controls
 			System.Windows.Forms.Label label4;
 			System.Windows.Forms.Label label3;
 			System.Windows.Forms.Label label2;
-			this.infopanel = new System.Windows.Forms.GroupBox();
+			this.infopanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.unpegged = new System.Windows.Forms.Label();
 			this.label6 = new System.Windows.Forms.Label();
 			this.backoffset = new System.Windows.Forms.Label();
@@ -43,7 +43,7 @@ namespace CodeImp.DoomBuilder.Controls
 			this.angle = new System.Windows.Forms.Label();
 			this.length = new System.Windows.Forms.Label();
 			this.action = new System.Windows.Forms.Label();
-			this.frontpanel = new System.Windows.Forms.GroupBox();
+			this.frontpanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.frontsector = new System.Windows.Forms.Label();
 			this.frontlowname = new System.Windows.Forms.Label();
 			this.frontlowtex = new System.Windows.Forms.Panel();
@@ -51,7 +51,7 @@ namespace CodeImp.DoomBuilder.Controls
 			this.fronthighname = new System.Windows.Forms.Label();
 			this.fronthightex = new System.Windows.Forms.Panel();
 			this.frontmidname = new System.Windows.Forms.Label();
-			this.backpanel = new System.Windows.Forms.GroupBox();
+			this.backpanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.backsector = new System.Windows.Forms.Label();
 			this.backlowname = new System.Windows.Forms.Label();
 			this.backlowtex = new System.Windows.Forms.Panel();

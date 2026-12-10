@@ -32,7 +32,7 @@ namespace CodeImp.DoomBuilder.Windows
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(TextureBrowserForm));
 			this.cancel = new System.Windows.Forms.Button();
 			this.apply = new System.Windows.Forms.Button();
-			this.texturesets = new System.Windows.Forms.ListView();
+			this.texturesets = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.namecolumn = new System.Windows.Forms.ColumnHeader();
 			this.countcolumn = new System.Windows.Forms.ColumnHeader();
 			this.smallimages = new System.Windows.Forms.ImageList(this.components);

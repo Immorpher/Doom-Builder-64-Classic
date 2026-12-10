@@ -46,7 +46,8 @@ namespace CodeImp.DoomBuilder.Controls
 			base.Initialize();
 			
 			// Fill autocomplete list
-			name.AutoCompleteCustomSource.AddRange(General.Map.Data.FlatNames.ToArray());
+			if(name.AutoCompleteSource == AutoCompleteSource.CustomSource)
+                name.AutoCompleteCustomSource.AddRange(General.Map.Data.FlatNames.ToArray());
 		}
 		
 		// This finds the image we need for the given flat name

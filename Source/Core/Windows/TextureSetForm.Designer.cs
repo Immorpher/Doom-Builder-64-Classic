@@ -31,7 +31,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.components = new System.ComponentModel.Container();
 			this.label1 = new System.Windows.Forms.Label();
 			this.name = new System.Windows.Forms.TextBox();
-			this.filters = new System.Windows.Forms.ListView();
+			this.filters = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.filtercolumn = new System.Windows.Forms.ColumnHeader();
 			this.label2 = new System.Windows.Forms.Label();
 			this.label3 = new System.Windows.Forms.Label();
@@ -40,9 +40,9 @@ namespace CodeImp.DoomBuilder.Windows
 			this.cancel = new System.Windows.Forms.Button();
 			this.addfilter = new System.Windows.Forms.Button();
 			this.removefilter = new System.Windows.Forms.Button();
-			this.groupBox1 = new System.Windows.Forms.GroupBox();
+			this.groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.filterstimer = new System.Windows.Forms.Timer(this.components);
-			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.nomatchesbutton = new System.Windows.Forms.RadioButton();
 			this.matchesbutton = new System.Windows.Forms.RadioButton();
 			this.matcheslist = new CodeImp.DoomBuilder.Controls.ImageBrowserControl();

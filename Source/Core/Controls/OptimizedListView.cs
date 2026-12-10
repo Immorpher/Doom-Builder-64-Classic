@@ -32,7 +32,7 @@ using CodeImp.DoomBuilder.Editing;
 
 namespace CodeImp.DoomBuilder.Controls
 {
-	public class OptimizedListView : ListView
+	public class OptimizedListView : CodeImp.DoomBuilder.Windows.ThemeActionList
 	{
 		#region ================== Constants
 

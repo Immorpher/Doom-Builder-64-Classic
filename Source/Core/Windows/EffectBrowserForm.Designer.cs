@@ -30,9 +30,9 @@ namespace CodeImp.DoomBuilder.Windows
 		{
 			this.cancel = new System.Windows.Forms.Button();
 			this.apply = new System.Windows.Forms.Button();
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.tabeffects = new System.Windows.Forms.TabPage();
-			this.effects = new System.Windows.Forms.ListView();
+			this.effects = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.colnumber = new System.Windows.Forms.ColumnHeader();
 			this.colname = new System.Windows.Forms.ColumnHeader();
 			this.tabs.SuspendLayout();

@@ -47,11 +47,19 @@ namespace CodeImp.DoomBuilder.Windows
 			formshowtimer.Tick += new EventHandler(formshowtimer_Tick);
 		}
 		
+		protected override void OnLoad(EventArgs e)
+		{
+			InterfaceTheme.ApplyWindow(this);
+			base.OnLoad(e);
+			InterfaceTheme.ApplyWindow(this);
+		}
+
 		// When form is shown
 		protected override void OnShown(EventArgs e)
 		{
 			// Let the base class know
 			base.OnShown(e);
+			InterfaceTheme.ApplyWindow(this);
 
 			// Start the timer to show the form
 			formshowtimer.Enabled = true;

@@ -85,10 +85,10 @@ namespace CodeImp.DoomBuilder.TagRange
 			// 
 			this.doubletagwarning.BackColor = System.Drawing.SystemColors.Info;
 			this.doubletagwarning.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-			this.doubletagwarning.Location = new System.Drawing.Point(12, 130);
+			this.doubletagwarning.Location = new System.Drawing.Point(12, 125);
 			this.doubletagwarning.Name = "doubletagwarning";
 			this.doubletagwarning.Padding = new System.Windows.Forms.Padding(3);
-			this.doubletagwarning.Size = new System.Drawing.Size(273, 50);
+			this.doubletagwarning.Size = new System.Drawing.Size(303, 72);
 			this.doubletagwarning.TabIndex = 4;
 			this.doubletagwarning.Text = "Warning: The tag range contains already used tags.";
 			this.doubletagwarning.Visible = false;
@@ -97,7 +97,7 @@ namespace CodeImp.DoomBuilder.TagRange
 			// 
 			this.skipdoubletags.AutoSize = true;
 			this.skipdoubletags.BackColor = System.Drawing.SystemColors.Info;
-			this.skipdoubletags.Location = new System.Drawing.Point(63, 154);
+			this.skipdoubletags.Location = new System.Drawing.Point(55, 166);
 			this.skipdoubletags.Name = "skipdoubletags";
 			this.skipdoubletags.Size = new System.Drawing.Size(161, 18);
 			this.skipdoubletags.TabIndex = 5;
@@ -109,7 +109,7 @@ namespace CodeImp.DoomBuilder.TagRange
 			// okbutton
 			// 
 			this.okbutton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.okbutton.Location = new System.Drawing.Point(41, 197);
+			this.okbutton.Location = new System.Drawing.Point(56, 218);
 			this.okbutton.Name = "okbutton";
 			this.okbutton.Size = new System.Drawing.Size(99, 26);
 			this.okbutton.TabIndex = 6;
@@ -120,7 +120,7 @@ namespace CodeImp.DoomBuilder.TagRange
 			// cancelbutton
 			// 
 			this.cancelbutton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.cancelbutton.Location = new System.Drawing.Point(158, 197);
+			this.cancelbutton.Location = new System.Drawing.Point(173, 218);
 			this.cancelbutton.Name = "cancelbutton";
 			this.cancelbutton.Size = new System.Drawing.Size(99, 26);
 			this.cancelbutton.TabIndex = 7;
@@ -132,10 +132,10 @@ namespace CodeImp.DoomBuilder.TagRange
 			// 
 			this.outoftagswarning.BackColor = System.Drawing.SystemColors.Info;
 			this.outoftagswarning.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-			this.outoftagswarning.Location = new System.Drawing.Point(12, 130);
+			this.outoftagswarning.Location = new System.Drawing.Point(12, 125);
 			this.outoftagswarning.Name = "outoftagswarning";
 			this.outoftagswarning.Padding = new System.Windows.Forms.Padding(3);
-			this.outoftagswarning.Size = new System.Drawing.Size(273, 50);
+			this.outoftagswarning.Size = new System.Drawing.Size(303, 72);
 			this.outoftagswarning.TabIndex = 8;
 			this.outoftagswarning.Text = "The range exceeds the maximum allowed tags and cannot be created.";
 			this.outoftagswarning.Visible = false;
@@ -162,7 +162,7 @@ namespace CodeImp.DoomBuilder.TagRange
 			// 
 			this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
-			this.ClientSize = new System.Drawing.Size(298, 231);
+			this.ClientSize = new System.Drawing.Size(328, 256);
 			this.Controls.Add(this.endtaglabel);
 			this.Controls.Add(this.label4);
 			this.Controls.Add(this.cancelbutton);

@@ -241,6 +241,10 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 		public StairSectorBuilderForm()
 		{
 			InitializeComponent();
+            // Avoid the shell autocomplete helper in this transient modeless toolbox.
+            foreach (ImageSelectorControl selector in new ImageSelectorControl[] {
+                floorflattexture, ceilingflattexture, uppertexturetexture, middletexturetexture, lowertexturetexture })
+                selector.DisableAutoComplete();
 
             foreach (BuilderPlug.Prefab p in BuilderPlug.Me.Prefabs)
             {
@@ -399,6 +403,23 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 		// The native scrollbar can lose its arrows when its height is less than
 		// two DPI-scaled scrollbar buttons. Keep its value-change logic, but
 		// use compact arrow buttons in this dialog only.
+        private static void DrawStairArrow(Button button, Graphics g, bool up)
+        {
+            if (!InterfaceTheme.Dark)
+            {
+                ControlPaint.DrawScrollButton(g, button.ClientRectangle, up ? ScrollButton.Up : ScrollButton.Down,
+                    button.Enabled ? ButtonState.Normal : ButtonState.Inactive);
+                return;
+            }
+            Rectangle r = button.ClientRectangle;
+            if (r.Width < 4 || r.Height < 4) return;
+            g.Clear(Color.FromArgb(48, 48, 50));
+            using (Pen p = new Pen(Color.FromArgb(90, 90, 94))) g.DrawRectangle(p, 0, 0, r.Width - 1, r.Height - 1);
+            int x = r.Width / 2, y = r.Height / 2, a = Math.Max(2, Math.Min(r.Width, r.Height) / 4);
+            using (Brush b = new SolidBrush(button.Enabled ? Color.Gainsboro : Color.Gray))
+                g.FillPolygon(b, new Point[] { new Point(x-a,y+(up ? 1 : -1)), new Point(x+a,y+(up ? 1 : -1)), new Point(x,y+(up ? -a : a)) });
+        }
+
 		private static void FixStairSpinner(ButtonsNumericTextbox field)
 		{
 			VScrollBar scroll = field.Controls.OfType<VScrollBar>().FirstOrDefault();
@@ -409,12 +430,10 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			up.AccessibleName = "Increase " + field.Name;
 			down.AccessibleName = "Decrease " + field.Name;
 			up.Paint += delegate(object sender, PaintEventArgs e) {
-				ControlPaint.DrawScrollButton(e.Graphics, up.ClientRectangle, ScrollButton.Up,
-					up.Enabled ? ButtonState.Normal : ButtonState.Inactive);
+				DrawStairArrow(up, e.Graphics, true);
 			};
 			down.Paint += delegate(object sender, PaintEventArgs e) {
-				ControlPaint.DrawScrollButton(e.Graphics, down.ClientRectangle, ScrollButton.Down,
-					down.Enabled ? ButtonState.Normal : ButtonState.Inactive);
+				DrawStairArrow(down, e.Graphics, false);
 			};
 			up.Click += delegate { if(scroll.Enabled) scroll.Value -= 1; };
 			down.Click += delegate { if(scroll.Enabled) scroll.Value += 1; };
@@ -652,8 +671,9 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			if (e.CloseReason == CloseReason.UserClosing)
 			{
 				// Just cancel
-				General.Editing.CancelMode();
 				e.Cancel = true;
+                // Let WM_CLOSE finish before the mode disposes this form.
+                BeginInvoke(new MethodInvoker(delegate { if (!IsDisposed) General.Editing.CancelMode(); }));
 			}
 		}
 

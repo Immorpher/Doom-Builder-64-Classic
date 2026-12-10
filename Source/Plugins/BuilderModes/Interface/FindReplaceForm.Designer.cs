@@ -44,7 +44,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			this.resultspanel = new System.Windows.Forms.Panel();
 			this.deletebutton = new System.Windows.Forms.Button();
 			this.editbutton = new System.Windows.Forms.Button();
-			this.groupreplace = new System.Windows.Forms.GroupBox();
+			this.groupreplace = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.doreplace = new System.Windows.Forms.CheckBox();
 			label1 = new System.Windows.Forms.Label();
 			label2 = new System.Windows.Forms.Label();

@@ -37,7 +37,7 @@ namespace CodeImp.DoomBuilder.Windows
             this.cancel = new System.Windows.Forms.Button();
             this.apply = new System.Windows.Forms.Button();
             this.actions = new System.Windows.Forms.TreeView();
-            this.tabs = new System.Windows.Forms.TabControl();
+            this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
             this.tabactions = new System.Windows.Forms.TabPage();
             this.prefixespanel = new System.Windows.Forms.Panel();
             label1 = new System.Windows.Forms.Label();

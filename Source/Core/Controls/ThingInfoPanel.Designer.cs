@@ -33,13 +33,13 @@ namespace CodeImp.DoomBuilder.Controls
 			System.Windows.Forms.Label label3;
 			System.Windows.Forms.Label label2;
 			System.Windows.Forms.Label label1;
-			this.infopanel = new System.Windows.Forms.GroupBox();
+			this.infopanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.angle = new System.Windows.Forms.Label();
 			this.tag = new System.Windows.Forms.Label();
 			this.position = new System.Windows.Forms.Label();
 			this.action = new System.Windows.Forms.Label();
 			this.type = new System.Windows.Forms.Label();
-			this.spritepanel = new System.Windows.Forms.GroupBox();
+			this.spritepanel = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.spritename = new System.Windows.Forms.Label();
 			this.spritetex = new System.Windows.Forms.Panel();
 			label5 = new System.Windows.Forms.Label();

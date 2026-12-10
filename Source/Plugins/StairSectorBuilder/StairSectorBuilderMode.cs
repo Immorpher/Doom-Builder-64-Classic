@@ -1251,7 +1251,15 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			General.Interface.Focus();
 
 			if(stairsectorbuilderform != null)
-			    stairsectorbuilderform.Hide();
+            {
+                // Release the owned toolbox when the mode ends, rather than
+                // accumulating hidden forms until MainForm.Dispose.
+                StairSectorBuilderForm form = stairsectorbuilderform;
+                form.Hide();
+                form.Owner = null;
+                stairsectorbuilderform = null;
+                form.Dispose();
+            }
 		}
 
 		// This applies the curves and returns to the base mode

@@ -46,9 +46,9 @@ namespace CodeImp.DoomBuilder.Windows
 			this.cancel = new System.Windows.Forms.Button();
 			this.apply = new System.Windows.Forms.Button();
 			this.browsefile = new System.Windows.Forms.OpenFileDialog();
-			groupBox1 = new System.Windows.Forms.GroupBox();
+			groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			label1 = new System.Windows.Forms.Label();
-			groupBox2 = new System.Windows.Forms.GroupBox();
+			groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			groupBox1.SuspendLayout();
 			groupBox2.SuspendLayout();
 			this.SuspendLayout();

@@ -29,7 +29,7 @@ namespace CodeImp.DoomBuilder.Controls
 		private void InitializeComponent()
 		{
 			System.Windows.Forms.Label label1;
-			this.vertexinfo = new System.Windows.Forms.GroupBox();
+			this.vertexinfo = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.position = new System.Windows.Forms.Label();
 			label1 = new System.Windows.Forms.Label();
 			this.vertexinfo.SuspendLayout();

@@ -59,6 +59,14 @@ namespace CodeImp.DoomBuilder.Windows
 		
 		#region ================== Constructor
 		
+		// Apply interface colors before the first visible paint.
+		protected override void OnLoad(EventArgs e)
+		{
+			InterfaceTheme.ApplyWindow(this);
+			base.OnLoad(e);
+			InterfaceTheme.ApplyWindow(this);
+		}
+
 		// Constructor
 		public ScriptEditorForm()
 		{

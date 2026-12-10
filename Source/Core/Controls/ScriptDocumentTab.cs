@@ -52,6 +52,11 @@ namespace CodeImp.DoomBuilder.Controls
 		// The script edit control
 		protected ScriptEditorControl editor;
 
+		internal void RefreshScrollbarTheme()
+		{
+			if(editor != null) editor.RefreshScrollbarTheme();
+		}
+
 		// Derived classes must set this!
 		protected ScriptConfiguration config;
 		

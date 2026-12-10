@@ -28,15 +28,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.taboptions = new System.Windows.Forms.TabPage();
-			this.groupBox3 = new System.Windows.Forms.GroupBox();
+			this.groupBox3 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.visualmodeclearselection = new System.Windows.Forms.CheckBox();
 			this.autoclearselection = new System.Windows.Forms.CheckBox();
 			this.editnewthing = new System.Windows.Forms.CheckBox();
 			this.editnewsector = new System.Windows.Forms.CheckBox();
 			this.additiveselect = new System.Windows.Forms.CheckBox();
-			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.splitlinedefsrange = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.stitchrange = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.highlightthingsrange = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
@@ -49,7 +49,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			this.label6 = new System.Windows.Forms.Label();
 			this.label4 = new System.Windows.Forms.Label();
 			this.label7 = new System.Windows.Forms.Label();
-			this.groupBox1 = new System.Windows.Forms.GroupBox();
+			this.groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.label1 = new System.Windows.Forms.Label();
 			this.heightbysidedef = new System.Windows.Forms.ComboBox();
 			this.autodragonpaste = new System.Windows.Forms.CheckBox();

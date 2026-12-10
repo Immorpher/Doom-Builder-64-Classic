@@ -1,4 +1,4 @@
-
+﻿
 #region ================== Copyright (c) 2007 Pascal vd Heiden
 
 /*
@@ -119,7 +119,8 @@ namespace CodeImp.DoomBuilder.Controls
 			e.Graphics.InterpolationMode = InterpolationMode.High;
 			e.Graphics.SmoothingMode = SmoothingMode.HighQuality;
 			e.Graphics.Clear(this.BackColor);
-			Pen linepen = new Pen(SystemColors.ControlText, LINE_THICKNESS);
+			using (Pen linepen = new Pen(this.ForeColor, LINE_THICKNESS))
+			{
 			PointF start = new PointF((float)this.Size.Width * 0.5f, (float)this.Size.Height * 0.5f);
 			float line_length = (float)this.Size.Width * 0.26f;
 			if((rad >= 0) && (rad < 360))
@@ -131,6 +132,7 @@ namespace CodeImp.DoomBuilder.Controls
 			else
 			{
 				e.Graphics.DrawLine(linepen, start, start);
+			}
 			}
 		}
 		

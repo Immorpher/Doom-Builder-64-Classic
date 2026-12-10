@@ -31,8 +31,8 @@ namespace CodeImp.DoomBuilder.Windows
 			System.Windows.Forms.TabPage tabproperties;
 			System.Windows.Forms.Label label1;
 			System.Windows.Forms.Label label6;
-			this.groupposition = new System.Windows.Forms.GroupBox();
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.groupposition = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.cancel = new System.Windows.Forms.Button();
 			this.apply = new System.Windows.Forms.Button();
 			this.positionx = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();

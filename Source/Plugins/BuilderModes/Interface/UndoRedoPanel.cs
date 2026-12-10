@@ -1,4 +1,4 @@
-
+﻿
 #region ================== Copyright (c) 2007 Pascal vd Heiden
 
 /*
@@ -61,8 +61,21 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		public UndoRedoPanel()
 		{
 			InitializeComponent();
+            list.BackColorChanged += delegate { RecolorHistory(); };
+            list.ForeColorChanged += delegate { RecolorHistory(); };
 		}
 		
+        private void RecolorHistory()
+        {
+            foreach (ListViewItem item in list.Items)
+            {
+                bool selected = item.BackColor == SystemColors.Highlight;
+                bool redo = item.ForeColor == SystemColors.GrayText;
+                item.BackColor = selected ? SystemColors.Highlight : list.BackColor;
+                item.ForeColor = selected ? SystemColors.HighlightText : (redo ? SystemColors.GrayText : list.ForeColor);
+            }
+        }
+
 		#endregion
 		
 		#region ================== Methods
@@ -127,8 +140,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				else
 				{
 					// Normal undo level
-					firstitem.ForeColor = SystemColors.WindowText;
-					firstitem.BackColor = SystemColors.Window;
+					firstitem.ForeColor = list.ForeColor;
+					firstitem.BackColor = list.BackColor;
 				}
 			}
 			
@@ -154,13 +167,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				{
 					// Make gray because this is a redo level
 					item.ForeColor = SystemColors.GrayText;
-					item.BackColor = SystemColors.Control;
+					item.BackColor = list.BackColor;
 				}
 				else
 				{
 					// Normal undo level
-					item.ForeColor = SystemColors.WindowText;
-					item.BackColor = SystemColors.Window;
+					item.ForeColor = list.ForeColor;
+					item.BackColor = list.BackColor;
 				}
 				
 				// Leave when list is full
@@ -249,8 +262,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 						if(item.Index < selectedindex)
 						{
 							// Normal undo level
-							item.ForeColor = SystemColors.WindowText;
-							item.BackColor = SystemColors.Window;
+							item.ForeColor = list.ForeColor;
+							item.BackColor = list.BackColor;
 						}
 						else if(item.Index == selectedindex)
 						{
@@ -262,7 +275,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 						{
 							// Make gray because this will become a redo level
 							item.ForeColor = SystemColors.GrayText;
-							item.BackColor = SystemColors.Control;
+							item.BackColor = list.BackColor;
 						}
 					}
 					list.EndUpdate();

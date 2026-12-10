@@ -142,6 +142,9 @@ namespace CodeImp.DoomBuilder.Controls
 			scriptedit.ExtraDescent = 1;
 			scriptedit.CursorType = -1;
 
+			// Set the symbol margin palette before making the margin visible.
+            ApplySymbolMarginTheme();
+
 			// Symbol margin
 			scriptedit.SetMarginTypeN(0, (int)ScriptMarginType.Symbol);
 			scriptedit.SetMarginWidthN(0, 20);
@@ -250,6 +253,65 @@ namespace CodeImp.DoomBuilder.Controls
 			SetupStyles(scriptconfig);
 		}
 
+        // Map only the shipped defaults; explicit user colors remain untouched.
+        private PixelColor ThemeScriptColor(int index)
+        {
+            PixelColor configured = General.Colors.Colors[index];
+            if (!CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark) return configured;
+            int[] defaults = { -1, -4144960, -16777216, -6908266, -16753716, -11366857, -6671822 };
+            Color[] darkColors = { Color.FromArgb(30, 30, 30), Color.FromArgb(145, 145, 145),
+                Color.Gainsboro, Color.FromArgb(140, 165, 130), CodeImp.DoomBuilder.Windows.InterfaceTheme.CategoryText,
+                Color.FromArgb(175, 210, 145), Color.FromArgb(230, 155, 135) };
+            int i = index - ColorCollection.SCRIPTBACKGROUND;
+            if (i >= 0 && i < defaults.Length && configured.ToInt() == defaults[i])
+                return PixelColor.FromColor(darkColors[i]);
+            return configured;
+        }
+
+        internal void RefreshScrollbarTheme()
+        {
+            scriptedit.RefreshNativeTheme(CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark);
+        }
+
+        private void ApplySymbolMarginTheme()
+        {
+            bool dark = CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark;
+            int background = ThemeScriptColor(ColorCollection.SCRIPTBACKGROUND).ToColorRef();
+            scriptedit.SetFoldMarginColour(dark, background);
+            scriptedit.SetFoldMarginHiColour(dark, background);
+        }
+
+        internal void RefreshThemeStyle()
+        {
+            if (scriptconfig == null || stylelookup == null) return;
+            bool dark = CodeImp.DoomBuilder.Windows.InterfaceTheme.Dark;
+            scriptedit.RefreshNativeTheme(dark);
+            // Recolor in place: do not reset document, undo history or lexer.
+            PixelColor background = ThemeScriptColor(ColorCollection.SCRIPTBACKGROUND);
+            scriptedit.StyleSetBack(DEFAULT_STYLE, background.ToColorRef());
+            scriptedit.StyleSetFore(DEFAULT_STYLE, ThemeScriptColor(ColorCollection.PLAINTEXT).ToColorRef());
+            for (int style = 0; style < 128; style++) scriptedit.StyleSetBack(style, background.ToColorRef());
+            foreach (KeyValuePair<int, ScriptStyleType> pair in stylelookup)
+            {
+                int index = ColorCollection.PLAINTEXT;
+                switch (pair.Value)
+                {
+                    case ScriptStyleType.Comment: index = ColorCollection.COMMENTS; break;
+                    case ScriptStyleType.Keyword: index = ColorCollection.KEYWORDS; break;
+                    case ScriptStyleType.Literal: index = ColorCollection.LITERALS; break;
+                    case ScriptStyleType.Constant: index = ColorCollection.CONSTANTS; break;
+                    case ScriptStyleType.LineNumber: index = ColorCollection.LINENUMBERS; break;
+                }
+                scriptedit.StyleSetBack(pair.Key, background.ToColorRef());
+                scriptedit.StyleSetFore(pair.Key, ThemeScriptColor(index).ToColorRef());
+            }
+            scriptedit.StyleSetBack((int)ScriptStylesCommon.LineNumber, background.ToColorRef());
+            scriptedit.StyleSetFore((int)ScriptStylesCommon.LineNumber, ThemeScriptColor(ColorCollection.LINENUMBERS).ToColorRef());
+            scriptedit.CaretFore = background.Inverse().ToColorRef();
+            ApplySymbolMarginTheme();
+            scriptedit.Invalidate();
+        }
+
 		// This sets up the script editor with a script configuration
 		public void SetupStyles(ScriptConfiguration config)
 		{
@@ -299,10 +361,10 @@ namespace CodeImp.DoomBuilder.Controls
 			scriptedit.StyleSetItalic(DEFAULT_STYLE, false);
 			scriptedit.StyleSetUnderline(DEFAULT_STYLE, false);
 			scriptedit.StyleSetCase(DEFAULT_STYLE, ScriptCaseVisible.Mixed);
-			scriptedit.StyleSetFore(DEFAULT_STYLE, General.Colors.PlainText.ToColorRef());
-			scriptedit.StyleSetBack(DEFAULT_STYLE, General.Colors.ScriptBackground.ToColorRef());
+			scriptedit.StyleSetFore(DEFAULT_STYLE, ThemeScriptColor(ColorCollection.PLAINTEXT).ToColorRef());
+			scriptedit.StyleSetBack(DEFAULT_STYLE, ThemeScriptColor(ColorCollection.SCRIPTBACKGROUND).ToColorRef());
 			scriptedit.CaretPeriod = SystemInformation.CaretBlinkTime;
-			scriptedit.CaretFore = General.Colors.ScriptBackground.Inverse().ToColorRef();
+			scriptedit.CaretFore = ThemeScriptColor(ColorCollection.SCRIPTBACKGROUND).Inverse().ToColorRef();
 			scriptedit.StyleBits = 7;
 			
 			// These don't work?
@@ -314,6 +376,7 @@ namespace CodeImp.DoomBuilder.Controls
 			
 			// This applies the default style to all styles
 			scriptedit.StyleClearAll();
+            ApplySymbolMarginTheme();
 
 			// Set the code page to use
 			scriptedit.CodePage = scriptconfig.CodePage;
@@ -326,7 +389,7 @@ namespace CodeImp.DoomBuilder.Controls
 			scriptedit.StyleSetSize(DEFAULT_STYLE, (int)Math.Round(this.Font.SizeInPoints));
 			
 			// Set style for linenumbers and margins
-			scriptedit.StyleSetBack((int)ScriptStylesCommon.LineNumber, General.Colors.ScriptBackground.ToColorRef());
+			scriptedit.StyleSetBack((int)ScriptStylesCommon.LineNumber, ThemeScriptColor(ColorCollection.SCRIPTBACKGROUND).ToColorRef());
 			
 			// Clear all keywords
 			for(int i = 0; i < 9; i++) scriptedit.KeyWords(i, null);
@@ -358,7 +421,7 @@ namespace CodeImp.DoomBuilder.Controls
 						case ScriptStyleType.Literal: colorindex = ColorCollection.LITERALS; break;
 						default: colorindex = ColorCollection.PLAINTEXT; break;
 					}
-					scriptedit.StyleSetFore(stylenum, General.Colors.Colors[colorindex].ToColorRef());
+					scriptedit.StyleSetFore(stylenum, ThemeScriptColor(colorindex).ToColorRef());
 				}
 			}
 			

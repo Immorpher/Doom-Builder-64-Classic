@@ -34,6 +34,7 @@ namespace CodeImp.DoomBuilder.Statistics
 		public StatisticsForm()
 		{
 			InitializeComponent();
+			CodeImp.DoomBuilder.Windows.InterfaceTheme.ApplyWindow(this);
 		}
 
 		// We're going to use this to show the form
@@ -46,6 +47,10 @@ namespace CodeImp.DoomBuilder.Statistics
 			UpdateStats();
 			
 			// Show it
+			CodeImp.DoomBuilder.Windows.InterfaceTheme.ApplyWindow(this);
+			// Prepare the native caption while the window is still hidden.
+			if (!IsHandleCreated) { IntPtr hwnd = Handle; }
+			CodeImp.DoomBuilder.Windows.InterfaceTheme.ApplyWindow(this);
 			base.Show(owner);
 		}
 

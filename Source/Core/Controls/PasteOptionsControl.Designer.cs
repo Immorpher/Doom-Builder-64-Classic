@@ -28,9 +28,9 @@ namespace CodeImp.DoomBuilder.Controls
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.sectorheightsgroup = new System.Windows.Forms.GroupBox();
+			this.sectorheightsgroup = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.adjustheights = new System.Windows.Forms.CheckBox();
-			this.tagsgroup = new System.Windows.Forms.GroupBox();
+			this.tagsgroup = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.removeactions = new System.Windows.Forms.CheckBox();
 			this.removetags = new System.Windows.Forms.RadioButton();
 			this.renumbertags = new System.Windows.Forms.RadioButton();

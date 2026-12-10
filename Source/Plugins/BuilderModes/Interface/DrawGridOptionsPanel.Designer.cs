@@ -28,7 +28,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// 
 		private void InitializeComponent() 
 		{
-			this.groupBox1 = new System.Windows.Forms.GroupBox();
+			this.groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.gridlockmode = new System.Windows.Forms.ComboBox();
 			this.label5 = new System.Windows.Forms.Label();
 			this.triangulate = new System.Windows.Forms.CheckBox();
@@ -37,12 +37,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			this.slicesH = new System.Windows.Forms.NumericUpDown();
 			this.label2 = new System.Windows.Forms.Label();
 			this.label1 = new System.Windows.Forms.Label();
-			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.interpvmode = new System.Windows.Forms.ComboBox();
 			this.interphmode = new System.Windows.Forms.ComboBox();
 			this.label3 = new System.Windows.Forms.Label();
 			this.label4 = new System.Windows.Forms.Label();
-			this.groupBox3 = new System.Windows.Forms.GroupBox();
+			this.groupBox3 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.showguidelines = new System.Windows.Forms.CheckBox();
 			this.continuousdrawing = new System.Windows.Forms.CheckBox();
 			this.groupBox1.SuspendLayout();

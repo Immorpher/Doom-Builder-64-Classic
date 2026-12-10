@@ -52,7 +52,8 @@ namespace CodeImp.DoomBuilder.Controls
 			base.Initialize();
 			
 			// Fill autocomplete list
-			name.AutoCompleteCustomSource.AddRange(General.Map.Data.TextureNames.ToArray());
+			if(name.AutoCompleteSource == AutoCompleteSource.CustomSource)
+                name.AutoCompleteCustomSource.AddRange(General.Map.Data.TextureNames.ToArray());
 			allowclear = true;
 		}
 		

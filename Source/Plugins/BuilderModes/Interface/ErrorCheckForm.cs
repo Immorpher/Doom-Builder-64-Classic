@@ -107,7 +107,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			
 			// Close results part
 			resultspanel.Visible = false;
-			this.Size = new Size(this.Width, this.Height - this.ClientSize.Height + resultspanel.Top);
+			this.ClientSize = new Size(this.ClientSize.Width, resultspanel.Top);
 			
 			// Show window
 			base.Show(owner);
@@ -202,12 +202,21 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			blockmap.AddThingsSet(General.Map.Map.Things);
 			
 			// Open the results panel
-			this.Size = new Size(this.Width, this.Height - this.ClientSize.Height + resultspanel.Top + resultspanel.Height);
+			this.ClientSize = new Size(this.ClientSize.Width, resultspanel.Bottom);
 			progress.Value = 0;
 			results.Items.Clear();
 			results.Enabled = true;
 			ClearSelectedResult();
 			resultspanel.Visible = true;
+            // Anchor calculations can differ after DPI scaling and collapsing the form.
+            // Derive the list height from the actual scaled description position.
+            int gap = Math.Max(4, Font.Height / 3);
+            results.Height = Math.Max(1, resultinfo.Top - results.Top - gap);
+            results.Width = Math.Max(1, progress.Width);
+            resultinfo.BringToFront();
+            fix1.BringToFront();
+            fix2.BringToFront();
+            fix3.BringToFront();
 			buttoncheck.Text = "Abort Analysis";
 			General.Interface.RedrawDisplay();
 			
@@ -244,7 +253,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			results.SelectedIndex = -1;
 			resultinfo.Text = "Select a result from the list to see more information.";
-			resultinfo.Enabled = false;
+			resultinfo.Enabled = true;
 			fix1.Visible = false;
 			fix2.Visible = false;
 			fix3.Visible = false;

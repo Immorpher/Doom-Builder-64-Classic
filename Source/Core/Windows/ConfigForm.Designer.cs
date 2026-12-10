@@ -43,7 +43,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.labelparameters = new System.Windows.Forms.Label();
 			this.cancel = new System.Windows.Forms.Button();
 			this.apply = new System.Windows.Forms.Button();
-			this.tabs = new System.Windows.Forms.TabControl();
+			this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
 			this.tabresources = new System.Windows.Forms.TabPage();
 			this.configdata = new CodeImp.DoomBuilder.Controls.ResourceListEditor();
 			this.tabnodebuilder = new System.Windows.Forms.TabPage();
@@ -60,7 +60,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.testparameters = new System.Windows.Forms.TextBox();
 			this.testapplication = new System.Windows.Forms.TextBox();
 			this.tabtextures = new System.Windows.Forms.TabPage();
-			this.listtextures = new System.Windows.Forms.ListView();
+			this.listtextures = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.smallimages = new System.Windows.Forms.ImageList(this.components);
 			this.restoretexturesets = new System.Windows.Forms.Button();
 			this.edittextureset = new System.Windows.Forms.Button();
@@ -71,10 +71,10 @@ namespace CodeImp.DoomBuilder.Windows
 			this.tabmodes = new System.Windows.Forms.TabPage();
 			this.startmode = new System.Windows.Forms.ComboBox();
 			this.label11 = new System.Windows.Forms.Label();
-			this.listmodes = new System.Windows.Forms.ListView();
+			this.listmodes = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.colmodename = new System.Windows.Forms.ColumnHeader();
 			this.colmodeplugin = new System.Windows.Forms.ColumnHeader();
-			this.listconfigs = new System.Windows.Forms.ListView();
+			this.listconfigs = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			this.columnname = new System.Windows.Forms.ColumnHeader();
 			this.testprogramdialog = new System.Windows.Forms.OpenFileDialog();
 			label5 = new System.Windows.Forms.Label();

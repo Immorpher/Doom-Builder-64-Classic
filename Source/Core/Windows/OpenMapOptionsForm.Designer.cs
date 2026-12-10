@@ -32,12 +32,12 @@ namespace CodeImp.DoomBuilder.Windows
 			System.Windows.Forms.Label label1;
 			System.Windows.Forms.Label label2;
 			System.Windows.Forms.Label label3;
-			this.panelres = new System.Windows.Forms.GroupBox();
+			this.panelres = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.datalocations = new CodeImp.DoomBuilder.Controls.ResourceListEditor();
 			this.apply = new System.Windows.Forms.Button();
 			this.cancel = new System.Windows.Forms.Button();
 			this.config = new System.Windows.Forms.ComboBox();
-			this.mapslist = new System.Windows.Forms.ListView();
+			this.mapslist = new CodeImp.DoomBuilder.Windows.ThemeActionList();
 			columnHeader1 = new System.Windows.Forms.ColumnHeader();
 			label1 = new System.Windows.Forms.Label();
 			label2 = new System.Windows.Forms.Label();

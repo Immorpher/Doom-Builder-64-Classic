@@ -104,6 +104,13 @@ namespace CodeImp.DoomBuilder.Controls
 			InitializeComponent();
 		}
 		
+        // Disable shell autocomplete before the selector creates its native handle.
+        public void DisableAutoComplete()
+        {
+            name.AutoCompleteMode = AutoCompleteMode.None;
+            name.AutoCompleteSource = AutoCompleteSource.None;
+        }
+
 		// Setup
 		public virtual void Initialize()
 		{

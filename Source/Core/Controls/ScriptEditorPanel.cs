@@ -84,6 +84,58 @@ namespace CodeImp.DoomBuilder.Controls
 			InitializeComponent();
 		}
 		
+		private bool iconsScaled;
+
+		protected override void OnLoad(EventArgs e)
+		{
+			if(!iconsScaled)
+			{
+				iconsScaled = true;
+				float scale;
+				using(Graphics g = CreateGraphics()) scale = Math.Max(1f, g.DpiX / 96f);
+				if(scale > 1f)
+				{
+					toolbar.SuspendLayout();
+					toolbar.ImageScalingSize = new Size((int)Math.Round(16 * scale), (int)Math.Round(16 * scale));
+					foreach(ToolStripItem item in toolbar.Items)
+					{
+						if(item.Image == null) continue;
+						Bitmap image = ScaleIcon(item.Image, scale);
+						item.Image = image;
+						item.ImageScaling = ToolStripItemImageScaling.None;
+						item.Disposed += delegate { image.Dispose(); };
+					}
+					toolbar.ResumeLayout(true);
+					ImageList scaledErrors = new ImageList(components);
+					scaledErrors.ColorDepth = ColorDepth.Depth32Bit;
+					scaledErrors.ImageSize = new Size((int)Math.Round(errorimages.ImageSize.Width * scale), (int)Math.Round(errorimages.ImageSize.Height * scale));
+					for(int i = 0; i < errorimages.Images.Count; i++)
+					{
+						Bitmap image = ScaleIcon(errorimages.Images[i], scale);
+						scaledErrors.Images.Add(errorimages.Images.Keys[i], image);
+						Disposed += delegate { image.Dispose(); };
+					}
+					errorlist.SmallImageList = scaledErrors;
+				}
+			}
+			base.OnLoad(e);
+		}
+
+		private static Bitmap ScaleIcon(Image source, float scale)
+		{
+			int width = Math.Max(1, (int)Math.Round(source.Width * scale));
+			int height = Math.Max(1, (int)Math.Round(source.Height * scale));
+			Bitmap image = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+			using(Graphics g = Graphics.FromImage(image))
+			{
+				g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+				g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+				g.DrawImage(source, new Rectangle(0, 0, width, height), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel);
+			}
+			return image;
+		}
+
 		// This initializes the control
 		public void Initialize()
 		{
@@ -456,6 +508,8 @@ namespace CodeImp.DoomBuilder.Controls
 		// A tab is selected
 		private void tabs_Selecting(object sender, TabControlCancelEventArgs e)
 		{
+			ScriptDocumentTab next = e.TabPage as ScriptDocumentTab;
+			if(next != null) next.RefreshScrollbarTheme();
 			UpdateToolbar(true);
 		}
 		

@@ -3137,6 +3137,8 @@ namespace CodeImp.DoomBuilder.Windows
 					if(!r.IntersectsWith(new Rectangle(p, Size.Empty)))
 					{
 						dockerspanel.Collapse();
+						if (InterfaceTheme.Dark && display.IsHandleCreated)
+							BeginInvoke((MethodInvoker)delegate { InterfaceTheme.RefreshViewportFrame(display); });
 						dockerscollapser.Stop();
 					}
 				}

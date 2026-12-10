@@ -28,7 +28,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		/// </summary>
 		private void InitializeComponent()
 		{
-			this.groupBox1 = new System.Windows.Forms.GroupBox();
+			this.groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.orgposy = new System.Windows.Forms.Button();
 			this.orgposx = new System.Windows.Forms.Button();
 			this.label16 = new System.Windows.Forms.Label();
@@ -41,7 +41,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			this.absposx = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.label2 = new System.Windows.Forms.Label();
 			this.label1 = new System.Windows.Forms.Label();
-			this.groupBox2 = new System.Windows.Forms.GroupBox();
+			this.groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.orgsizey = new System.Windows.Forms.Button();
 			this.orgsizex = new System.Windows.Forms.Button();
 			this.label12 = new System.Windows.Forms.Label();
@@ -54,7 +54,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			this.abssizey = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.abssizex = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.label3 = new System.Windows.Forms.Label();
-			this.groupBox3 = new System.Windows.Forms.GroupBox();
+			this.groupBox3 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
 			this.label14 = new System.Windows.Forms.Label();
 			this.flipv = new System.Windows.Forms.Button();
 			this.fliph = new System.Windows.Forms.Button();

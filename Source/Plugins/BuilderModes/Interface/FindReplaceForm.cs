@@ -198,6 +198,10 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// Open results part of window
 			this.Size = new Size(this.Width, this.Height - this.ClientSize.Height + resultspanel.Top + resultspanel.Height);
 			resultspanel.Visible = true;
+			// Reconcile scaled bounds after expanding the results panel.
+			int gap = Math.Max(6, Font.Height / 2);
+			resultslist.Top = resultscount.Bottom + gap;
+			resultslist.Height = Math.Max(1, Math.Min(editbutton.Top, deletebutton.Top) - gap - resultslist.Top);
 			resultslist.EndUpdate();
 			suppressevents = false;
 			
