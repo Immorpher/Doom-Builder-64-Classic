@@ -396,45 +396,274 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 		
-		// Auto-align texture X offsets
+		// Auto-align visible wall textures using one offset per sidedef.
 		public virtual void OnTextureAlign(bool alignx, bool aligny)
 		{
-			mode.CreateUndo("Auto-align textures");
-			mode.SetActionResult("Auto-aligned textures.");
-			
-			// Make sure the texture is loaded (we need the texture size)
-			if(!base.Texture.IsImageLoaded) base.Texture.LoadImage();
-			
-			if(mode.IsSingleSelection)
+			if(alignx) AlignTextures(true);
+			if(aligny) AlignTextures(false);
+		}
+
+		private sealed class AlignmentPart
+		{
+			public Sidedef Side;
+			public int Kind;
+			public double Bottom, Top, Origin;
+			public Vertex Left { get { return Side.IsFront ? Side.Line.Start : Side.Line.End; } }
+			public Vertex Right { get { return Side.IsFront ? Side.Line.End : Side.Line.Start; } }
+		}
+
+		private sealed class AlignmentEdge
+		{
+			public int A, B;
+			public double Delta, Period;
+		}
+
+		private static double AlignmentWrap(double value, double period)
+		{
+			return value - period * Math.Round(value / period);
+		}
+
+		private static void AddAlignmentPart(List<AlignmentPart> parts, Sidedef side, int kind,
+			string name, string wanted, double bottom, double top, double origin)
+		{
+			if(top <= bottom || IsBlankTexture(name) || string.IsNullOrEmpty(name) || name[0] == '-' ||
+				!string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return;
+			parts.Add(new AlignmentPart { Side = side, Kind = kind, Bottom = bottom, Top = top, Origin = origin });
+		}
+
+		private static List<AlignmentPart> AlignmentParts(Sidedef side, string name, double height)
+		{
+			List<AlignmentPart> parts = new List<AlignmentPart>();
+			double floor = side.Sector.FloorHeight, ceil = side.Sector.CeilHeight;
+			bool upper = side.Line.IsFlagSet(General.Map.Config.UpperUnpeggedFlag);
+			bool lower = side.Line.IsFlagSet(General.Map.Config.LowerUnpeggedFlag);
+			bool mirror = side.Line.IsFlagSet("2147483648");
+			if(side.Other == null)
 			{
-				// Clear all marks, this will align everything it can
-				General.Map.Map.ClearMarkedSidedefs(false);
+				double origin = lower ? floor + height * (mirror ? 2 : 1) : (upper ? 0 : ceil);
+				AddAlignmentPart(parts, side, 0, side.MiddleTexture, name, floor, ceil, origin);
 			}
 			else
 			{
-				// Limit the alignment to selection only
-				General.Map.Map.ClearMarkedSidedefs(true);
-				List<Sidedef> sides = mode.GetSelectedSidedefs();
-				foreach(Sidedef sd in sides) sd.Marked = false;
+				double bf = side.Other.Sector.FloorHeight, bc = side.Other.Sector.CeilHeight;
+				if(!General.Map.IsSkyFlat(side.Other.Sector.CeilTexture))
+					AddAlignmentPart(parts, side, 1, side.HighTexture, name, bc, ceil,
+						upper ? ceil : bc + height * (mirror ? 2 : 1));
+				AddAlignmentPart(parts, side, 2, side.LowTexture, name, floor, bf, lower ? ceil : bf);
+				if(side.Line.IsFlagSet("512"))
+					AddAlignmentPart(parts, side, 3, side.MiddleTexture, name, Math.Max(floor, bf), Math.Min(ceil, bc), Math.Max(floor, bf));
 			}
-			
-			// Do the alignment
-			Tools.AutoAlignTextures(this.Sidedef, base.Texture, alignx, aligny, false);
+			return parts;
+		}
 
-			// Get the changed sidedefs
-			List<Sidedef> changes = General.Map.Map.GetMarkedSidedefs(true);
-			foreach(Sidedef sd in changes)
+		private void AlignTextures(bool horizontal)
+		{
+			// These origins describe the Doom 64 renderer, not the classic Doom masked-wall renderer.
+			if(!General.Map.FormatInterface.InDoom64Mode || PickOnly || Sidedef == null) return;
+			if(!(this is VisualUpper || this is VisualLower || this is VisualMiddleSingle || this is VisualMiddleDouble)) return;
+			if(!Texture.IsImageLoaded) Texture.LoadImage();
+			if(!Texture.IsImageLoaded || Texture.Width <= 0 || Texture.Height <= 0) return;
+			string name = GetTextureName();
+			int kind = this is VisualUpper ? 1 : this is VisualLower ? 2 : this is VisualMiddleDouble ? 3 : 0;
+			string mirrorFlag = horizontal ? "1073741824" : "2147483648";
+			bool mirrored = Sidedef.Line.IsFlagSet(mirrorFlag);
+			double scale = General.Map.Config.ScaledTextureOffsets && !Texture.WorldPanning ?
+				(horizontal ? Texture.Scale.x : Texture.Scale.y) : 1.0;
+			if(scale <= 0) return;
+			double basePeriod = (horizontal ? Texture.ScaledWidth : Texture.ScaledHeight) / scale;
+			double period = basePeriod * (mirrored ? 2 : 1);
+			if(period <= 0) return;
+			HashSet<Sidedef> allowed = mode.IsSingleSelection ? null : new HashSet<Sidedef>(mode.GetSelectedSidedefs());
+			if(allowed != null) allowed.Add(Sidedef);
+			Dictionary<Sidedef, List<AlignmentPart>> cache = new Dictionary<Sidedef, List<AlignmentPart>>();
+			List<AlignmentPart> initial = AlignmentParts(Sidedef, name, Texture.ScaledHeight);
+			cache.Add(Sidedef, initial);
+			AlignmentPart root = initial.Find(delegate(AlignmentPart p) { return p.Kind == kind; });
+			if(root == null) return;
+			List<AlignmentPart> queue = new List<AlignmentPart>();
+			HashSet<AlignmentPart> seen = new HashSet<AlignmentPart>();
+			Dictionary<Sidedef, int> indices = new Dictionary<Sidedef, int>();
+			List<Sidedef> sides = new List<Sidedef>();
+			List<AlignmentEdge> edges = new List<AlignmentEdge>();
+			// Vertical alignment keeps the first (nearest surface) constraint for each sidedef.
+			List<double> verticalOffsets = new List<double>();
+			verticalOffsets.Add(Sidedef.OffsetY);
+			queue.Add(root); seen.Add(root); sides.Add(Sidedef); indices.Add(Sidedef, 0);
+			for(int i = 0; i < queue.Count; i++)
 			{
-				// Update the parts for this sidedef!
-				if(mode.VisualSectorExists(sd.Sector))
+				AlignmentPart a = queue[i];
+				foreach(Vertex vertex in new Vertex[] { a.Left, a.Right })
 				{
-					BaseVisualSector vs = (mode.GetVisualSector(sd.Sector) as BaseVisualSector);
-					VisualSidedefParts parts = vs.GetSidedefParts(sd);
-					parts.SetupAllParts();
+					bool right = vertex == a.Right;
+					foreach(Linedef line in vertex.Linedefs)
+					{
+						// Only join consistently oriented faces; never cross to the reverse face of a line.
+						Sidedef side = (line.Start == vertex) == right ? line.Front : line.Back;
+						if(side == null || line == a.Side.Line || (allowed != null && !allowed.Contains(side))) continue;
+						List<AlignmentPart> parts;
+						if(!cache.TryGetValue(side, out parts))
+						{
+							parts = AlignmentParts(side, name, Texture.ScaledHeight);
+							cache.Add(side, parts);
+						}
+						foreach(AlignmentPart b in parts)
+						{
+							if(Math.Min(a.Top, b.Top) < Math.Max(a.Bottom, b.Bottom)) continue;
+							bool fresh = seen.Add(b);
+							if(fresh) queue.Add(b);
+							int bi;
+							if(!indices.TryGetValue(side, out bi))
+							{
+								bi = sides.Count; indices.Add(side, bi); sides.Add(side);
+								if(!horizontal) verticalOffsets.Add(verticalOffsets[indices[a.Side]] + (a.Origin - b.Origin) / scale);
+							}
+							// Each oriented seam is visited from both ends; record only the forward visit.
+							if(horizontal && right) edges.Add(new AlignmentEdge { A = indices[a.Side], B = bi,
+								Delta = (horizontal ? a.Side.Line.Length : a.Origin - b.Origin) / scale,
+								Period = basePeriod * (a.Side.Line.IsFlagSet(mirrorFlag) && side.Line.IsFlagSet(mirrorFlag) ? 2 : 1) });
+						}
+					}
+				}
+				// Matching parts on the same sidedef can meet along a horizontal boundary.
+				foreach(AlignmentPart b in cache[a.Side])
+					if(Math.Min(a.Top, b.Top) >= Math.Max(a.Bottom, b.Bottom) && seen.Add(b)) queue.Add(b);
+			}
+			if(sides.Count < 2) return;
+			int n = sides.Count;
+			List<AlignmentEdge>[] adjacent = new List<AlignmentEdge>[n];
+			for(int i = 0; i < n; i++) adjacent[i] = new List<AlignmentEdge>();
+			foreach(AlignmentEdge e in edges) { adjacent[e.A].Add(e); adjacent[e.B].Add(e); }
+			double[] x = horizontal ? new double[n] : verticalOffsets.ToArray();
+			if(horizontal)
+			{
+				bool[] assigned = new bool[n];
+				Queue<int> pending = new Queue<int>();
+				x[0] = horizontal ? Sidedef.OffsetX : Sidedef.OffsetY;
+				assigned[0] = true; pending.Enqueue(0);
+				while(pending.Count > 0)
+				{
+					int a = pending.Dequeue();
+					foreach(AlignmentEdge e in adjacent[a])
+					{
+						int b = e.A == a ? e.B : e.A;
+						if(assigned[b]) continue;
+						x[b] = x[a] + (e.A == a ? e.Delta : -e.Delta);
+						assigned[b] = true; pending.Enqueue(b);
+					}
+				}
+				// Choose the nearest texture repetition for each seam, then solve the anchored
+				// graph Laplacian by conjugate gradients (equal weight per visible connection).
+				foreach(AlignmentEdge e in edges) e.Delta += e.Period * Math.Round((x[e.B] - x[e.A] - e.Delta) / e.Period);
+				// Strip unconstrained branches. Their offsets can be reconstructed exactly
+				// from the optimized core, without adding variables to the linear solve.
+				int[] degree = new int[n];
+				bool[] removed = new bool[n];
+				List<int> leaves = new List<int>();
+				AlignmentEdge[] parentEdge = new AlignmentEdge[n];
+				for(int i = 0; i < n; i++) degree[i] = adjacent[i].Count;
+				for(int i = 1; i < n; i++) if(degree[i] == 1) pending.Enqueue(i);
+				while(pending.Count > 0)
+				{
+					int a = pending.Dequeue();
+					if(removed[a] || degree[a] != 1) continue;
+					foreach(AlignmentEdge e in adjacent[a])
+					{
+						int b = e.A == a ? e.B : e.A;
+						if(removed[b]) continue;
+						removed[a] = true; leaves.Add(a); parentEdge[a] = e;
+						degree[a]--; degree[b]--;
+						if(b != 0 && degree[b] == 1) pending.Enqueue(b);
+						break;
+					}
+				}
+				List<AlignmentEdge> core = edges.FindAll(delegate(AlignmentEdge e) { return !removed[e.A] && !removed[e.B]; });
+				bool simpleLoop = core.Count > 1 && degree[0] == 2;
+				for(int i = 1; i < n && simpleLoop; i++) if(!removed[i] && degree[i] != 2) simpleLoop = false;
+				if(simpleLoop)
+				{
+					// Walk the cycle once and distribute its signed closure error uniformly.
+					List<int> order = new List<int>();
+					List<double> deltas = new List<double>();
+					int a = 0; AlignmentEdge previous = null; double total = 0;
+					do
+					{
+						AlignmentEdge next = adjacent[a].Find(delegate(AlignmentEdge e) { return e != previous && !removed[e.A] && !removed[e.B]; });
+						if(next == null) break;
+						double delta = next.A == a ? next.Delta : -next.Delta;
+						a = next.A == a ? next.B : next.A;
+						order.Add(a); deltas.Add(delta); total += delta; previous = next;
+					} while(a != 0 && order.Count < core.Count);
+					if(a == 0 && order.Count == core.Count)
+					{
+						double value = x[0], correction = total / order.Count;
+						for(int i = 0; i < order.Count - 1; i++) { value += deltas[i] - correction; x[order[i]] = value; }
+					}
+					else simpleLoop = false;
+				}
+				if(!simpleLoop && core.Count > 0)
+				{
+					// Jacobi-preconditioned conjugate gradients on the remaining core.
+					double[] r = new double[n], pvec = new double[n], ap = new double[n];
+					foreach(AlignmentEdge e in core)
+					{
+						double error = x[e.B] - x[e.A] - e.Delta;
+						r[e.A] += error; r[e.B] -= error;
+					}
+					r[0] = 0;
+					double rr = 0;
+					for(int i = 1; i < n; i++) if(degree[i] > 0) { pvec[i] = r[i] / degree[i]; rr += r[i] * pvec[i]; }
+					for(int iteration = 0; iteration < Math.Min(n - leaves.Count, 4096) && rr > 1e-14; iteration++)
+					{
+						Array.Clear(ap, 0, n);
+						foreach(AlignmentEdge e in core) { double d = pvec[e.A] - pvec[e.B]; ap[e.A] += d; ap[e.B] -= d; }
+						double pap = 0; for(int i = 1; i < n; i++) pap += pvec[i] * ap[i];
+						if(pap <= 0) break;
+						double alpha = rr / pap, next = 0;
+						for(int i = 1; i < n; i++) if(degree[i] > 0) { x[i] += alpha * pvec[i]; r[i] -= alpha * ap[i]; next += r[i] * r[i] / degree[i]; }
+						for(int i = 1; i < n; i++) if(degree[i] > 0) pvec[i] = r[i] / degree[i] + next / rr * pvec[i];
+						rr = next;
+					}
+				}
+				for(int i = leaves.Count - 1; i >= 0; i--)
+				{
+					int a = leaves[i]; AlignmentEdge e = parentEdge[a];
+					x[a] = e.A == a ? x[e.B] - e.Delta : x[e.A] + e.Delta;
+				}
+				// Integer refinement: only accept changes that reduce squared seam error.
+				for(int i = 1; i < n; i++) x[i] = Math.Round(x[i]);
+				for(int pass = 0; pass < 8; pass++)
+				{
+					bool improved = false;
+					for(int i = 1; i < n; i++)
+					{
+						double gradient = 0;
+						foreach(AlignmentEdge e in adjacent[i]) gradient += e.A == i ? x[i] - x[e.B] + e.Delta : x[i] - x[e.A] - e.Delta;
+						int count = adjacent[i].Count;
+						if(count == 0) continue;
+						double step = Math.Round(-gradient / count);
+						if(2 * step * gradient + count * step * step < -1e-9) { x[i] += step; improved = true; }
+					}
+					if(!improved) break;
 				}
 			}
+			// Round only after solving; retain the root offset exactly.
+			List<Sidedef> changed = new List<Sidedef>();
+			for(int i = 1; i < n; i++)
+			{
+				int old = horizontal ? sides[i].OffsetX : sides[i].OffsetY;
+				double sidePeriod = basePeriod * (sides[i].Line.IsFlagSet(mirrorFlag) ? 2 : 1);
+				int value = (int)Math.Round(old + AlignmentWrap(x[i] - old, sidePeriod));
+				if(value == old) continue;
+				if(changed.Count == 0) mode.CreateUndo("Auto-align textures");
+				if(horizontal) sides[i].OffsetX = value; else sides[i].OffsetY = value;
+				changed.Add(sides[i]);
+			}
+			foreach(Sidedef side in changed)
+				if(mode.VisualSectorExists(side.Sector))
+					((BaseVisualSector)mode.GetVisualSector(side.Sector)).GetSidedefParts(side).SetupAllParts();
+			mode.SetActionResult("Auto-aligned " + changed.Count + " sidedefs.");
 		}
-		
+
 		// Select texture
 		public virtual void OnSelectTexture()
 		{

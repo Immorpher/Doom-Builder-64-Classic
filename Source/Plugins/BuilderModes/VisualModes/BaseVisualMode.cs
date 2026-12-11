@@ -1524,27 +1524,26 @@ namespace CodeImp.DoomBuilder.BuilderModes
         // [villsa end]
 
 		[BeginAction("visualautoalignx")]
-		public void TextureAutoAlignX()
-		{
-			PreAction(UndoGroup.None);
-			renderer.SetCrosshairBusy(true);
-			General.Interface.RedrawDisplay();
-			GetTargetEventReceiver(false).OnTextureAlign(true, false);
-			UpdateChangedObjects();
-			renderer.SetCrosshairBusy(false);
-			PostAction();
-		}
+		public void TextureAutoAlignX() { AutoAlign(true); }
 
 		[BeginAction("visualautoaligny")]
-		public void TextureAutoAlignY()
+		public void TextureAutoAlignY() { AutoAlign(false); }
+
+		private void AutoAlign(bool horizontal)
 		{
 			PreAction(UndoGroup.None);
-			renderer.SetCrosshairBusy(true);
-			General.Interface.RedrawDisplay();
-			GetTargetEventReceiver(false).OnTextureAlign(false, true);
-			UpdateChangedObjects();
-			renderer.SetCrosshairBusy(false);
-			PostAction();
+			try
+			{
+				renderer.SetCrosshairBusy(true);
+				General.Interface.RedrawDisplay();
+				GetTargetEventReceiver(false).OnTextureAlign(horizontal, !horizontal);
+				UpdateChangedObjects();
+			}
+			finally
+			{
+				renderer.SetCrosshairBusy(false);
+				PostAction();
+			}
 		}
 
 		[BeginAction("toggleupperunpegged")]
