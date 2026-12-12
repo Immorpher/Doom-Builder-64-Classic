@@ -747,8 +747,8 @@ namespace CodeImp.DoomBuilder.Rendering
             return result;
         }
 
-        // XE's slanted cloud plane, sampled by camera rays. Horizontal strips
-        // approximate perspective without changing the existing display shader.
+        // Cloud projection sampled in horizontal strips, with shared perspective
+        // for upward views and the original plane for downward views.
         private void DrawCloudSky(SkyDefs.Definition sky)
         {
             ImageData image = GetSkyPicture(sky.Pic);
@@ -788,18 +788,26 @@ namespace CodeImp.DoomBuilder.Rendering
             cloudx = (cloudx - Math.Floor(Math.Cos(skyturn) * 4) * ticks / 4096.0) % 4;
             cloudy = (cloudy + Math.Floor(Math.Sin(skyturn) * 8) * ticks / 4096.0) % 4;
             double sn = Math.Sin(skypitch), cs = Math.Cos(skypitch);
-            double up = Math.Max(0, Math.Min(1, skypitch / (Math.PI / 2)));
-            double kv = 1.0 - 0.5 * (1.0 - (up > 0 ? Math.Max(0.0, cs) : 1.0));
             const double originalTilt = 6.0 / 7;
-            double tilt = originalTilt * (1 - 0.5 * up);
-            // Preserve the original center mapping and magnification.
-            double originalCenter = sn + originalTilt * cs;
-            double tiltedCenter = sn + tilt * cs;
-            // Keep the established projection at low pitch. At steep pitch,
-            // converge to a uniform horizontal texel width without shrinking.
-            double horizontalBlend = Math.Max(0.0, Math.Min(1.0, (up - 0.5) * 2.0));
-            horizontalBlend *= horizontalBlend * (3.0 - 2.0 * horizontalBlend);
-            double overheadWidth = 1.7; // relative to the forward center
+            const double cloudK = 1800.0 / 7;
+            double halfScale = cloudK / projection.M11 / 600;
+            double center = sn + originalTilt * cs;
+            double slope = cs - originalTilt * sn;
+            double rise = Math.Max(0.0, sn);
+            double width = 1 + 0.55 * rise * (2 - rise);
+            double height = 1 + 2.3 * rise;
+            double perspectiveSlope = (1 - rise) / originalTilt;
+            double horizontalScale = halfScale / (originalTilt * width);
+            double verticalScale = 2 * cloudK / (140 * originalTilt * originalTilt * height);
+            double centerRow = 0, gradientScale = 0, centerV = cloudy;
+            if(rise > 0)
+            {
+                centerRow = (cloudK * cs / center - 160) / 140;
+                gradientScale = cloudK / (140 * center * center);
+                centerV += (1 + cs) * centerRow;
+            }
+            double u = cloudx - skyturn / Math.PI + 0.5;
+            int tint = (sky.BaseColor & 0xffffff) | (96 << 24);
             // The original plane ends at the world horizon. Below it is black.
             DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, unchecked((int)0xff000000));
             var background = new List<FlatVertex>();
@@ -807,33 +815,32 @@ namespace CodeImp.DoomBuilder.Rendering
             for(int y = 0; y <= windowsize.Height; y++)
             {
                 double q = (1.0 - 2.0 * y / windowsize.Height) / projection.M22;
-                double d = cs - q * sn, h = sn + q * cs;
+                double h = sn + q * cs;
                 if(h < 0) break;
-                double denom = h + tilt * d;
-                if(denom <= 0) continue;
-                double t = (1800.0 / 7) / denom;
-                double row = (t * d - 160) / 140;
-                double half = t / projection.M11 / 600;
-                if(up > 0)
+                double row, half, v;
+                if(rise > 0)
                 {
-                    // Preserve center UV and both center UV derivatives.
-                    double perspective = tiltedCenter / denom;
-                    half = (1800.0 / 7) / originalCenter / projection.M11 / 600 * perspective;
-                    // Interpolate texel width (not UV density) across the viewport.
-                    double width = originalCenter / originalTilt / perspective;
-                    width += (overheadWidth - width) * horizontalBlend;
-                    half = (1800.0 / 7) / originalTilt / projection.M11 / 600 / width;
-                    row = ((1800.0 / 7) * (cs / originalCenter
-                        - q * perspective / (originalCenter * originalCenter)) - 160) / 140;
+                    // Share perspective between the texture and background gradient.
+                    double denom = 1 + q * perspectiveSlope;
+                    if(denom <= 0) continue;
+                    double perspective = 1 / denom;
+                    half = horizontalScale * perspective;
+                    row = centerRow - q * gradientScale * perspective;
+                    v = centerV - q * verticalScale * perspective;
                 }
-                double u = cloudx - skyturn / Math.PI;
-                double v = cloudy + 2 * row * kv;
+                else
+                {
+                    double denom = center + q * slope;
+                    if(denom <= 0) continue;
+                    row = (cloudK * (cs - q * sn) / denom - 160) / 140;
+                    half = halfScale / denom;
+                    v = cloudy + 2 * row;
+                }
                 int color = CloudGradient(sky.HighColor, sky.LowColor, Math.Max(0, Math.Min(1, row)), flash);
-                int tint = (sky.BaseColor & 0xffffff) | (96 << 24);
                 background.Add(new FlatVertex { x = 0, y = y, c = color });
                 background.Add(new FlatVertex { x = windowsize.Width, y = y, c = color });
-                clouds.Add(new FlatVertex { x = 0, y = y, c = tint, u = (float)(u + 0.5 - half), v = (float)v });
-                clouds.Add(new FlatVertex { x = windowsize.Width, y = y, c = tint, u = (float)(u + 0.5 + half), v = (float)v });
+                clouds.Add(new FlatVertex { x = 0, y = y, c = tint, u = (float)(u - half), v = (float)v });
+                clouds.Add(new FlatVertex { x = windowsize.Width, y = y, c = tint, u = (float)(u + half), v = (float)v });
             }
             DrawCloudStrip(General.Map.Data.WhiteTexture, background);
             DrawCloudStrip(image, clouds);
