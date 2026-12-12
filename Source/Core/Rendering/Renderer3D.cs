@@ -795,6 +795,11 @@ namespace CodeImp.DoomBuilder.Rendering
             // Preserve the original center mapping and magnification.
             double originalCenter = sn + originalTilt * cs;
             double tiltedCenter = sn + tilt * cs;
+            // Keep the established projection at low pitch. At steep pitch,
+            // converge to a uniform horizontal texel width without shrinking.
+            double horizontalBlend = Math.Max(0.0, Math.Min(1.0, (up - 0.5) * 2.0));
+            horizontalBlend *= horizontalBlend * (3.0 - 2.0 * horizontalBlend);
+            double overheadWidth = 1.7; // relative to the forward center
             // The original plane ends at the world horizon. Below it is black.
             DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, unchecked((int)0xff000000));
             var background = new List<FlatVertex>();
@@ -814,6 +819,10 @@ namespace CodeImp.DoomBuilder.Rendering
                     // Preserve center UV and both center UV derivatives.
                     double perspective = tiltedCenter / denom;
                     half = (1800.0 / 7) / originalCenter / projection.M11 / 600 * perspective;
+                    // Interpolate texel width (not UV density) across the viewport.
+                    double width = originalCenter / originalTilt / perspective;
+                    width += (overheadWidth - width) * horizontalBlend;
+                    half = (1800.0 / 7) / originalTilt / projection.M11 / 600 / width;
                     row = ((1800.0 / 7) * (cs / originalCenter
                         - q * perspective / (originalCenter * originalCenter)) - 160) / 140;
                 }
