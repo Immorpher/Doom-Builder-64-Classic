@@ -788,9 +788,13 @@ namespace CodeImp.DoomBuilder.Rendering
             cloudx = (cloudx - Math.Floor(Math.Cos(skyturn) * 4) * ticks / 4096.0) % 4;
             cloudy = (cloudy + Math.Floor(Math.Sin(skyturn) * 8) * ticks / 4096.0) % 4;
             double sn = Math.Sin(skypitch), cs = Math.Cos(skypitch);
-            double up = Math.Max(0, Math.Min(1, skypitch / (Math.PI / 3)));
-            double kv = 1 - (1 - 42841.0 / 65536) * up;
-            double voff = 768.0 / 4096 * up;
+            double up = Math.Max(0, Math.Min(1, skypitch / (Math.PI / 2)));
+            double kv = 1.0 - 0.5 * (1.0 - (up > 0 ? Math.Max(0.0, cs) : 1.0));
+            const double originalTilt = 6.0 / 7;
+            double tilt = originalTilt * (1 - 0.5 * up);
+            // Preserve the original center mapping and magnification.
+            double originalCenter = sn + originalTilt * cs;
+            double tiltedCenter = sn + tilt * cs;
             // The original plane ends at the world horizon. Below it is black.
             DrawSkyQuad(General.Map.Data.WhiteTexture, 0, windowsize.Height, 0, 1, 0, 1, unchecked((int)0xff000000));
             var background = new List<FlatVertex>();
@@ -800,13 +804,21 @@ namespace CodeImp.DoomBuilder.Rendering
                 double q = (1.0 - 2.0 * y / windowsize.Height) / projection.M22;
                 double d = cs - q * sn, h = sn + q * cs;
                 if(h < 0) break;
-                double denom = h + 6.0 / 7 * d;
+                double denom = h + tilt * d;
                 if(denom <= 0) continue;
                 double t = (1800.0 / 7) / denom;
                 double row = (t * d - 160) / 140;
                 double half = t / projection.M11 / 600;
+                if(up > 0)
+                {
+                    // Preserve center UV and both center UV derivatives.
+                    double perspective = tiltedCenter / denom;
+                    half = (1800.0 / 7) / originalCenter / projection.M11 / 600 * perspective;
+                    row = ((1800.0 / 7) * (cs / originalCenter
+                        - q * perspective / (originalCenter * originalCenter)) - 160) / 140;
+                }
                 double u = cloudx - skyturn / Math.PI;
-                double v = cloudy + 2 * row * kv - voff;
+                double v = cloudy + 2 * row * kv;
                 int color = CloudGradient(sky.HighColor, sky.LowColor, Math.Max(0, Math.Min(1, row)), flash);
                 int tint = (sky.BaseColor & 0xffffff) | (96 << 24);
                 background.Add(new FlatVertex { x = 0, y = y, c = color });
