@@ -58,7 +58,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		private const float THING_CIRCLE_SIZE = 1f;
 		private const float THING_CIRCLE_SHRINK = 0f;
 		private const float THING_SPRITE_SHRINK = 2f;
-		private const string THING_SPAWNED_BY_SPECIAL_FLAG = "32";	// "Spawner" flag in Doom64_misc.cfg
+		private const string THING_SPAWNED_BY_SPECIAL_FLAG = "32";	// "Spawned by Special" flag in Doom64_misc.cfg
 		private const float THING_SPAWNED_BORDER_SIZE = 2f;		// Border thickness in screen pixels
 		private const float MINIMUM_SPRITE_RADIUS = 8.0f;
         private const int THING_BUFFER_SIZE = 100;
