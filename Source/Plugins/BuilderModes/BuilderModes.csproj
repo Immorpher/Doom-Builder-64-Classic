@@ -141,6 +141,7 @@
     <Compile Include="ClassicModes\SoundPropagationMode.cs" />
     <Compile Include="ClassicModes\EchoMode.cs" />
     <Compile Include="ClassicModes\BlockmapExplorerMode.cs" />
+    <Compile Include="ClassicModes\RejectMode.cs" />
     <Compile Include="ClassicModes\ThingsMode.cs" />
     <Compile Include="ClassicModes\VerticesMode.cs" />
     <Compile Include="VisualModes\VisualMiddleDouble.cs" />
@@ -167,6 +168,7 @@
     <EmbeddedResource Include="Resources\EchoMode.png" />
     <EmbeddedResource Include="Resources\RebuildNodes.png" />
     <EmbeddedResource Include="Resources\BlockmapExplorer.png" />
+    <EmbeddedResource Include="Resources\RejectMode.png" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
