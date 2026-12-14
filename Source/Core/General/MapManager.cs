@@ -885,6 +885,101 @@ namespace CodeImp.DoomBuilder
             }
         }
 
+        // Explorer snapshots are independent of the normal save/test WAD.
+        private byte[] explorerInput;
+        private NodebuilderInfo explorerBuilder;
+        private string explorerParameters;
+        private Dictionary<string, byte[]> explorerLumps;
+
+        // Call on the editor thread. Force rebuild bypasses the shared cache.
+        // Missing lumps are omitted; each explorer validates its own format.
+        public Dictionary<string, byte[]> BuildExplorerSnapshot(bool force)
+        {
+            NodebuilderInfo builder = General.GetNodebuilderByName(configinfo.NodebuilderSave);
+            if(builder == null) throw new InvalidOperationException("Configure a saving nodebuilder first.");
+            StatusInfo oldstatus = General.MainWindow.Status;
+            General.MainWindow.DisplayStatus(StatusType.Busy, "Building explorer nodes...");
+            try
+            {
+                using(Compiler compiler = builder.CreateCompiler())
+                {
+                    string input = General.MakeTempFilename(compiler.Location);
+                    string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
+                    string staging = input + ".snapshot";
+                    MapSet copy = map.Clone();
+                    try
+                    {
+                        if(copy.Sidedefs.Count > io.MaxSidedefs) copy.CompressSidedefs();
+                        if(copy.Sidedefs.Count > io.MaxSidedefs || copy.Things.Count > io.MaxThings ||
+                           copy.Sectors.Count > io.MaxSectors || copy.Linedefs.Count > io.MaxLinedefs ||
+                           copy.Vertices.Count > io.MaxVertices)
+                            throw new InvalidOperationException("Map exceeds format limits.");
+                        WAD wad = new WAD(staging);
+                        try
+                        {
+                            wad.Insert(TEMP_MAP_HEADER, 0, 0);
+                            CreateRequiredLumps(wad, TEMP_MAP_HEADER);
+                            MapSetIO.Create(config.FormatInterface, wad, this).Write(copy, TEMP_MAP_HEADER, 0);
+                            WAD build = new WAD(input);
+                            try { CopyLumpsByType(wad, TEMP_MAP_HEADER, build, BUILD_MAP_HEADER, true, false, false, true); }
+                            finally { build.Dispose(); }
+                        }
+                        finally { wad.Dispose(); }
+                    }
+                    finally { copy.Dispose(); }
+
+                    byte[] inputBytes = File.ReadAllBytes(input);
+                    if(!force && explorerLumps != null && explorerBuilder == builder &&
+                       explorerParameters == builder.Parameters && SameExplorerInput(inputBytes, explorerInput))
+                        return CopyExplorerLumps(explorerLumps);
+
+                    compiler.Parameters = builder.Parameters;
+                    compiler.InputFile = Path.GetFileName(input);
+                    compiler.OutputFile = Path.GetFileName(output);
+                    compiler.SourceFile = input;
+                    compiler.WorkingDirectory = compiler.Location;
+                    if(!compiler.Run()) throw new InvalidOperationException("Explorer nodebuilding failed.");
+
+                    Dictionary<string, byte[]> result = new Dictionary<string, byte[]>();
+                    WAD built = new WAD(output, true);
+                    try
+                    {
+                        foreach(string name in new string[] { "BLOCKMAP", "REJECT", "LINEDEFS", "SECTORS", "SIDEDEFS", "VERTEXES" })
+                        {
+                            Lump lump = built.FindLump(name);
+                            if(lump == null) continue;
+                            lump.Stream.Seek(0, SeekOrigin.Begin);
+                            result.Add(name, lump.Stream.ReadAllBytes());
+                        }
+                    }
+                    finally { built.Dispose(); }
+                    if(!result.ContainsKey("BLOCKMAP") && !result.ContainsKey("REJECT"))
+                        throw new InvalidDataException("The nodebuilder produced neither BLOCKMAP nor REJECT.");
+                    explorerInput = inputBytes;
+                    explorerBuilder = builder;
+                    explorerParameters = builder.Parameters;
+                    explorerLumps = result;
+                    return CopyExplorerLumps(result);
+                }
+            }
+            finally { General.MainWindow.DisplayStatus(oldstatus); }
+        }
+
+        private static bool SameExplorerInput(byte[] a, byte[] b)
+        {
+            if(b == null || a.Length != b.Length) return false;
+            for(int i = 0; i < a.Length; i++) if(a[i] != b[i]) return false;
+            return true;
+        }
+
+        private static Dictionary<string, byte[]> CopyExplorerLumps(Dictionary<string, byte[]> source)
+        {
+            Dictionary<string, byte[]> result = new Dictionary<string, byte[]>();
+            foreach(KeyValuePair<string, byte[]> lump in source)
+                result.Add(lump.Key, (byte[])lump.Value.Clone());
+            return result;
+        }
+
 		private bool BuildNodes(string nodebuildername, bool failaswarning)
 		{
 			NodebuilderInfo nodebuilder;
