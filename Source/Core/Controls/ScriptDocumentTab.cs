@@ -154,7 +154,7 @@ namespace CodeImp.DoomBuilder.Controls
 			// Go for all errors that apply to this script
 			foreach(CompilerError e in errors)
 			{
-				if(VerifyErrorForScript(e))
+				if(e.linenumber != CompilerError.NO_LINE_NUMBER && VerifyErrorForScript(e))
 				{
 					// Add a mark on the line where this error occurred
 					editor.AddMark(e.linenumber);

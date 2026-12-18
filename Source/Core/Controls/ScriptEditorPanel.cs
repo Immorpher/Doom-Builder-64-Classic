@@ -362,10 +362,10 @@ namespace CodeImp.DoomBuilder.Controls
 				ListViewItem ei = new ListViewItem(listindex.ToString());
 				ei.ImageIndex = 0;
 				ei.SubItems.Add(e.description);
-				if(e.filename.StartsWith("?"))
-					ei.SubItems.Add(e.filename.Replace("?", "") + " (line " + e.linenumber.ToString() + ")");
-				else
-					ei.SubItems.Add(Path.GetFileName(e.filename) + " (line " + e.linenumber.ToString() + ")");
+				string errorfile = e.filename.StartsWith("?") ? e.filename.Substring(1) : Path.GetFileName(e.filename);
+				if(e.linenumber != CompilerError.NO_LINE_NUMBER)
+					errorfile += " (line " + e.linenumber.ToString() + ")";
+				ei.SubItems.Add(errorfile);
 				ei.Tag = e;
 				errorlist.Items.Add(ei);
 				listindex++;
@@ -598,7 +598,8 @@ namespace CodeImp.DoomBuilder.Controls
 					if(t.VerifyErrorForScript(err))
 					{
 						tabs.SelectedTab = t;
-						t.MoveToLine(err.linenumber);
+						if(err.linenumber != CompilerError.NO_LINE_NUMBER)
+							t.MoveToLine(err.linenumber);
 						break;
 					}
 				}

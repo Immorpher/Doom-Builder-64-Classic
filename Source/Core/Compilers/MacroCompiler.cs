@@ -196,12 +196,21 @@ namespace CodeImp.DoomBuilder.Compilers
 				return false;
 			}
 			
-			// Wait for compiler to complete
-			process.WaitForExit();
-			deltatime = TimeSpan.FromTicks(process.ExitTime.Ticks - process.StartTime.Ticks);
-			General.WriteLogLine("Compiler process has finished.");
+			// Wait for compiler to complete and keep its exit code for diagnostics.
+			int exitcode;
+			using(process)
+			{
+				process.WaitForExit();
+				deltatime = TimeSpan.FromTicks(process.ExitTime.Ticks - process.StartTime.Ticks);
+				exitcode = process.ExitCode;
+			}
+			string exitstatus = "exit code " + exitcode + " (0x" + unchecked((uint)exitcode).ToString("X8") + ")";
+			General.WriteLogLine("Compiler process has finished: " + exitstatus + ".");
 			General.WriteLogLine("Compile time: " + deltatime.TotalSeconds.ToString("########0.00") + " seconds");
 			
+			// Use the full input path so MapManager can associate errors with SCRIPTS.
+			string inputpath = Path.Combine(this.workingdir, inputfile);
+
 			// Now find the error file
 			string errfile = Path.Combine(this.workingdir, BLAM_ERROR_FILE);
 			if(File.Exists(errfile))
@@ -214,11 +223,8 @@ namespace CodeImp.DoomBuilder.Compilers
 					{
 						// Check line
 						string linestr = errlines[line];
-                        CompilerError err = new CompilerError();
-
-                        err.filename = inputfile;
-                        err.description = linestr;
-                        ReportError(err);
+						if(linestr.Trim().Length > 0)
+							ReportError(new CompilerError(linestr, inputpath));
 						
 						// Next line
 						line++;
@@ -227,8 +233,40 @@ namespace CodeImp.DoomBuilder.Compilers
 				catch(Exception e)
 				{
 					// Error reading errors (ironic, isn't it)
-					ReportError(new CompilerError("Failed to retrieve compiler error report. " + e.GetType().Name + ": " + e.Message));
+					ReportError(new CompilerError("Failed to retrieve compiler error report. " + e.GetType().Name + ": " + e.Message, inputpath));
 				}
+			}
+
+			// BLAM historically returns 1 for both successful compilations and
+			// reported errors. Do not treat 1 as a failure by itself. A crash
+			// can also leave no blam_err.txt, or a partially written output.
+			// Report a normal compiler diagnostic in those cases so MapManager
+			// keeps the previous compiled lump and displays the error.
+			if(Errors.Length == 0)
+			{
+				string reason = null;
+				string resultfile = Path.Combine(this.workingdir, outputfile);
+
+				if(exitcode != 0 && exitcode != 1)
+					reason = "BLAM terminated unexpectedly";
+				else if(!File.Exists(resultfile))
+					reason = "BLAM did not produce a compiled output file";
+				else
+				{
+					try
+					{
+						// Even a valid empty MACROS lump has a four-byte header.
+						if(new FileInfo(resultfile).Length < 4)
+							reason = "BLAM produced an incomplete compiled output file";
+					}
+					catch(Exception e)
+					{
+						reason = "Unable to inspect BLAM output: " + e.GetType().Name + ": " + e.Message;
+					}
+				}
+
+				if(reason != null)
+					ReportError(new CompilerError(reason + " (" + exitstatus + "). No new macros were compiled; the previous compiled macros were retained.", inputpath));
 			}
 			
 			return true;

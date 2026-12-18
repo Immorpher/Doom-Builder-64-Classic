@@ -57,6 +57,8 @@
     <Compile Include="ErrorChecks\CheckClosedSectors.cs" />
     <Compile Include="ErrorChecks\CheckStuckedThings.cs" />
     <Compile Include="ErrorChecks\CheckLineReferences.cs" />
+    <Compile Include="ErrorChecks\CheckMacroReferences.cs" />
+    <Compile Include="ErrorChecks\ResultMacroReference.cs" />
     <Compile Include="ErrorChecks\CheckOverlappingLines.cs" />
     <Compile Include="ErrorChecks\ResultLineOverlapping.cs" />
     <Compile Include="ErrorChecks\ResultLineNotSingleSided.cs" />

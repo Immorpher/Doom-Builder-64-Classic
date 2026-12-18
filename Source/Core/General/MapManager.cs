@@ -556,6 +556,13 @@ namespace CodeImp.DoomBuilder
 					else
 						General.ShowErrorMessage("Unknown compiler error while compiling scripts!", MessageBoxButtons.OK);
 				}
+				else if(errors.Count > 0 && !IsScriptsWindowOpen && purpose != SavePurpose.Testing)
+				{
+					// Saving the map is still allowed so the script edits are not
+					// lost, but make it clear that compilation did not succeed.
+					General.ShowWarningMessage("Scripts could not be compiled: " + errors[0].description +
+						"\n\nThe map can still be saved. Open the script editor to review the compilation errors.", MessageBoxButtons.OK);
+				}
 			}
 
 			// Show script window if there are any errors and we are going to test the map
