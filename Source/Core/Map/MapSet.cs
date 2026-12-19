@@ -369,6 +369,7 @@ namespace CodeImp.DoomBuilder.Map
 				// Make new sector
 				s.Clone = newset.CreateSector();
 				s.CopyPropertiesTo(s.Clone);
+                s.CopyEnhancedTo(s.Clone);
 			}
 
 			// Go for all linedefs
@@ -377,6 +378,7 @@ namespace CodeImp.DoomBuilder.Map
 				// Make new linedef
 				nl = newset.CreateLinedef(l.Start.Clone, l.End.Clone);
 				l.CopyPropertiesTo(nl);
+                l.CopyEnhancedTo(nl);
 
 				// Linedef has a front side?
 				if(l.Front != null)

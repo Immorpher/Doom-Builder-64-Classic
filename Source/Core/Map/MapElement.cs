@@ -44,6 +44,11 @@ namespace CodeImp.DoomBuilder.Map
 		
 		// Univeral fields
 		private UniFields fields;
+
+        // Not gameplay tags or universal fields. These identities survive the
+        // editor's undo stream but are written to a WAD only as FS2 indices.
+        private string enhancedidentity = "";
+        private List<EnhancedReference> enhancedrefs = new List<EnhancedReference>();
 		
 		// Marking
 		protected bool marked;
@@ -59,6 +64,36 @@ namespace CodeImp.DoomBuilder.Map
 		public UniFields Fields { get { return fields; } }
 		public bool Marked { get { return marked; } set { marked = value; } }
 		public bool IsDisposed { get { return isdisposed; } }
+
+        internal string EnhancedIdentity { get { return enhancedidentity; } }
+        internal IEnumerable<EnhancedReference> EnhancedReferences { get { return enhancedrefs; } }
+        internal bool HasEnhancedReferences { get { return enhancedrefs.Count != 0; } }
+
+        internal void AddEnhancedReference(EnhancedKind kind, MapElement donor)
+        {
+            if(donor.enhancedidentity.Length == 0)
+            {
+                donor.BeforePropsChange();
+                donor.enhancedidentity = Guid.NewGuid().ToString("N");
+            }
+            BeforePropsChange();
+            enhancedrefs.Add(new EnhancedReference(kind, donor.enhancedidentity));
+        }
+
+        internal bool RemoveEnhancedReference(EnhancedReference reference)
+        {
+            if(!enhancedrefs.Contains(reference)) return false;
+            BeforePropsChange();
+            return enhancedrefs.Remove(reference);
+        }
+
+        // Used only by a full map snapshot. Normal property copies, clipboard
+        // pastes and splits must not duplicate another element's identity.
+        internal void CopyEnhancedTo(MapElement element)
+        {
+            element.enhancedidentity = enhancedidentity;
+            element.enhancedrefs = new List<EnhancedReference>(enhancedrefs);
+        }
 		
 		#endregion
 
@@ -89,7 +124,28 @@ namespace CodeImp.DoomBuilder.Map
 		// Serialize / deserialize
 		internal void ReadWrite(IReadWriteStream s)
 		{
-			int c = fields.Count;
+			s.rwString(ref enhancedidentity);
+            int count = enhancedrefs.Count;
+            s.rwInt(ref count);
+            if(s.IsWriting)
+            {
+                foreach(EnhancedReference reference in enhancedrefs)
+                {
+                    s.wInt((int)reference.Kind);
+                    s.wString(reference.Donor);
+                }
+            }
+            else
+            {
+                enhancedrefs.Clear();
+                for(int i = 0; i < count; i++)
+                {
+                    int kind; string donor;
+                    s.rInt(out kind); s.rString(out donor);
+                    enhancedrefs.Add(new EnhancedReference((EnhancedKind)kind, donor));
+                }
+            }
+            int c = fields.Count;
 			s.rwInt(ref c);
 
 			if(s.IsWriting)

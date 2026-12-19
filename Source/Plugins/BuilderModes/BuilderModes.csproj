@@ -140,6 +140,7 @@
     <Compile Include="VisualModes\VisualMiddleSingle.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="ClassicModes\SectorsMode.cs" />
+    <Compile Include="ClassicModes\EnhancedSurfaceTools.cs" />
     <Compile Include="ClassicModes\SoundPropagationMode.cs" />
     <Compile Include="ClassicModes\EchoMode.cs" />
     <Compile Include="ClassicModes\BlockmapExplorerMode.cs" />
@@ -171,6 +172,9 @@
     <EmbeddedResource Include="Resources\RebuildNodes.png" />
     <EmbeddedResource Include="Resources\BlockmapExplorer.png" />
     <EmbeddedResource Include="Resources\RejectMode.png" />
+    <EmbeddedResource Include="Resources\FalseSurface.png" />
+    <EmbeddedResource Include="Resources\FloatingSector.png" />
+    <EmbeddedResource Include="Resources\WallSurface.png" />
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>

@@ -187,6 +187,7 @@
     <Compile Include="IO\UniversalStreamReader.cs" />
     <Compile Include="IO\UniversalStreamWriter.cs" />
     <Compile Include="Map\MapElement.cs" />
+    <Compile Include="Map\EnhancedSurfaceEditor.cs" />
     <Compile Include="Map\SelectableElement.cs" />
     <Compile Include="Map\UniFields.cs" />
     <Compile Include="Map\UniValue.cs" />
@@ -665,6 +666,8 @@
     <Compile Include="General\ErrorLogger.cs" />
     <Compile Include="General\SavePurpose.cs" />
     <Compile Include="IO\Doom64MapSetIO.cs" />
+    <Compile Include="IO\EnhancedMapData.cs" />
+    <Compile Include="IO\Doom64EnhancedMapSetIO.cs" />
     <Compile Include="Map\Lights.cs" />
     <Compile Include="Data\TextureAnimations.cs" />
     <Compile Include="Data\KexSwitchRules.cs" />

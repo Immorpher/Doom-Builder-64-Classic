@@ -64,6 +64,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		// Labels
 		private Dictionary<Sector, TextLabel[]> labels;
+		private EnhancedSurfaceTools surfaceTools;
 		
 		#endregion
 
@@ -168,6 +169,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 					}
 				}
 				
+				EnhancedSurfaceTools.DrawLinks(renderer, highlighted);
 				renderer.Finish();
 			}
 		}
@@ -423,6 +425,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// Convert geometry selection to sectors only
 			General.Map.Map.ConvertSelection(SelectionType.Sectors);
 
+			if(EnhancedSurfaceEditor.Active)
+                surfaceTools = new EnhancedSurfaceTools(true, delegate
+                {
+                    SetupLabels();
+                    UpdateSelectedLabels();
+                    General.Interface.RedrawDisplay();
+                });
+
 			// Make text labels for sectors
 			SetupLabels();
 			
@@ -434,6 +444,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Mode disengages
 		public override void OnDisengage()
 		{
+			if(surfaceTools != null) { surfaceTools.Dispose(); surfaceTools = null; }
 			base.OnDisengage();
 
 			// Remove toolbar buttons

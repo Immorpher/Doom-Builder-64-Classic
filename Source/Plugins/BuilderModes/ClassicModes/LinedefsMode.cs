@@ -61,6 +61,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		
 		// Interface
 		private bool editpressed;
+		private EnhancedSurfaceTools surfaceTools;
 		
 		#endregion
 
@@ -79,7 +80,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This highlights a new item
 		protected void Highlight(Linedef l)
 		{
-			bool completeredraw = false;
+			bool completeredraw = EnhancedSurfaceEditor.Active &&
+                (EnhancedSurfaceEditor.GetLinks(highlighted).Count > 0 || EnhancedSurfaceEditor.GetLinks(l).Count > 0);
 
 			// Often we can get away by simply undrawing the previous
 			// highlight and drawing the new highlight. But if associations
@@ -190,11 +192,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			
 			// Convert geometry selection to linedefs selection
 			General.Map.Map.ConvertSelection(SelectionType.Linedefs);
+            if(EnhancedSurfaceEditor.Active)
+                surfaceTools = new EnhancedSurfaceTools(false, delegate { General.Interface.RedrawDisplay(); });
 		}
 		
 		// Mode disengages
 		public override void OnDisengage()
 		{
+			if(surfaceTools != null) { surfaceTools.Dispose(); surfaceTools = null; }
 			base.OnDisengage();
 
 			// Remove toolbar buttons
@@ -254,6 +259,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			if(renderer.StartOverlay(true))
 			{
 				for(int i = 0; i < association.Length; i++) BuilderPlug.Me.RenderAssociations(renderer, association[i]);
+				EnhancedSurfaceTools.DrawLinks(renderer, highlighted);
 				if(selecting) RenderMultiSelection();
 				renderer.Finish();
 			}

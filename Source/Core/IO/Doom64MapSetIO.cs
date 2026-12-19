@@ -308,6 +308,9 @@ namespace CodeImp.DoomBuilder.IO
             #region ================== Reading
 
             // This reads a map from the file and returns a MapSet
+        protected virtual bool SupportsEnhanced { get { return false; } }
+        protected virtual void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines) { }
+
         public override MapSet Read(MapSet map, string mapname)
 		{
 			int firstindex;
@@ -318,6 +321,8 @@ namespace CodeImp.DoomBuilder.IO
 			
 			// Find the index where first map lump begins
 			firstindex = wad.FindLumpIndex(mapname) + 1;
+            if(!SupportsEnhanced && wad.FindLump("ENHANCED", firstindex) != null)
+                throw new InvalidDataException("This map contains ENHANCED data. Open it with the Doom 64 Enhanced configuration.");
 
 			// Read vertices
 			vertexlink = ReadVertices(map, firstindex);
@@ -326,10 +331,11 @@ namespace CodeImp.DoomBuilder.IO
 			sectorlink = ReadSectors(map, firstindex);
 
 			// Read linedefs and sidedefs
-			ReadLinedefs(map, firstindex, vertexlink, sectorlink);
+			Dictionary<int, Linedef> linelink = ReadLinedefs(map, firstindex, vertexlink, sectorlink);
 
 			// Read things
 			ReadThings(map, firstindex);
+            if(SupportsEnhanced) ReadEnhancedLinks(sectorlink, linelink);
 
             // Read macros
             //ReadMacros(map, firstindex);
@@ -590,7 +596,7 @@ namespace CodeImp.DoomBuilder.IO
 		}
 		
 		// This reads the LINEDEFS and SIDEDEFS from WAD file
-		private void ReadLinedefs(MapSet map, int firstindex,
+		private Dictionary<int, Linedef> ReadLinedefs(MapSet map, int firstindex,
 			Dictionary<int, Vertex> vertexlink, Dictionary<int, Sector> sectorlink)
 		{
 			MemoryStream linedefsmem, sidedefsmem;
@@ -620,6 +626,7 @@ namespace CodeImp.DoomBuilder.IO
 			linedefsmem = new MemoryStream(linedefslump.Stream.ReadAllBytes());
 			sidedefsmem = new MemoryStream(sidedefslump.Stream.ReadAllBytes());
 			num = (int)linedefslump.Stream.Length / 16;
+            Dictionary<int, Linedef> linelink = new Dictionary<int, Linedef>(num);
 			numsides = (int)sidedefslump.Stream.Length / 12;
 			readline = new BinaryReader(linedefsmem);
 			readside = new BinaryReader(sidedefsmem);
@@ -670,6 +677,7 @@ namespace CodeImp.DoomBuilder.IO
 					if(Vector2D.ManhattanDistance(vertexlink[v1].Position, vertexlink[v2].Position) > 0.0001f)
 					{
 						l = map.CreateLinedef(vertexlink[v1], vertexlink[v2]);
+                        linelink.Add(i, l);
                         l.Update(stringflags, action & ~511, tag, action & 511, switchmask);
 						l.UpdateCache();
 
@@ -855,6 +863,7 @@ namespace CodeImp.DoomBuilder.IO
 			// Done
 			linedefsmem.Dispose();
 			sidedefsmem.Dispose();
+            return linelink;
 		}
 
         // This reads the MACROS from WAD file

@@ -112,6 +112,7 @@ namespace CodeImp.DoomBuilder.Windows
 			// Check what game configuration is preferred
 			gameconfig = mapsettings.ReadSetting("gameconfig", "");
 			if(!string.IsNullOrEmpty(preferredconfig)) gameconfig = preferredconfig;
+			else if(wadfile.FindLump("ENHANCED") != null) gameconfig = "Doom64Enhanced.cfg";
 
 			// Go for all configurations
 			for(int i = 0; i < General.Configs.Count; i++)

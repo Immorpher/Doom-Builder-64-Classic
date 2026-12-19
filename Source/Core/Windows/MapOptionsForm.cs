@@ -151,7 +151,15 @@ namespace CodeImp.DoomBuilder.Windows
 					newcfg = General.LoadGameConfiguration(General.Configs[config.SelectedIndex].Filename);
 					if(newcfg == null) return;
 
-					// Check if the config uses a different IO interface
+					// Never discard authored surface relationships through a format conversion.
+                if(General.Map.Config.FormatInterface == "Doom64EnhancedMapSetIO" &&
+                    newcfg.ReadSetting("formatinterface", "") != "Doom64EnhancedMapSetIO")
+                {
+                    General.ShowErrorMessage("Conversion from Doom 64 Enhanced is not supported yet. Keep the Enhanced configuration to preserve authoring data.", MessageBoxButtons.OK);
+                    return;
+                }
+
+                // Check if the config uses a different IO interface
 					if(newcfg.ReadSetting("formatinterface", "") != General.Map.Config.FormatInterface)
 					{
 						// Warn the user about IO interface change

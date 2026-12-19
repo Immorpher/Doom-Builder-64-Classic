@@ -465,17 +465,13 @@ namespace CodeImp.DoomBuilder
 			General.WriteLogLine("Initializing map format interface " + config.FormatInterface + "...");
 			io = MapSetIO.Create(config.FormatInterface, tempwad, this);
 			General.WriteLogLine("Reading map data structures from file...");
-			#if DEBUG
-				map = io.Read(map, TEMP_MAP_HEADER);
-			#else
-				try { map = io.Read(map, TEMP_MAP_HEADER); }
-				catch(Exception e)
-				{
-					General.ErrorLogger.Add(ErrorType.Error, "Unable to read the map data structures with the specified configuration. " + e.GetType().Name + ": " + e.Message);
-					General.ShowErrorMessage("Unable to read the map data structures with the specified configuration.", MessageBoxButtons.OK);
-					return false;
-				}
-			#endif
+            try { map = io.Read(map, TEMP_MAP_HEADER); }
+            catch(Exception e)
+            {
+                General.ErrorLogger.Add(ErrorType.Error, "Unable to read the map data structures with the specified configuration. " + e.GetType().Name + ": " + e.Message);
+                General.ShowErrorMessage("Unable to read the map data structures with the specified configuration.\n" + e.Message, MessageBoxButtons.OK);
+                return false;
+            }
 			map.EndAddRemove();
 
             // Load data manager
@@ -570,9 +566,9 @@ namespace CodeImp.DoomBuilder
 			if((errors.Count > 0) && (scriptwindow == null) && (purpose == SavePurpose.Testing)) ShowScriptEditor();
 			if(scriptwindow != null) scriptwindow.Editor.ShowErrors(errors);
 			
-			// Only write the map and rebuild nodes when the actual map has changed
-			// (not when only scripts have changed)
-			if(changed)
+			// Ordinary maps rebuild when geometry changes. Enhanced maps rebuild
+			// from their editable snapshot even if there were no geometry edits.
+			if(changed || io is Doom64EnhancedMapSetIO)
 			{
 				// Make a copy of the map data
 				outputset = map.Clone();
@@ -580,8 +576,16 @@ namespace CodeImp.DoomBuilder
 				// Do we need sidedefs compression?
 				if(map.Sidedefs.Count > io.MaxSidedefs)
 				{
-					// Compress sidedefs
-					oldstatus = General.MainWindow.Status;
+					// Enhanced maps must keep their editable sidedefs; the nodebuilder
+                    // may optimize the compiled copy instead.
+                    if(io is Doom64EnhancedMapSetIO)
+                    {
+                        outputset.Dispose();
+                        General.ShowErrorMessage("Unable to save: editable sidedefs exceed the native map format limit.", MessageBoxButtons.OK);
+                        return false;
+                    }
+                    // Compress sidedefs
+                    oldstatus = General.MainWindow.Status;
 					General.MainWindow.DisplayStatus(StatusType.Busy, "Compressing sidedefs...");
 					outputset.CompressSidedefs();
 					General.MainWindow.DisplayStatus(oldstatus);
@@ -629,8 +633,13 @@ namespace CodeImp.DoomBuilder
 				General.WriteLogLine("Writing map data structures to file...");
 				index = tempwad.FindLumpIndex(TEMP_MAP_HEADER);
 				if(index == -1) index = 0;
-				io.Write(outputset, TEMP_MAP_HEADER, index);
-				outputset.Dispose();
+				try { io.Write(outputset, TEMP_MAP_HEADER, index); }
+                catch(InvalidDataException e)
+                {
+                    General.ShowErrorMessage(e.Message, MessageBoxButtons.OK);
+                    return false;
+                }
+                finally { outputset.Dispose(); }
 				
 				// Get the corresponding nodebuilder
 				nodebuildername = (purpose == SavePurpose.Testing) ? configinfo.NodebuilderTest : configinfo.NodebuilderSave;
@@ -650,8 +659,20 @@ namespace CodeImp.DoomBuilder
 				includenodes = VerifyNodebuilderLumps(tempwad, TEMP_MAP_HEADER);
 			}
 			
-			// Suspend data resources
-			data.Suspend();
+			// Testing requires a compiled map. On a normal save, preserve the
+            // authoring source even if a nodebuilder is unconfigured or fails.
+            if(io is Doom64EnhancedMapSetIO && !includenodes)
+            {
+                if(purpose == SavePurpose.Testing)
+                {
+                    General.ShowErrorMessage("Cannot test an uncompiled Doom 64 Enhanced map. Configure BSP64 Enhanced and rebuild nodes.", MessageBoxButtons.OK);
+                    return false;
+                }
+                General.ShowWarningMessage("Saving editable Doom 64 Enhanced source without nodes. Rebuild with BSP64 Enhanced before playing.", MessageBoxButtons.OK);
+            }
+
+            // Suspend data resources
+            data.Suspend();
 
 			// Determine original map name
 			origmapname = (options.PreviousName != "") ? options.PreviousName : options.CurrentName;
@@ -904,6 +925,9 @@ namespace CodeImp.DoomBuilder
         {
             NodebuilderInfo builder = General.GetNodebuilderByName(configinfo.NodebuilderSave);
             if(builder == null) throw new InvalidOperationException("Configure a saving nodebuilder first.");
+            if(io is Doom64EnhancedMapSetIO &&
+                (!builder.HasSpecialOutputFile || builder.Compiler.Name != "BSP64Enhanced"))
+                throw new InvalidOperationException("Select BSP64 Enhanced (Enhanced maps) for reversible compilation.");
             StatusInfo oldstatus = General.MainWindow.Status;
             General.MainWindow.DisplayStatus(StatusType.Busy, "Building explorer nodes...");
             try
@@ -916,7 +940,7 @@ namespace CodeImp.DoomBuilder
                     MapSet copy = map.Clone();
                     try
                     {
-                        if(copy.Sidedefs.Count > io.MaxSidedefs) copy.CompressSidedefs();
+                        if(copy.Sidedefs.Count > io.MaxSidedefs && !(io is Doom64EnhancedMapSetIO)) copy.CompressSidedefs();
                         if(copy.Sidedefs.Count > io.MaxSidedefs || copy.Things.Count > io.MaxThings ||
                            copy.Sectors.Count > io.MaxSectors || copy.Linedefs.Count > io.MaxLinedefs ||
                            copy.Vertices.Count > io.MaxVertices)
@@ -974,7 +998,8 @@ namespace CodeImp.DoomBuilder
 
         private static bool SameExplorerInput(byte[] a, byte[] b)
         {
-            if(b == null || a.Length != b.Length) return false;
+            if(a == null || b == null) return a == b;
+            if(a.Length != b.Length) return false;
             for(int i = 0; i < a.Length; i++) if(a[i] != b[i]) return false;
             return true;
         }
@@ -1002,8 +1027,16 @@ namespace CodeImp.DoomBuilder
 				General.ShowWarningMessage("Unable to build the nodes: The configured nodebuilder cannot be found.\nPlease check your game configuration settings!", MessageBoxButtons.OK);
 				return false;
 			}
+            else if(io is Doom64EnhancedMapSetIO &&
+                (!nodebuilder.HasSpecialOutputFile || nodebuilder.Compiler.Name != "BSP64Enhanced"))
+            {
+                General.ShowWarningMessage("Select BSP64 Enhanced (Enhanced maps) for reversible compilation.", MessageBoxButtons.OK);
+                return false;
+            }
 			else
 			{
+                byte[] author = io is Doom64EnhancedMapSetIO ?
+                    Doom64EnhancedMapSetIO.ReadLump(tempwad, "ENHANCED") : null;
 				// Create the compiler interface that will run the nodebuilder
 				// This automatically creates a temporary directory for us
 				Compiler compiler = nodebuilder.CreateCompiler();
@@ -1070,6 +1103,32 @@ namespace CodeImp.DoomBuilder
 					{
 						// Output lumps complete?
 						lumpscomplete = VerifyNodebuilderLumps(buildwad, BUILD_MAP_HEADER);
+                        if(lumpscomplete && io is Doom64EnhancedMapSetIO)
+                        {
+                            try
+                            {
+                                byte[] metadata = Doom64EnhancedMapSetIO.ReadLump(buildwad, "ENHANCED");
+                                if(author != null)
+                                {
+                                    Dictionary<string, byte[]> recovered = Doom64EnhancedMapSetIO.ReadRecovery(buildwad, metadata);
+                                    if(!SameExplorerInput(author, recovered["ENHANCED"]))
+                                        throw new InvalidDataException("ENHANCED: compiler returned different authoring metadata.");
+                                    // Confirm the returned snapshots are the ones just authored,
+                                    // not a valid but unrelated recovery envelope.
+                                    foreach(string name in new string[] { "VERTEXES", "LINEDEFS", "SIDEDEFS", "SECTORS" })
+                                        if(!SameExplorerInput(Doom64EnhancedMapSetIO.ReadLump(tempwad, name), recovered[name]))
+                                            throw new InvalidDataException("ENHANCED: compiler returned different source " + name + ".");
+                                }
+                                else if(metadata != null)
+                                    throw new InvalidDataException("ENHANCED: unexpected generated metadata.");
+                            }
+                            catch(InvalidDataException e)
+                            {
+                                lumpscomplete = false;
+                                General.ErrorLogger.Add(ErrorType.Error, e.Message);
+                                General.WriteLogLine(e.Message);
+                            }
+                        }
 					}
 					
 					if(lumpscomplete)
@@ -1495,7 +1554,9 @@ namespace CodeImp.DoomBuilder
 
 					// Check if this lump should be copied
 					if((lumprequired && copyrequired) || (lumpblindcopy && copyblindcopy) ||
-					   (lumpnodebuild && copynodebuild) || ((lumpscript.Length != 0) && copyscript))
+					   (lumpnodebuild && copynodebuild) || ((lumpscript.Length != 0) && copyscript) ||
+                       (copyrequired && ml.Key.ToString() == "ENHANCED" &&
+                        config.FormatInterface == "Doom64EnhancedMapSetIO"))
 					{
 						// Get the lump name
 						srclumpname = ml.Key.ToString();
