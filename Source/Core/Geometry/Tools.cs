@@ -569,6 +569,9 @@ namespace CodeImp.DoomBuilder.Geometry
 			{
 				// Copy properties from source to new sector
 				sourcesector.CopyPropertiesTo(newsector);
+                // A true subdivision inherits live surface links. Do this
+                // before reassigning the old sector's sidedefs.
+                EnhancedSurfaceEditor.InheritSectorSplit(sourcesector, newsector, alllines);
 			}
 			else
 			{

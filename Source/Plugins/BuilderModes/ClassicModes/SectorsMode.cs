@@ -665,6 +665,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				Linedef l = General.Map.Map.NearestLinedef(mousemappos);
 				if(l != null)
 				{
+                    if(EnhancedSurfaceEditor.Active && l.Front != null && l.Back != null &&
+                        l.Front.Sector == l.Back.Sector && !l.Front.Sector.Intersect(mousemappos))
+                    {
+                        if(highlighted != null) Highlight(null);
+                        return;
+                    }
 					// Check on which side of the linedef the mouse is
 					float side = l.SideOfLine(mousemappos);
 					if(side > 0)

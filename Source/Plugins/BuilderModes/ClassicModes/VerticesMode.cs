@@ -642,7 +642,11 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				if(snaptonearest && (l != null))
 				{
 					General.Interface.DisplayStatus(StatusType.Action, "Split a linedef.");
-					l.Split(v);
+                    if(l.Split(v) == null)
+                    {
+                        General.Map.UndoRedo.WithdrawUndo();
+                        return;
+                    }
 				}
 				else
 				{

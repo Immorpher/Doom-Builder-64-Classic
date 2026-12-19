@@ -501,13 +501,72 @@ namespace CodeImp.DoomBuilder.Map
 		
 		#region ================== Methods
 		
+        // Enhanced donor controls can have a real back sidedef on EVERY
+        // perimeter line, referencing this same sector. A conventional BSP
+        // sector's internal self-references must still be ignored. Recognize
+        // just a simple, closed, exclusively self-referencing control loop;
+        // choose one sidedef per edge in clockwise order (also after flips).
+        internal List<Sidedef> GetEnhancedControlOutline()
+        {
+            if(General.Map == null || !(General.Map.FormatInterface is Doom64EnhancedMapSetIO) ||
+                sidedefs.Count < 6) return null;
+
+            Dictionary<Vertex, List<Linedef>> edges = new Dictionary<Vertex, List<Linedef>>();
+            HashSet<Linedef> lines = new HashSet<Linedef>();
+            foreach(Sidedef side in sidedefs)
+            {
+                Linedef line = side.Line;
+                if(line.Front == null || line.Back == null || line.Front.Sector != this ||
+                    line.Back.Sector != this || line.Start == line.End) return null;
+                if(!lines.Add(line)) continue;
+                foreach(Vertex vertex in new Vertex[] { line.Start, line.End })
+                {
+                    List<Linedef> adjacent;
+                    if(!edges.TryGetValue(vertex, out adjacent))
+                        edges.Add(vertex, adjacent = new List<Linedef>(2));
+                    adjacent.Add(line);
+                    if(adjacent.Count > 2) return null;
+                }
+            }
+            foreach(List<Linedef> adjacent in edges.Values)
+                if(adjacent.Count != 2) return null;
+            if(lines.Count < 3) return null;
+
+            Vertex start = sidedefs.First.Value.Line.Start, current = start;
+            Linedef previous = null;
+            List<Sidedef> outline = new List<Sidedef>(lines.Count);
+            double area = 0;
+            do
+            {
+                List<Linedef> adjacent = edges[current];
+                Linedef line = adjacent[0] != previous ? adjacent[0] : adjacent[1];
+                bool forward = line.Start == current;
+                Vertex next = forward ? line.End : line.Start;
+                area += (double)current.Position.x * next.Position.y -
+                    (double)next.Position.x * current.Position.y;
+                outline.Add(forward ? line.Front : line.Back);
+                if(outline.Count > lines.Count) return null;
+                previous = line;
+                current = next;
+            }
+            while(current != start);
+            if(outline.Count != lines.Count || area == 0) return null;
+            if(area > 0)
+            {
+                outline.Reverse();
+                for(int i = 0; i < outline.Count; i++) outline[i] = outline[i].Other;
+            }
+            return outline;
+        }
+
 		// This checks if the given point is inside the sector polygon
 		public bool Intersect(Vector2D p)
 		{
 			uint c = 0;
 			
-			// Go for all sidedefs
-			foreach(Sidedef sd in sidedefs)
+			// Count an Enhanced control perimeter once, not twice.
+            ICollection<Sidedef> outline = GetEnhancedControlOutline();
+			foreach(Sidedef sd in outline ?? sidedefs)
 			{
 				// Get vertices
 				Vector2D v1 = sd.Line.Start.Position;

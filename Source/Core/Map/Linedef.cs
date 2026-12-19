@@ -714,6 +714,13 @@ namespace CodeImp.DoomBuilder.Map
 		// Returns the new line resulting from the split, or null when it failed
 		public Linedef Split(Vertex v)
 		{
+            return Split(v, true);
+        }
+
+        // The donor split uses this same geometry operation, without invoking
+        // the link propagation recursively.
+        internal Linedef Split(Vertex v, bool propagateEnhanced)
+		{
 			Linedef nl;
 			Sidedef nsd;
 
@@ -731,6 +738,12 @@ namespace CodeImp.DoomBuilder.Map
 				nsd = map.CreateSidedef(nl, true, front.Sector);
 				if(nsd == null) return null;
 				front.CopyPropertiesTo(nsd);
+                if(EnhancedSurfaceEditor.Active)
+                {
+                    nsd.HashTexHigh = front.HashTexHigh;
+                    nsd.HashTexMid = front.HashTexMid;
+                    nsd.HashTexLow = front.HashTexLow;
+                }
 				nsd.Marked = front.Marked;
 
 				// Make texture offset adjustments
@@ -743,11 +756,20 @@ namespace CodeImp.DoomBuilder.Map
 				nsd = map.CreateSidedef(nl, false, back.Sector);
 				if(nsd == null) return null;
 				back.CopyPropertiesTo(nsd);
+                if(EnhancedSurfaceEditor.Active)
+                {
+                    nsd.HashTexHigh = back.HashTexHigh;
+                    nsd.HashTexMid = back.HashTexMid;
+                    nsd.HashTexLow = back.HashTexLow;
+                }
 				nsd.Marked = back.Marked;
 				
 				// Make texture offset adjustments
 				back.OffsetX += (int)Vector2D.Distance(nl.start.Position, nl.end.Position);
 			}
+
+            if(propagateEnhanced && !EnhancedSurfaceEditor.PropagateLinedefSplit(this, nl))
+                return null;
 
 			// Return result
 			General.Map.IsChanged = true;

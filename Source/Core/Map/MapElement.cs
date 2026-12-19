@@ -87,6 +87,17 @@ namespace CodeImp.DoomBuilder.Map
             return enhancedrefs.Remove(reference);
         }
 
+        // Inherit the relationships, not the donor identity. Each child
+        // owns independent reference objects so removing one is not removing
+        // the other, and ordinary undo records the change.
+        internal void InheritEnhancedReferences(MapElement source)
+        {
+            if(!source.HasEnhancedReferences) return;
+            BeforePropsChange();
+            foreach(EnhancedReference reference in source.enhancedrefs)
+                enhancedrefs.Add(new EnhancedReference(reference.Kind, reference.Donor));
+        }
+
         // Used only by a full map snapshot. Normal property copies, clipboard
         // pastes and splits must not duplicate another element's identity.
         internal void CopyEnhancedTo(MapElement element)

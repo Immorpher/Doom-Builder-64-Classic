@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using CodeImp.DoomBuilder.Geometry;
+using CodeImp.DoomBuilder.Editing;
 using CodeImp.DoomBuilder.IO;
 using CodeImp.DoomBuilder.Map;
 using CodeImp.DoomBuilder.Rendering;
@@ -23,7 +24,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             this.sectors = sectors; this.refresh = refresh;
             if(sectors)
             {
-                Add("Create False Surface", "FalseSurface", delegate { Create(EnhancedKind.Floor); });
+                Add("Create False Surface", "FalseSurface", delegate { Create(General.Interface.ShiftState ? EnhancedKind.Ceiling : EnhancedKind.Floor); });
                 Add("Create Floating Sector", "FloatingSector", delegate { Create(EnhancedKind.Volume); });
             }
             else Add("Create Wall Surface", "WallSurface", delegate { Create(EnhancedKind.Wall); });
@@ -34,6 +35,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
         {
             ToolStripButton button = new ToolStripButton(title);
             button.ToolTipText = title + " (selected " + (sectors ? "sectors" : "linedefs") + ")";
+            if(icon == "FalseSurface") button.ToolTipText += "\nShift-click: use donor ceiling height.";
             if(icon != null)
             {
                 using(Stream stream = typeof(EnhancedSurfaceTools).Assembly.GetManifestResourceStream(
@@ -113,48 +115,44 @@ namespace CodeImp.DoomBuilder.BuilderModes
             form.ClientSize = content.GetPreferredSize(Size.Empty);
         }
 
-        private static NumericUpDown HeightInput(FlowLayoutPanel panel, string name, int low, int high, int initial)
-        {
-            panel.Controls.Add(new Label { Text = name, AutoSize = true });
-            NumericUpDown number = new NumericUpDown {
-                Minimum = low, Maximum = high, Value = Math.Min(high, Math.Max(low, initial)), Width = 110
-            };
-            panel.Controls.Add(number);
-            return number;
-        }
-
         private void Create(EnhancedKind kind)
         {
-            ICollection<Sector> selectedSectors = sectors ? General.Map.Map.GetSelectedSectors(true) : null;
-            ICollection<Linedef> selectedLines = sectors ? null : General.Map.Map.GetSelectedLinedefs(true);
-            int min, max;
-            if(sectors) EnhancedSurfaceEditor.SectorHeightRange(selectedSectors, kind == EnhancedKind.Volume, out min, out max);
-            else EnhancedSurfaceEditor.WallHeightRange(selectedLines, out min, out max);
-            bool band = kind != EnhancedKind.Floor;
-            string title = kind == EnhancedKind.Volume ? "Create Floating Sector" : band ? "Create Wall Surface" : "Create False Surface";
-            using(Form form = Dialog(title))
+            MapSet map = General.Map.Map;
+            Sector donor;
+            Linedef wall = null;
+            if(sectors)
+                donor = EnhancedSurfaceEditor.CreateSectorSurface(map.GetSelectedSectors(true), kind);
+            else
             {
-                FlowLayoutPanel content = Content(form);
-                content.Controls.Add(new Label { Text = "A detached Surface Sector will be created outside the map.", AutoSize = true });
-                NumericUpDown bottom = HeightInput(content, band ? "Bottom height" : "Plane height", min, max,
-                    band ? min + (max - min) / 3 : min + (max - min) / 2);
-                NumericUpDown top = band ? HeightInput(content, "Top height", min, max,
-                    Math.Max(min + 1, min + (max - min) * 2 / 3)) : null;
-                CheckBox option = new CheckBox {
-                    Text = kind == EnhancedKind.Volume ? "Render inside walls too" :
-                        band ? "Donate back texture as well" : "Use Surface Sector ceiling height",
-                    AutoSize = true, Checked = kind == EnhancedKind.Wall
-                };
-                content.Controls.Add(option);
-                Buttons(form, content, "Create", "Cancel");
-                if(form.ShowDialog(General.Interface) != DialogResult.OK) return;
-                int lo = (int)bottom.Value, hi = top != null ? (int)top.Value : lo;
-                if(sectors)
-                    EnhancedSurfaceEditor.CreateSectorSurface(selectedSectors,
-                        !band && option.Checked ? EnhancedKind.Ceiling : kind, lo, hi, band && option.Checked);
-                else EnhancedSurfaceEditor.CreateWallSurface(selectedLines, lo, hi, option.Checked);
-                refresh();
+                wall = EnhancedSurfaceEditor.CreateWallSurface(map.GetSelectedLinedefs(true));
+                donor = wall.Front.Sector;
             }
+
+            // Creation has its own undo entry. The ordinary properties
+            // dialog creates a second only on OK; Cancel leaves the newly
+            // created donor in place with its initial properties.
+            map.ClearAllSelected();
+            if(sectors)
+            {
+                donor.Selected = true;
+                foreach(Sidedef side in donor.Sidedefs) side.Line.Selected = true;
+            }
+            else wall.Selected = true;
+
+            // Rebuild selection labels BEFORE any redraw/zoom of the new
+            // geometry. Keep the donor selected after the dialog closes.
+            refresh();
+            ClassicMode mode = General.Editing.Mode as ClassicMode;
+            if(mode != null)
+            {
+                RectangleF area = donor.BBox;
+                if(area.Width > 0 && area.Height > 0) mode.CenterOnArea(area, 1.5f);
+            }
+            if(sectors) General.Interface.ShowEditSectors(new List<Sector> { donor });
+            else General.Interface.ShowEditLinedefs(new List<Linedef> { wall });
+            map.Update();
+            General.Map.Data.UpdateUsedTextures();
+            refresh();
         }
 
         private void Manage()
@@ -175,10 +173,10 @@ namespace CodeImp.DoomBuilder.BuilderModes
             {
                 FlowLayoutPanel content = Content(form);
                 content.Controls.Add(new Label {
-                    Text = links.Count == 0 ? "No surface links for the selected geometry." :
+                    Text = links.Count == 0 ? (sectors ? "No sector surface links. Check Linedefs Mode for independent wall links." : "No wall surface links for the selected linedefs.") :
                         "Select links to remove. Their Surface Sectors and Linedefs will remain.", AutoSize = true
                 });
-                if(sectors) content.Controls.Add(new Label { Text = "Floating-sector wall links are managed separately in Linedefs Mode.", AutoSize = true });
+                if(sectors) content.Controls.Add(new Label { Text = "Removing a floating sector also unlinks its associated perimeter walls.", AutoSize = true });
                 ListBox list = new ListBox { Width = 490, Height = 160, SelectionMode = SelectionMode.MultiExtended, HorizontalScrollbar = true };
                 foreach(EnhancedLink link in links) list.Items.Add(link);
                 content.Controls.Add(list);

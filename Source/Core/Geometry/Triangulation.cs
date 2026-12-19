@@ -233,6 +233,12 @@ namespace CodeImp.DoomBuilder.Geometry
 			
 			// First remove all sides that refer to the same sector on both sides of the line
 			RemoveDoubleSidedefReferences(todosides, s.Sidedefs);
+            if(todosides.Count == 0)
+            {
+                List<Sidedef> control = s.GetEnhancedControlOutline();
+                if(control != null)
+                    foreach(Sidedef side in control) todosides.Add(side, false);
+            }
 
 			// Continue until all sidedefs have been processed
 			while(todosides.Count > 0)
