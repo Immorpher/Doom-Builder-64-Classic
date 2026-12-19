@@ -28,7 +28,6 @@ namespace CodeImp.DoomBuilder.Map
     public static class EnhancedSurfaceEditor
     {
         private const int Size = 32;
-        private const int MaxSurfaces = 8;
         public static bool Active
         {
             get { return General.Map != null && General.Map.FormatInterface is Doom64EnhancedMapSetIO; }
@@ -211,11 +210,9 @@ namespace CodeImp.DoomBuilder.Map
                     foreach(EnhancedLink other in sectorLinks)
                     {
                         if(other.Kind != EnhancedKind.Volume || other.Receptor != adjacent || other.Donor != cap) continue;
-                        // A formerly internal edge has no donated side. Do not
-                        // create a broken partial volume by unlinking only one
-                        // of its adjoining receptors.
-                        Require(removing.Contains(other.Reference),
-                            "Select and remove all adjoining sectors of this shared floating sector together.");
+                        // A shared internal edge has no wall donation.
+                        // Unlinking one receptor may expose an open side; that
+                        // is a valid mapper choice, not malformed WAD data.
                         internalEdge = true;
                     }
                     if(internalEdge) continue;
@@ -223,7 +220,26 @@ namespace CodeImp.DoomBuilder.Map
                     {
                         if(wall.Receptor != side.Line || removing.Contains(wall.Reference)) continue;
                         Linedef donor = (Linedef)wall.Donor;
-                        if(!MatchesVolume(donor.Front, cap) && !MatchesVolume(donor.Back, cap)) continue;
+                        bool direct = OwnsVolumeWall(donor, cap);
+                        if(!direct)
+                        {
+                            if(!MatchesVolume(donor.Front, cap) && !MatchesVolume(donor.Back, cap)) continue;
+                            // Equal heights alone no longer identify a volume.
+                            // Keep legacy range-only matches only when neither
+                            // this wall nor the cap has a direct association
+                            // on the same boundary.
+                            bool identified = false;
+                            foreach(EnhancedLink other in sectorLinks)
+                                if(other.Kind == EnhancedKind.Volume &&
+                                    (other.Receptor == receptor || other.Receptor == adjacent) &&
+                                    OwnsVolumeWall(donor, (Sector)other.Donor))
+                                { identified = true; break; }
+                            if(!identified)
+                                foreach(EnhancedLink other in wallLinks)
+                                    if(other.Receptor == side.Line && OwnsVolumeWall((Linedef)other.Donor, cap))
+                                    { identified = true; break; }
+                            if(identified) continue;
+                        }
                         // Do not unlink a wall still used by another volume
                         // on either side of this physical boundary.
                         bool inUse = false;
@@ -232,7 +248,8 @@ namespace CodeImp.DoomBuilder.Map
                             if(other.Kind != EnhancedKind.Volume || removing.Contains(other.Reference) ||
                                 (other.Receptor != receptor && other.Receptor != adjacent)) continue;
                             Sector otherCap = (Sector)other.Donor;
-                            if(MatchesVolume(donor.Front, otherCap) || MatchesVolume(donor.Back, otherCap))
+                            if(OwnsVolumeWall(donor, otherCap) || (!direct &&
+                                (MatchesVolume(donor.Front, otherCap) || MatchesVolume(donor.Back, otherCap))))
                             { inUse = true; break; }
                         }
                         if(!inUse && removing.Add(wall.Reference)) remove.Add(wall);
@@ -243,6 +260,12 @@ namespace CodeImp.DoomBuilder.Map
             foreach(EnhancedLink link in remove)
                 if(!link.Receptor.IsDisposed) link.Receptor.RemoveEnhancedReference(link.Reference);
             General.Map.IsChanged = true;
+        }
+
+        private static bool OwnsVolumeWall(Linedef donor, Sector cap)
+        {
+            return (donor.Front != null && donor.Front.Sector == cap) ||
+                (donor.Back != null && donor.Back.Sector == cap);
         }
 
         private static bool MatchesVolume(Sidedef side, Sector cap)
@@ -260,22 +283,6 @@ namespace CodeImp.DoomBuilder.Map
             return string.IsNullOrEmpty(name) || name == "-" || name == "?" ||
                 string.Equals(name, "BLANK", StringComparison.OrdinalIgnoreCase);
         }
-        private static bool BlankMiddle(Sidedef side)
-        {
-            if(string.Equals(side.MiddleTexture, "BLANK", StringComparison.OrdinalIgnoreCase)) return true;
-            if(!Blank(side.MiddleTexture)) return false;
-            // The WAD writer retains unresolved original hashes; known old
-            // textures are replaced by NONE when the mapper clears the name.
-            uint hash = side.HashTexMid;
-            return hash == 0 || hash == 111 || hash == 58801 ||
-                General.Map.TextureHashKey.Contains(hash);
-        }
-        private static bool HasPlane(Sector sector)
-        {
-            foreach(EnhancedReference reference in sector.EnhancedReferences)
-                if(reference.Kind == EnhancedKind.Floor || reference.Kind == EnhancedKind.Ceiling) return true;
-            return false;
-        }
         private static bool IsSurfaceDonor(MapElement element)
         {
             foreach(EnhancedLink link in GetLinks(element))
@@ -291,14 +298,6 @@ namespace CodeImp.DoomBuilder.Map
                    (line.Back != null && line.Back.Sector == sector)) return true;
             }
             return false;
-        }
-        private static HashSet<string> PlaneKeys(Sector sector)
-        {
-            HashSet<string> keys = new HashSet<string>();
-            foreach(EnhancedReference reference in sector.EnhancedReferences)
-                if(reference.Kind == EnhancedKind.Floor || reference.Kind == EnhancedKind.Ceiling)
-                    keys.Add(reference.Kind.ToString() + reference.Donor);
-            return keys;
         }
         private static List<HashSet<Sector>> Components(HashSet<Sector> selection)
         {
@@ -351,37 +350,31 @@ namespace CodeImp.DoomBuilder.Map
             return selected;
         }
 
-        // Inclusive range for plane height or volume bottom/top.
-        // False planes use receptor heights, not the surrounding sector floor.
-        // Connected plane receptors still need a common stack.
+        // Physical heights suggest convenient initial values, not a
+        // validity constraint. The mapper may edit the donor to any
+        // representable height, including coincident or inverted caps.
         public static void SectorHeightRange(ICollection<Sector> sectors, bool volume, out int low, out int high)
         {
             HashSet<Sector> selected = CheckSelection(sectors);
             low = short.MinValue; high = short.MaxValue;
+            int min = short.MaxValue, max = short.MinValue;
+            foreach(Sector sector in selected)
+            {
+                min = Math.Min(min, Math.Min(sector.FloorHeight, sector.CeilHeight));
+                max = Math.Max(max, Math.Max(sector.FloorHeight, sector.CeilHeight));
+                if(volume)
+                {
+                    low = Math.Max(low, sector.FloorHeight);
+                    high = Math.Min(high, sector.CeilHeight);
+                }
+            }
             if(volume)
             {
-                foreach(Sector sector in selected)
-                {
-                    low = Math.Max(low, sector.FloorHeight + 1);
-                    high = Math.Min(high, sector.CeilHeight - 1);
-                    int count = 0;
-                    foreach(EnhancedReference reference in sector.EnhancedReferences)
-                        if(reference.Kind == EnhancedKind.Volume) count++;
-                    Require(count < MaxSurfaces, "A receptor supports at most eight volumes.");
-                }
-                List<Sidedef> boundary = Boundary(selected);
-                Require(boundary.Count > 0, "The volume needs an exposed boundary.");
-                foreach(Sidedef side in boundary)
-                {
-                    Require(side.Other != null && side.Line.IsFlagSet(General.Map.Config.DoubleSidedFlag),
-                        "A floating sector needs a two-sided perimeter inside a physical room.");
-                    Sector other = side.Other.Sector;
-                    Require(side.Sector.FloorHeight == other.FloorHeight && side.Sector.CeilHeight == other.CeilHeight &&
-                        PlaneKeys(side.Sector).SetEquals(PlaneKeys(other)),
-                        "A floating sector must have the same physical heights and false-plane stack on both sides of its perimeter.");
-                    Require(BlankMiddle(side) && BlankMiddle(side.Other),
-                        "Clear the physical middle textures on the volume perimeter first.");
-                }
+                // One-sided perimeter edges are fine; contradictory
+                // sidedef flags are still malformed physical geometry.
+                foreach(Sidedef side in Boundary(selected))
+                    Require(side.Line.IsFlagSet(General.Map.Config.DoubleSidedFlag) == (side.Other != null),
+                        "The two-sided flag does not match the receptor's actual sidedefs.");
             }
             else
             {
@@ -389,29 +382,18 @@ namespace CodeImp.DoomBuilder.Map
                 {
                     int f, c; Bounds(component, out f, out c);
                     low = Math.Max(low, f + 1); high = Math.Min(high, c - 1);
-                    HashSet<string> keys = null;
-                    foreach(Sector sector in component)
-                    {
-                        HashSet<string> next = PlaneKeys(sector);
-                        Require(next.Count < MaxSurfaces, "A receptor supports at most eight false planes.");
-                        if(keys == null) keys = next;
-                        else Require(keys.SetEquals(next), "Select sectors that already share the same false-plane stack.");
-                    }
-                    foreach(Sidedef side in Boundary(component))
-                    {
-                        if(side.Other == null) continue; // enclosed one-sided wall
-                        Require(!HasPlane(side.Other.Sector),
-                            "Select all adjoining false-surface receptors so they retain the same surface stack.");
-                        foreach(EnhancedLink link in GetLinks(side.Sector))
-                            Require(link.Receptor != side.Sector || link.Kind != EnhancedKind.Volume,
-                                "Select the surrounding physical sectors as well as floating-sector receptors.");
-                        foreach(EnhancedLink link in GetLinks(side.Other.Sector))
-                            Require(link.Receptor != side.Other.Sector || link.Kind != EnhancedKind.Volume,
-                                "Select the floating-sector receptor along with its surrounding sectors.");
-                    }
                 }
             }
-            Require(low <= high && (!volume || low < high), "There is no valid vertical space for this surface.");
+            // Disjoint or closed height ranges still admit render-only
+            // controls. Prefer the envelope of the selected sectors.
+            if(high < low || (volume && high == low)) { low = min; high = max; }
+            low = Math.Max(short.MinValue, low); high = Math.Min(short.MaxValue, high);
+            if(high < low) { low = 0; high = 64; }
+        }
+
+        private static bool RepresentableHeight(int height)
+        {
+            return height >= short.MinValue && height <= short.MaxValue;
         }
 
         // A small detached box just outside the authored map. Try all four
@@ -576,7 +558,10 @@ namespace CodeImp.DoomBuilder.Map
                 if(end - start > length) { best = start; length = end - start; }
                 start = end;
             }
-            Require(length >= (band ? 2 : 1), "There is no unused vertical space for another surface.");
+            // Prefer an unused interval, but overlapping surfaces are valid.
+            // If all of it is occupied, use the entire suggested range.
+            if(length < (band ? 2 : 1)) { best = 0; length = occupied.Length; }
+            if(length == 1) { low = high = min + best; return; }
             if(band)
             {
                 low = min + best + (length - 1) / 3;
@@ -624,13 +609,14 @@ namespace CodeImp.DoomBuilder.Map
             if(volume)
                 foreach(Sidedef side in Boundary(new HashSet<Sector>(sectors)))
                 {
+                    BlockWallLinks(occupied, min, side.Line);
+                    if(side.Other == null) continue;
                     foreach(EnhancedLink link in GetLinks(side.Other.Sector))
                         if(link.Receptor == side.Other.Sector && link.Kind == EnhancedKind.Volume)
                         {
                             Sector donor = (Sector)link.Donor;
                             Block(occupied, min, donor.FloorHeight, donor.CeilHeight);
                         }
-                    BlockWallLinks(occupied, min, side.Line);
                 }
             DefaultRange(occupied, min, volume, out low, out high);
             return CreateSectorSurface(sectors, kind, low, high);
@@ -642,8 +628,10 @@ namespace CodeImp.DoomBuilder.Map
             WallHeightRange(lines, out min, out max);
             bool[] occupied = new bool[max - min + 1];
             foreach(Linedef line in lines) BlockWallLinks(occupied, min, line);
+            bool paired = false;
+            foreach(Linedef line in lines) if(line.Back != null) { paired = true; break; }
             DefaultRange(occupied, min, true, out low, out high);
-            return CreateWallSurface(lines, low, high, true);
+            return CreateWallSurface(lines, low, high, paired);
         }
 
         public static Sector CreateSectorSurface(ICollection<Sector> sectors, EnhancedKind kind, int low, int high)
@@ -651,49 +639,16 @@ namespace CodeImp.DoomBuilder.Map
             Require(kind != EnhancedKind.Wall, "Use Linedefs Mode to create a wall surface.");
             bool volume = kind == EnhancedKind.Volume;
             int min, max; SectorHeightRange(sectors, volume, out min, out max);
-            Require(low >= min && low <= max && (!volume || (high > low && high <= max)), "Surface heights must be inside the allowed range.");
+            Require(RepresentableHeight(low) && (!volume || RepresentableHeight(high)),
+                "Choose surface heights within the signed 16-bit map format.");
             HashSet<Sector> selection = new HashSet<Sector>(sectors);
             List<Sidedef> boundary = Boundary(selection);
             Sector template = null;
             foreach(Sector sector in sectors)
-            {
                 if(template == null) template = sector;
-                foreach(EnhancedLink link in GetLinks(sector))
-                {
-                    if(link.Receptor != sector) continue;
-                    Sector donor = (Sector)link.Donor;
-                    if(link.Kind == EnhancedKind.Volume)
-                        Require(volume ? high < donor.FloorHeight || low > donor.CeilHeight :
-                            low != donor.FloorHeight && low != donor.CeilHeight,
-                            "The new surface conflicts with an existing volume.");
-                    else
-                    {
-                        int h = link.Kind == EnhancedKind.Floor ? donor.FloorHeight : donor.CeilHeight;
-                        Require(volume ? h != low && h != high : low != h, "The new plane would coincide with an existing plane.");
-                    }
-                }
-            }
-            if(volume)
-                foreach(Sidedef side in boundary)
-                {
-                    foreach(EnhancedLink link in GetLinks(side.Other.Sector))
-                        if(link.Receptor == side.Other.Sector && link.Kind == EnhancedKind.Volume)
-                        {
-                            Sector donor = (Sector)link.Donor;
-                            Require(high <= donor.FloorHeight || low >= donor.CeilHeight,
-                                "The new volume overlaps an adjacent volume.");
-                        }
-                    foreach(EnhancedLink link in GetLinks(side.Line))
-                        if(link.Receptor == side.Line)
-                        {
-                            Linedef donor = (Linedef)link.Donor;
-                            Sidedef[] styles = { donor.Front, donor.Back };
-                            foreach(Sidedef style in styles)
-                                if(style != null && (!Blank(style.LowTexture) || !Blank(style.MiddleTexture)))
-                                    Require(high <= style.Sector.FloorHeight || low >= style.Sector.CeilHeight,
-                                        "The new volume overlaps an existing wall band on its perimeter.");
-                        }
-                }
+            // Donor walls only belong to actual two-sided perimeter edges.
+            // Overlapping volumes, walls and planes are intentional choices.
+            if(volume) boundary.RemoveAll(delegate(Sidedef side) { return side.Other == null; });
             int segments = volume ? Math.Max(1, (boundary.Count + 3) / 4) : 1;
             int width = Math.Max(Size, segments * 8);
             Capacity(segments * 4, volume);
@@ -718,45 +673,38 @@ namespace CodeImp.DoomBuilder.Map
         {
             Require(Active && lines.Count > 0, "Select at least one receptor linedef in Doom 64 Enhanced mode.");
             low = short.MinValue; high = short.MaxValue;
+            int min = short.MaxValue, max = short.MinValue;
             foreach(Linedef line in lines)
             {
-                Require(!line.IsDisposed && line.Front != null && line.Back != null &&
-                    line.IsFlagSet(General.Map.Config.DoubleSidedFlag) && !IsSurfaceDonor(line),
-                    "Select two-sided physical receptor linedefs, not Surface Linedefs.");
-                Sector front = line.Front.Sector, back = line.Back.Sector;
-                // This first dialog creates standalone trimmed bands. Existing
-                // false-surface/volume wall links can still be edited and unlinked.
-                Require(!HasPlane(front) && !HasPlane(back),
-                    "Create Wall Surface currently supports standalone bands. Edit existing false-surface wall donors directly.");
-                foreach(EnhancedLink link in GetLinks(front))
-                    Require(link.Receptor != front || link.Kind != EnhancedKind.Volume, "Edit the existing floating sector's wall donor instead.");
-                foreach(EnhancedLink link in GetLinks(back))
-                    Require(link.Receptor != back || link.Kind != EnhancedKind.Volume, "Edit the existing floating sector's wall donor instead.");
-                Require(front.FloorHeight == back.FloorHeight && front.CeilHeight == back.CeilHeight,
-                    "Standalone wall bands require equal physical heights on both sides.");
-                Require(BlankMiddle(line.Front) && BlankMiddle(line.Back), "Clear the receptor's physical middle textures first.");
-                low = Math.Max(low, front.FloorHeight); high = Math.Min(high, front.CeilHeight);
+                Require(!line.IsDisposed && line.Front != null && !IsSurfaceDonor(line),
+                    "Select physical receptor linedefs, not Surface Linedefs.");
+                Require(line.IsFlagSet(General.Map.Config.DoubleSidedFlag) == (line.Back != null),
+                    "The two-sided flag does not match the receptor's actual sidedefs.");
+                Sector front = line.Front.Sector, back = line.Back == null ? null : line.Back.Sector;
+                int f = front.FloorHeight, c = front.CeilHeight;
+                if(back != null)
+                {
+                    f = Math.Min(f, back.FloorHeight);
+                    c = Math.Max(c, back.CeilHeight);
+                }
+                low = Math.Max(low, f); high = Math.Min(high, c);
+                min = Math.Min(min, Math.Min(f, c)); max = Math.Max(max, Math.Max(f, c));
             }
-            Require(high > low, "There is no common vertical space for these wall bands.");
+            // Heights are only a suggested starting range. Each visible side
+            // is clipped independently, and a completely invisible band is valid.
+            if(high <= low) { low = min; high = max; }
+            low = Math.Max(short.MinValue, low); high = Math.Min(short.MaxValue, high);
+            if(high <= low) { low = 0; high = 64; }
         }
         public static Linedef CreateWallSurface(ICollection<Linedef> lines, int low, int high, bool twoSided)
         {
             int min, max; WallHeightRange(lines, out min, out max);
-            Require(low >= min && high <= max && low < high, "Wall band heights must be inside the allowed range.");
+            Require(RepresentableHeight(low) && RepresentableHeight(high),
+                "Choose wall heights within the signed 16-bit map format.");
             Sector template = null;
             foreach(Linedef line in lines)
             {
                 if(template == null) template = line.Front.Sector;
-                foreach(EnhancedLink link in GetLinks(line))
-                    if(link.Receptor == line)
-                    {
-                        Linedef donor = (Linedef)link.Donor;
-                        Sidedef[] sides = { donor.Front, twoSided ? donor.Back : null };
-                        foreach(Sidedef side in sides)
-                            if(side != null && (!Blank(side.LowTexture) || !Blank(side.MiddleTexture)))
-                                Require(high <= side.Sector.FloorHeight || low >= side.Sector.CeilHeight,
-                                    "The new wall band overlaps an existing wall on the same side.");
-                    }
             }
             Capacity(4, twoSided); Vector2D position = ControlPosition(Size);
             string texture = Texture(General.Settings.DefaultTexture, template.FloorTexture);
