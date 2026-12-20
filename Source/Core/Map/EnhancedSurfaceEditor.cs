@@ -28,6 +28,12 @@ namespace CodeImp.DoomBuilder.Map
     public static class EnhancedSurfaceEditor
     {
         private const int Size = 32;
+        // Sequence Starter needs actual sector adjacency; it is not a local
+        // lighting effect that can be reproduced by a render-only sector.
+        public static bool IsSurfaceLightEffect(int effect)
+        {
+            return effect != 205 && SectorGlow.IsLightEffect(effect);
+        }
         public static bool Active
         {
             get { return General.Map != null && General.Map.FormatInterface is Doom64EnhancedMapSetIO; }
@@ -70,6 +76,17 @@ namespace CodeImp.DoomBuilder.Map
         private static List<EnhancedLink> ResolveLinedefs(MapSet map)
         {
             return Resolve<Linedef>(map.Linedefs.Count, map.GetLinedefByIndex);
+        }
+
+        // A renderer or other bulk consumer should resolve the map once, not
+        // rescan all identities for every sector and linedef it displays.
+        public static List<EnhancedLink> GetAllLinks()
+        {
+            List<EnhancedLink> result = new List<EnhancedLink>();
+            if(!Active) return result;
+            result.AddRange(ResolveSectors(General.Map.Map));
+            result.AddRange(ResolveLinedefs(General.Map.Map));
+            return result;
         }
 
         public static List<EnhancedLink> GetLinks(MapElement element)
@@ -185,6 +202,50 @@ namespace CodeImp.DoomBuilder.Map
             child.InheritEnhancedReferences(source);
             child.HashFloor = source.HashFloor;
             child.HashCeiling = source.HashCeiling;
+        }
+
+        // Reuse a live donor identity without creating any additional control
+        // geometry. Existing relationships (including other surface kinds)
+        // are left intact. Duplicate links are a no-op, including for undo.
+        private static int LinkExisting<T>(ICollection<T> receptors, MapElement donor, EnhancedKind kind,
+            List<EnhancedLink> links) where T : MapElement
+        {
+            Require(donor != null && !donor.IsDisposed &&
+                links.Exists(delegate(EnhancedLink link) { return link.Donor == donor && link.Kind == kind; }),
+                "The selected donor is no longer linked to a surface of this kind.");
+            HashSet<MapElement> linked = new HashSet<MapElement>();
+            foreach(EnhancedLink link in links)
+                if(link.Donor == donor && link.Kind == kind) linked.Add(link.Receptor);
+            List<T> add = new List<T>();
+            foreach(T receptor in receptors)
+            {
+                Require(receptor != donor, "A surface cannot link to itself.");
+                if(linked.Add(receptor)) add.Add(receptor);
+            }
+            if(add.Count == 0) return 0;
+            Commit("Link existing surface", delegate
+            {
+                foreach(T receptor in add) receptor.AddEnhancedReference(kind, donor);
+            });
+            return add.Count;
+        }
+
+        public static int LinkExistingSectorSurface(ICollection<Sector> sectors, Sector donor, EnhancedKind kind)
+        {
+            Require(kind == EnhancedKind.Floor || kind == EnhancedKind.Ceiling || kind == EnhancedKind.Volume,
+                "Select an existing sector surface.");
+            int low, high;
+            SectorHeightRange(sectors, kind == EnhancedKind.Volume, out low, out high);
+            // A volume shares caps only here. Explicit wall links remain
+            // independent, because their orientation is mapper-controlled.
+            return LinkExisting(sectors, donor, kind, ResolveSectors(General.Map.Map));
+        }
+
+        public static int LinkExistingWallSurface(ICollection<Linedef> lines, Linedef donor)
+        {
+            int low, high;
+            WallHeightRange(lines, out low, out high);
+            return LinkExisting(lines, donor, EnhancedKind.Wall, ResolveLinedefs(General.Map.Map));
         }
 
         public static void RemoveLinks(ICollection<EnhancedLink> links)
@@ -481,7 +542,7 @@ namespace CodeImp.DoomBuilder.Map
             }
             line.ApplySidedFlags();
             // A two-sided control boundary must not be a physical blocking wall.
-            if(back != null) line.SetFlag("8388608", true); // Apply Wall Gradients
+            line.SetFlag("8388608", true); // Apply Wall Gradients (also for one-sided donors)
             return line;
         }
         private sealed class Controls

@@ -150,6 +150,10 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// 
 		public virtual void AppendWireframe(List<WorldVertex> lines) { }
 
+        // Optional edit handles, separate from full-face selection highlighting.
+        public virtual void AppendEditWireframe(List<WorldVertex> lines, bool highlighted, bool showSelection) { }
+        public virtual bool HighlightFace { get { return true; } }
+
 		// 
 		// Selected or not? This is only used by the core to determine what color to draw it with.
 		// 
@@ -160,6 +164,15 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// Geometry that belongs to a sidedef is a wall by default, floors and ceilings override this.
 		// 
 		public virtual ScrollSurface ScrollKind { get { return (sidedef != null) ? ScrollSurface.Wall : ScrollSurface.None; } }
+
+		// Render-only surfaces may obtain their material from a different sector.
+		// Visibility, picking and vertex buffers still belong to the real sector.
+		public virtual Sector ScrollSector { get { return sector == null ? null : sector.Sector; } }
+		// Native scrolling updates only the front sidedef. Render-only walls may use a donor.
+		public virtual Linedef ScrollWallLine { get { return sidedef != null && sidedef.IsFront ? sidedef.Line : null; } }
+		public virtual Sector GlowSector { get { return sector == null ? null : sector.Sector; } }
+		public virtual Linedef TextureFlagsLine { get { return sidedef == null ? null : sidedef.Line; } }
+		public virtual float RenderDepthBias { get { return 0.0f; } }
 
 		#endregion
 

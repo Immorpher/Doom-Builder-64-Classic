@@ -133,11 +133,9 @@ namespace CodeImp.DoomBuilder.Map
 			du = 0.0f;
 			dv = 0.0f;
 
-			Sidedef sd = g.Sidedef;
+			Linedef line = g.ScrollWallLine;
 			ImageData tex = g.Texture;
-			if((sd == null) || (sd.Line == null) || !sd.IsFront || (tex == null)) return false;
-
-			Linedef line = sd.Line;
+			if((line == null) || (tex == null)) return false;
 			int dirx = 0;
 			int diry = 0;
 			if(line.IsFlagSet(FLAG_LINE_SCROLL_RIGHT)) dirx = 1;
@@ -233,8 +231,7 @@ namespace CodeImp.DoomBuilder.Map
 			du = 0.0f;
 			dv = 0.0f;
 
-			if((g.Sector == null) || (g.Sector.Sector == null)) return false;
-			return GetSectorLiquidOffset(g.Sector.Sector, top, out du, out dv);
+			return GetSectorLiquidOffset(g.ScrollSector, top, out du, out dv);
 		}
 
 		// Same as above for a sector, used by the 2D view (top = translucent floor layer, otherwise bottom layer)
@@ -278,8 +275,7 @@ namespace CodeImp.DoomBuilder.Map
 			du = 0.0f;
 			dv = 0.0f;
 
-			if((g.Sector == null) || (g.Sector.Sector == null)) return false;
-			return GetSectorPlaneOffset(g.Sector.Sector, ceiling, out du, out dv);
+			return GetSectorPlaneOffset(g.ScrollSector, ceiling, out du, out dv);
 		}
 
 		// Same as above for a sector, used by the 2D view

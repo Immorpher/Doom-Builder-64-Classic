@@ -129,6 +129,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This changes the height
 		protected override void ChangeHeight(int amount)
 		{
+            if(mode.ClaimEnhancedEdit(Sector.Sector, EnhancedEditTarget.CeilingHeight) == 0) return;
 			mode.CreateUndo("Change ceiling height", UndoGroup.CeilingHeightChange, this.Sector.Sector.FixedIndex);
 			this.Sector.Sector.CeilHeight += amount;
 			mode.SetActionResult("Changed ceiling height to " + Sector.Sector.CeilHeight + ".");

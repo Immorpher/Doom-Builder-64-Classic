@@ -28,6 +28,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 Add("Create Floating Sector", "FloatingSector", delegate { Create(EnhancedKind.Volume); });
             }
             else Add("Create Wall Surface", "WallSurface", delegate { Create(EnhancedKind.Wall); });
+            Add("Link Existing Surface...", null, LinkExisting);
             Add("Surface Links...", null, Manage);
         }
 
@@ -153,6 +154,103 @@ namespace CodeImp.DoomBuilder.BuilderModes
             map.Update();
             General.Map.Data.UpdateUsedTextures();
             refresh();
+        }
+
+        private sealed class DonorChoice
+        {
+            internal readonly EnhancedLink Link;
+            internal int Uses;
+            internal DonorChoice(EnhancedLink link) { Link = link; }
+            private static string WallDescription(Sidedef side)
+            {
+                if(side == null) return "none";
+                string texture = side.LowTexture;
+                if(string.IsNullOrEmpty(texture) || texture == "-" ||
+                    string.Equals(texture, "BLANK", StringComparison.OrdinalIgnoreCase))
+                    texture = side.MiddleTexture;
+                if(string.IsNullOrEmpty(texture) || texture == "-" ||
+                    string.Equals(texture, "BLANK", StringComparison.OrdinalIgnoreCase))
+                    texture = side.HighTexture;
+                return side.Sector.FloorHeight + ".." + side.Sector.CeilHeight + " " + texture;
+            }
+            public override string ToString()
+            {
+                Sector s = Link.Donor as Sector;
+                string name;
+                if(s == null)
+                {
+                    Linedef line = (Linedef)Link.Donor;
+                    name = "Linedef " + line.Index + "  |  Front: " + WallDescription(line.Front) +
+                        "  |  Back: " + WallDescription(line.Back);
+                }
+                else if(Link.Kind == EnhancedKind.Volume)
+                    name = "Sector " + s.Index + "  |  Floating caps: " + s.FloorHeight + ".." + s.CeilHeight +
+                        "  " + s.FloorTexture + " / " + s.CeilTexture;
+                else
+                    name = "Sector " + s.Index + "  |  False " + Link.Kind.ToString().ToLowerInvariant() + ": " +
+                        (Link.Kind == EnhancedKind.Ceiling ? s.CeilHeight + "  " + s.CeilTexture :
+                            s.FloorHeight + "  " + s.FloorTexture);
+                return name + "  (" + Uses + " linked)";
+            }
+        }
+
+        private void LinkExisting()
+        {
+            MapSet map = General.Map.Map;
+            ICollection<Sector> selectedSectors = sectors ? map.GetSelectedSectors(true) : null;
+            ICollection<Linedef> selectedLines = sectors ? null : map.GetSelectedLinedefs(true);
+            if(sectors ? selectedSectors.Count == 0 : selectedLines.Count == 0)
+                throw new InvalidOperationException("Select one or more physical receptors first.");
+
+            Dictionary<string, DonorChoice> unique = new Dictionary<string, DonorChoice>();
+            foreach(EnhancedLink link in EnhancedSurfaceEditor.GetAllLinks())
+            {
+                if(sectors == (link.Kind == EnhancedKind.Wall)) continue;
+                string key = link.Donor.Index + ":" + link.Kind;
+                DonorChoice choice;
+                if(!unique.TryGetValue(key, out choice))
+                {
+                    choice = new DonorChoice(link);
+                    unique.Add(key, choice);
+                }
+                choice.Uses++;
+            }
+            List<DonorChoice> choices = new List<DonorChoice>(unique.Values);
+            if(choices.Count == 0)
+                throw new InvalidOperationException("There are no existing linked " +
+                    (sectors ? "sector surfaces" : "wall surfaces") + " in this map.");
+            choices.Sort(delegate(DonorChoice a, DonorChoice b)
+            {
+                int c = a.Link.Donor.Index.CompareTo(b.Link.Donor.Index);
+                return c != 0 ? c : a.Link.Kind.CompareTo(b.Link.Kind);
+            });
+
+            using(Form form = Dialog("Link Existing Surface"))
+            {
+                FlowLayoutPanel content = Content(form);
+                content.Controls.Add(new Label {
+                    Text = "Choose a donor to share with the selected receptors. Changes to it affect every linked receptor.",
+                    AutoSize = true
+                });
+                content.Controls.Add(new Label {
+                    Text = sectors ? "Floating sectors: caps only. Link perimeter walls separately in Linedefs Mode." :
+                        "Front uses donor front; back uses donor back. Existing wall links are kept.",
+                    AutoSize = true
+                });
+                ListBox list = new ListBox { Width = 660, Height = 210, HorizontalScrollbar = true };
+                foreach(DonorChoice choice in choices) list.Items.Add(choice);
+                list.SelectedIndex = 0;
+                content.Controls.Add(list);
+                Buttons(form, content, "Link", "Cancel");
+                if(form.ShowDialog(General.Interface) != DialogResult.OK || list.SelectedItem == null) return;
+                EnhancedLink link = ((DonorChoice)list.SelectedItem).Link;
+                int added = sectors ?
+                    EnhancedSurfaceEditor.LinkExistingSectorSurface(selectedSectors, (Sector)link.Donor, link.Kind) :
+                    EnhancedSurfaceEditor.LinkExistingWallSurface(selectedLines, (Linedef)link.Donor);
+                refresh();
+                General.Interface.DisplayStatus(StatusType.Action, added == 0 ? "Selected receptors already use this donor." :
+                    "Linked " + added + (added == 1 ? " receptor" : " receptors") + " to the existing donor.");
+            }
         }
 
         private void Manage()

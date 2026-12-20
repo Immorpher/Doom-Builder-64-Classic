@@ -103,6 +103,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			get
 			{
+				// Enhanced edit actions use the donor proxy, never the physical receptor.
+                if(target.picked is EnhancedPreviewGeometry) return null;
 				// Geometry picked?
 				if(target.picked is VisualGeometry)
 				{
@@ -266,6 +268,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			selectedobjects.Add(obj);
 			selectionchanged = true;
+            if(enhancedpreview != null) lastundogroup = UndoGroup.None;
 		}
 		
 		// This removes a selected object
@@ -273,18 +276,20 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			selectedobjects.Remove(obj);
 			selectionchanged = true;
+            if(enhancedpreview != null) lastundogroup = UndoGroup.None;
 		}
 		
 		// This is called before an action is performed
 		public void PreAction(int multiselectionundogroup)
 		{
+            enhancedclaims.Clear();
 			actionresult = new VisualActionResult();
 			
 			PickTargetUnlocked();
 			
 			// If the action is not performed on a selected object, clear the
 			// current selection and make a temporary selection for the target.
-			if((target.picked != null) && !target.picked.Selected && (BuilderPlug.Me.VisualModeClearSelection || (selectedobjects.Count == 0)))
+			if((target.picked != null) && !TargetSelected && (BuilderPlug.Me.VisualModeClearSelection || (selectedobjects.Count == 0)))
 			{
 				// Single object, no selection
 				singleselection = true;
@@ -316,6 +321,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Called before an action is performed. This does not make an undo level
 		private void PreActionNoChange()
 		{
+            enhancedclaims.Clear();
 			actionresult = new VisualActionResult();
 			singleselection = false;
 			undocreated = false;
@@ -336,6 +342,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 			
 			selectionchanged = false;
+            // An enhanced action may legitimately be a no-op (e.g. an
+            // offset on a flat). Do not group the next edit with a missing undo.
+            if(enhancedpreview != null && !undocreated) lastundogroup = UndoGroup.None;
 			
 			if(singleselection)
 				ClearSelection();
@@ -398,7 +407,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 					List<VisualGeometry> sidedefgeos = bvs.GetSidedefGeometry(sd);
 					foreach(VisualGeometry sdg in sidedefgeos)
 					{
-						if(sdg.Selected) selectedobjects.Add((sdg as IVisualEventReceiver));
+						if(sdg.Selected && sdg is IVisualEventReceiver) selectedobjects.Add((IVisualEventReceiver)sdg);
 					}
 				}
 			}
@@ -413,6 +422,60 @@ namespace CodeImp.DoomBuilder.BuilderModes
         // Only CPU vertex generation is deferred. Sector creation, texture lookup,
         // wall setup and publishing geometry remain on the editor thread.
         private List<PlaneBuildJob> planejobs;
+        private EnhancedVisualPreview enhancedpreview;
+        private bool enhanceddirty, enhancedtexturesdirty;
+        // Dedupe edits by actual authoring property, not by rendered face.
+        private readonly Dictionary<MapElement, int> enhancedclaims = new Dictionary<MapElement, int>();
+
+        internal int ClaimEnhancedEdit(MapElement source, int mask)
+        {
+            if(enhancedpreview == null || !enhancedpreview.HasLinks) return mask;
+            int previous;
+            enhancedclaims.TryGetValue(source, out previous);
+            enhancedclaims[source] = previous | mask;
+            return mask & ~previous;
+        }
+
+        internal void EnhancedSourceChanged(Sector source, bool textures)
+        {
+            enhanceddirty = true;
+            enhancedtexturesdirty |= textures;
+            General.Map.IsChanged = true;
+            source.UpdateCache();
+            // The detached donor may not have a visual sector yet.
+            if(VisualSectorExists(source))
+                ((BaseVisualSector)GetVisualSector(source)).UpdateSectorGeometry(true);
+            else
+                foreach(Sidedef side in source.Sidedefs)
+                    if(side.Other != null && VisualSectorExists(side.Other.Sector))
+                        ((BaseVisualSector)GetVisualSector(side.Other.Sector)).Changed = true;
+        }
+
+        private EnhancedEditTarget EnhancedTarget
+        {
+            get
+            {
+                EnhancedPreviewGeometry preview = target.picked as EnhancedPreviewGeometry;
+                return preview != null ? preview.EditTarget : null;
+            }
+        }
+
+        private bool TargetSelected
+        {
+            get
+            {
+                EnhancedEditTarget t = EnhancedTarget;
+                return t != null ? t.Selected : target.picked != null && target.picked.Selected;
+            }
+        }
+        internal EnhancedVisualPreview EnhancedPreview { get { return enhancedpreview; } }
+
+        private void RefreshEnhancedPreview()
+        {
+            enhancedpreview = EnhancedSurfaceEditor.Active ? new EnhancedVisualPreview() : null;
+            enhancedclaims.Clear();
+            enhanceddirty = enhancedtexturesdirty = false;
+        }
 
         private sealed class PlaneBuildJob
         {
@@ -538,6 +601,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This shows the picked target information
 		public void ShowTargetInfo()
 		{
+			// Show the real material source, not the physical receptor behind it.
+            EnhancedPreviewGeometry preview = target.picked as EnhancedPreviewGeometry;
+            if(preview != null)
+            {
+                if(preview.DonorSide != null) General.Interface.ShowLinedefInfo(preview.DonorSide.Line);
+                else General.Interface.ShowSectorInfo(preview.ScrollSector);
+                return;
+            }
 			// Any result?
 			if(target.picked != null)
 			{
@@ -569,10 +640,27 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This updates the VisualSectors and VisualThings that have their Changed property set
 		private void UpdateChangedObjects()
 		{
+            // Donor edits can affect unrelated rooms. Refresh their cached
+            // previews after edit actions, not on camera movement or every frame.
+            bool refresh = enhancedpreview != null && enhancedpreview.HasLinks && (undocreated || enhanceddirty);
+            // Ordinary donor property dialogs create their own undo levels.
+            // Their Changed flags also need to invalidate remote receivers.
+            if(!refresh && enhancedpreview != null && enhancedpreview.HasLinks)
+                foreach(VisualSector vs in allsectors.Values)
+                    if(((BaseVisualSector)vs).Changed) { refresh = true; break; }
+            if(enhancedtexturesdirty) General.Map.Data.UpdateUsedTextures();
+            enhanceddirty = enhancedtexturesdirty = false;
+            // The cached links contain live MapElement references. Their
+            // heights, textures and offsets are already current after edits.
+            bool rebuilt = false;
 			foreach(KeyValuePair<Sector, VisualSector> vs in allsectors)
 			{
 				BaseVisualSector bvs = (BaseVisualSector)vs.Value;
-				if(bvs.Changed) bvs.Rebuild();
+				if(bvs.Changed || (refresh && enhancedpreview.Affects(vs.Key)))
+                {
+                    bvs.Rebuild();
+                    rebuilt = true;
+                }
 			}
 
 			foreach(KeyValuePair<Thing, VisualThing> vt in allthings)
@@ -580,6 +668,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				BaseVisualThing bvt = (BaseVisualThing)vt.Value;
 				if(bvt.Changed) bvt.Rebuild();
 			}
+            // Rebuild the visibility list as it contains the old preview objects.
+            if(rebuilt && enhancedpreview != null && enhancedpreview.HasLinks)
+            {
+                DoCulling();
+                PickTargetUnlocked();
+            }
 		}
 		
 		#endregion
@@ -625,6 +719,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// When entering this mode
 		public override void OnEngage()
 		{
+            RefreshEnhancedPreview();
 			base.OnEngage();
             skybutton = MakeViewButton("Show Sky and Fog", "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAAAsTAAALEwEAmpwYAAABtElEQVQ4jZWRTStEYRTH/+feZ2bcGTNlxkuEhFn5ACwoG6XEVrHwDWwVdlhY2PoGPoGysFAsZBYoRRaU8lJeBo0Yrx2dc+/cuWYITz33Puc5//M7Lw+YGb/tmVSEF9Jxlr/Yk5Br10fyma2uYACYvnmmKSKeYyZ4a74pxsl0HCHHxlv+A+9P73qfO89j4vSRSGiNnSmYqFGniC737iEQgYnPSUVQuvLZF5xlssUKosmwOp5uX7WSv1aA73pua6nlf81giogTjVHNsvjm+GUOn1xpK8HSa5Jxvr598O9IALKkjZWmJMQiBiRMVJu7FzoL0Sw1JHzQ6EVO4VQADPY2ayo1Pb5rM5bXT6mjvYpduiciwv7RnQsYG2qVhrwoVRQpegYOjnNlL6Hy8ZF0IPgbhZ8V2Dm8L3ObRMz+IaqUyKgIW2VkU+nYboJA5YUh+nPwQvq6arCxnf3CNjGnpILAkIqFyPxIwf3dtVjLXPuvZJyIAAoB8ncp+joq8s6BBAM9dVjdutIyTSRMSi/vWUIFrYiSdyHYllgEyxgLIdtCyJC35exuY4sNGO/e2BZUbwhDvfUK+QRnQwdc90wJ7wAAAABJRU5ErkJggg==", delegate { ToggleSkyAndFog(); });
             cleanbutton = MakeViewButton("Clean View", "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAACXBIWXMAABYWAAAWFgE/1zTDAAAAx0lEQVQ4jaVTMQ7DIAw0iI+gbhn6gnZC5RNZO+Y5HbPyCSq2vqBDtoqnUDlRIiAY0fQWizN3YBtYCAFyWGv3JABorVnO8VYxlWN4A+89KapBSskEip1zR/SglAqikkzW6yH3aZrj2HVzFJS47/uEM8ZsJjEEJT7dBgDA1iyNRw5NxtoUVCIGkOfrlkMOc3lpvFTCIr6Af78ipjwoThmkYgT7zaAVPF5gl7FRn+djtxG50iREvnE1OTzG2CTnSiBfYuvz/vszfQFtg2FU1bwFtAAAAABJRU5ErkJggg==", delegate { ToggleCleanView(); });
@@ -652,6 +747,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             cleanbutton.Dispose();
             skybutton = cleanbutton = null;
             base.OnDisengage();
+            enhancedpreview = null;
 			General.Map.Map.Update();
 		}
 		
@@ -706,9 +802,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.OnProcess(deltatime);
 
 			// Process visible geometry
-			foreach(IVisualEventReceiver g in visiblegeometry)
+			foreach(VisualGeometry g in visiblegeometry)
 			{
-				g.OnProcess(deltatime);
+                IVisualEventReceiver receiver = g as IVisualEventReceiver;
+                if(receiver != null) receiver.OnProcess(deltatime);
+                else
+                {
+                    EnhancedPreviewGeometry preview = g as EnhancedPreviewGeometry;
+                    if(preview != null) preview.ProcessTexture();
+                }
 			}
 			
 			// Time to pick a new target?
@@ -741,7 +843,11 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 				// Render all visible sectors
 				foreach(VisualGeometry g in visiblegeometry)
-					renderer.AddSectorGeometry(g);
+                {
+                    EnhancedPreviewGeometry preview = g as EnhancedPreviewGeometry;
+                    if(preview != null) preview.UpdateSelection();
+                    renderer.AddSectorGeometry(g);
+                }
 
 				if(renderer.CleanView || BuilderPlug.Me.ShowVisualThings != 0)
 				{
@@ -767,8 +873,10 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// After resources were reloaded
 		protected override void ResourcesReloaded()
 		{
+            RefreshEnhancedPreview();
 			base.ResourcesReloaded();
 			General.Map.InvalidateSkyFlats();
+            if(enhancedpreview != null) RebuildSelectedObjectsList();
 			PickTarget();
 		}
 		
@@ -776,6 +884,16 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// and uses the marks to check what needs to be reloaded.
 		protected override void ResourcesReloadedPartial()
 		{
+            // Undo may replace donor objects or entire relationships. The
+            // ordinary marked-sector refresh cannot see all their receptors.
+            bool hadlinks = enhancedpreview != null && enhancedpreview.HasLinks;
+            RefreshEnhancedPreview();
+            if(hadlinks || (enhancedpreview != null && enhancedpreview.HasLinks))
+            {
+                ResourcesReloaded();
+                return;
+            }
+
 			bool sectorsmarked = false;
 			
 			if(General.Map.UndoRedo.GeometryChanged)
@@ -1025,6 +1143,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			base.OnRedoEnd();
 			RebuildSelectedObjectsList();
+            if(enhancedpreview != null) lastundogroup = UndoGroup.None;
 		}
 		
 		#endregion
@@ -1035,6 +1154,18 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// they show a dialog window or something, these functions help applying the result
 		// to all compatible selected objects.
 		
+        private void ApplyOffsetAction(List<IVisualEventReceiver> objs, int dx, int dy)
+        {
+            bool enhanced = objs.Exists(delegate(IVisualEventReceiver o) { return o is EnhancedEditTarget; });
+            foreach(IVisualEventReceiver obj in objs)
+            {
+                BaseVisualGeometrySidedef side = obj as BaseVisualGeometrySidedef;
+                if(enhanced && side != null && ClaimEnhancedEdit(side.Sidedef, EnhancedEditTarget.Offset) == 0)
+                    continue;
+                obj.OnChangeTextureOffset(dx, dy);
+            }
+        }
+
 		// Apply texture offsets
 		public void ApplyTextureOffsetChange(int dx, int dy)
 		{
@@ -1104,15 +1235,19 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				if((i is BaseVisualGeometrySector) && includesectors) objs.Add(i);
 				else if((i is BaseVisualGeometrySidedef) && includesidedefs) objs.Add(i);
 				else if((i is BaseVisualThing) && includethings) objs.Add(i);
+                else if(i is EnhancedEditTarget && (((EnhancedEditTarget)i).IsWall ? includesidedefs : includesectors))
+                    objs.Add(i);
 			}
 
 			// Add highlight?
 			if(selectedobjects.Count == 0)
 			{
-				IVisualEventReceiver i = (target.picked as IVisualEventReceiver);
+				IVisualEventReceiver i = (IVisualEventReceiver)EnhancedTarget ?? (target.picked as IVisualEventReceiver);
 				if((i is BaseVisualGeometrySector) && includesectors) objs.Add(i);
 				else if((i is BaseVisualGeometrySidedef) && includesidedefs) objs.Add(i);
 				else if((i is BaseVisualThing) && includethings) objs.Add(i);
+                else if(i is EnhancedEditTarget && (((EnhancedEditTarget)i).IsWall ? includesidedefs : includesectors))
+                    objs.Add(i);
 			}
 
 			return objs;
@@ -1237,6 +1372,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This returns the IVisualEventReceiver on which the action must be performed
 		private IVisualEventReceiver GetTargetEventReceiver(bool targetonly)
 		{
+            // Resolve transient preview geometry to its persistent authoring target.
+            EnhancedEditTarget enhanced = EnhancedTarget;
+            if(enhanced != null)
+            {
+                if(singleselection || enhanced.Selected || targetonly || selectedobjects.Count == 0) return enhanced;
+                return selectedobjects[0];
+            }
+            if(target.picked is EnhancedPreviewGeometry) return new NullVisualEventReceiver();
 			if(target.picked != null)
 			{
 				if(singleselection || target.picked.Selected || targetonly)
@@ -1264,7 +1407,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		[BeginAction("clearselection", BaseAction = true)]
 		public void ClearSelection()
-		{
+        {
+            if(enhancedpreview != null)
+            {
+                enhancedpreview.ClearSelection();
+                lastundogroup = UndoGroup.None;
+            }
 			selectedobjects = new List<IVisualEventReceiver>();
 			
 			foreach(KeyValuePair<Sector, VisualSector> vs in allsectors)
@@ -1408,7 +1556,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(-1, 0);
+			ApplyOffsetAction(objs, -1, 0);
 			PostAction();
 		}
 
@@ -1417,7 +1565,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(1, 0);
+			ApplyOffsetAction(objs, 1, 0);
 			PostAction();
 		}
 
@@ -1426,7 +1574,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(0, -1);
+			ApplyOffsetAction(objs, 0, -1);
 			PostAction();
 		}
 
@@ -1435,7 +1583,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(0, 1);
+			ApplyOffsetAction(objs, 0, 1);
 			PostAction();
 		}
 
@@ -1444,7 +1592,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(-8, 0);
+			ApplyOffsetAction(objs, -8, 0);
 			PostAction();
 		}
 
@@ -1453,7 +1601,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(8, 0);
+			ApplyOffsetAction(objs, 8, 0);
 			PostAction();
 		}
 
@@ -1462,7 +1610,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(0, -8);
+			ApplyOffsetAction(objs, 0, -8);
 			PostAction();
 		}
 
@@ -1471,7 +1619,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			PreAction(UndoGroup.TextureOffsetChange);
 			List<IVisualEventReceiver> objs = GetSelectedObjects(true, true, true);
-			foreach(IVisualEventReceiver i in objs) i.OnChangeTextureOffset(0, 8);
+			ApplyOffsetAction(objs, 0, 8);
 			PostAction();
 		}
 

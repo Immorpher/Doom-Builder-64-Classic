@@ -196,6 +196,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		// Wireframe of pick-only geometry (BLANK walls, sky planes): pairs of vertices, one line per pair
 		private const float WIREFRAME_DEPTH_BIAS = -0.00005f;	// Pulls the lines slightly towards the camera, so they don't flicker on the surfaces they lie on
 		private List<WorldVertex> wirelines = new List<WorldVertex>();
+		private readonly List<WorldVertex> editlines = new List<WorldVertex>();
 		private VertexBuffer wirebuffer;
 		private int wirebuffercapacity;
 		
@@ -970,6 +971,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			}
 			thingsbydistance.Clear();
 			wirelines.Clear();
+			editlines.Clear();
 		}
 
 		// Match the original 8..3808 projection independently of editor view distance.
@@ -1030,7 +1032,7 @@ namespace CodeImp.DoomBuilder.Rendering
             if(!CleanView) RenderThingArrows();    // villsa
 			
 			// WIREFRAME OF PICK-ONLY GEOMETRY
-			if(!CleanView) RenderWireframe();
+			if(!CleanView) RenderWireframe(wirelines, false);
 
 			// ADDITIVE PASS
             SetupWorldFog(true, true);
@@ -1038,6 +1040,10 @@ namespace CodeImp.DoomBuilder.Rendering
 			ApplyMatrices3D();
 			graphics.Device.SetRenderState(RenderState.DestinationBlend, Blend.One);
 			RenderSinglePass((int)RenderPass.Additive);
+
+			// Draw editing handles last, without fog, but respect nearer opaque geometry.
+			SetupWorldFog(false, false);
+			if(!CleanView && editlines.Count > 0) RenderWireframe(BuildEditRibbons(), true);
 			
 			// Remove references
 			graphics.Shaders.World3D.Texture1 = null;
@@ -1049,11 +1055,57 @@ namespace CodeImp.DoomBuilder.Rendering
 			RecycleGeometry();
 		}
 
-		// This draws the wireframe of the pick-only geometry as 1 pixel lines, like the linedefs in the 2D view
-		private void RenderWireframe()
+		// Make constant-width screen-space ribbons from world-space edit edges.
+		// Clip at the near plane before projecting, so handles crossing the camera
+		// stay well behaved. A small camera-ward shift avoids coplanar z fighting.
+		private List<WorldVertex> BuildEditRibbons()
 		{
-			int vertexcount = wirelines.Count - (wirelines.Count % 2);
-			if(vertexcount < 2) return;
+			List<WorldVertex> result = new List<WorldVertex>(editlines.Count * 3);
+			Size size = graphics.RenderTarget.ClientSize;
+			float sx = projection.M11 * size.Width * 0.5f;
+			float sy = projection.M22 * size.Height * 0.5f;
+			if(sx <= 0f || sy <= 0f) return result;
+			Vector3D right = new Vector3D(view3d.M11, view3d.M21, view3d.M31);
+			Vector3D up = new Vector3D(view3d.M12, view3d.M22, view3d.M32);
+			Vector3D forward = new Vector3D(-view3d.M13, -view3d.M23, -view3d.M33);
+			const float near = PROJ_NEAR_PLANE * 1.01f;
+			const float halfwidth = 2f; // four screen pixels, independent of distance
+			for(int i = 0; i + 1 < editlines.Count; i += 2)
+			{
+				WorldVertex va = editlines[i], vb = editlines[i + 1];
+				Vector3D a = new Vector3D(va.x, va.y, va.z) - cameraposition;
+				Vector3D b = new Vector3D(vb.x, vb.y, vb.z) - cameraposition;
+				float da = Vector3D.DotProduct(a, forward), db = Vector3D.DotProduct(b, forward);
+				if(da < near && db < near) continue;
+				if(da < near) { a += (b - a) * ((near - da) / (db - da)); da = near; }
+				if(db < near) { b += (a - b) * ((near - db) / (da - db)); db = near; }
+				float dx = sx * (Vector3D.DotProduct(b, right) / db - Vector3D.DotProduct(a, right) / da);
+				float dy = sy * (Vector3D.DotProduct(b, up) / db - Vector3D.DotProduct(a, up) / da);
+				float length = (float)Math.Sqrt(dx * dx + dy * dy);
+				if(length < 0.001f) continue;
+				Vector3D offset = right * (-dy * halfwidth / (length * sx)) + up * (dx * halfwidth / (length * sy));
+				// Scale along each endpoint's view ray rather than moving the edge sideways.
+				const float pull = 0.998f;
+				Vector3D ap = cameraposition + (a + offset * da) * pull;
+				Vector3D am = cameraposition + (a - offset * da) * pull;
+				Vector3D bp = cameraposition + (b + offset * db) * pull;
+				Vector3D bm = cameraposition + (b - offset * db) * pull;
+				WorldVertex p0 = new WorldVertex(ap.x, ap.y, ap.z, va.c);
+				WorldVertex p1 = new WorldVertex(am.x, am.y, am.z, va.c);
+				WorldVertex p2 = new WorldVertex(bp.x, bp.y, bp.z, vb.c);
+				WorldVertex p3 = new WorldVertex(bm.x, bm.y, bm.z, vb.c);
+				result.Add(p0); result.Add(p1); result.Add(p2);
+				result.Add(p2); result.Add(p1); result.Add(p3);
+			}
+			return result;
+		}
+
+		// Pick-only wireframes remain one-pixel lines. Edit handles use opaque ribbons.
+		private void RenderWireframe(List<WorldVertex> vertices, bool handles)
+		{
+			int stride = handles ? 3 : 2;
+			int vertexcount = vertices.Count - (vertices.Count % stride);
+			if(vertexcount < stride) return;
 
 			// Make sure the vertex buffer is large enough
 			if((wirebuffer == null) || (wirebuffercapacity < vertexcount))
@@ -1065,7 +1117,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			}
 
 			// Fill the buffer
-			WorldVertex[] verts = (wirelines.Count == vertexcount) ? wirelines.ToArray() : wirelines.GetRange(0, vertexcount).ToArray();
+			WorldVertex[] verts = (vertices.Count == vertexcount) ? vertices.ToArray() : vertices.GetRange(0, vertexcount).ToArray();
 			DataStream bufferstream = wirebuffer.Lock(0, WorldVertex.Stride * vertexcount, LockFlags.Discard);
 			bufferstream.WriteRange<WorldVertex>(verts);
 			wirebuffer.Unlock();
@@ -1080,18 +1132,22 @@ namespace CodeImp.DoomBuilder.Rendering
 			graphics.Device.SetRenderState(RenderState.AlphaTestEnable, false);
 			graphics.Device.SetRenderState(RenderState.ZEnable, true);
 			graphics.Device.SetRenderState(RenderState.ZWriteEnable, false);
-			graphics.Device.SetRenderState(RenderState.DepthBias, WIREFRAME_DEPTH_BIAS);
-			graphics.Device.SetRenderState(RenderState.SlopeScaleDepthBias, -1.0f);
+			graphics.Device.SetRenderState(RenderState.DepthBias, handles ? -0.000002f : WIREFRAME_DEPTH_BIAS);
+			graphics.Device.SetRenderState(RenderState.SlopeScaleDepthBias, handles ? 0.0f : -1.0f);
+			if(handles) graphics.Device.SetRenderState(RenderState.CullMode, Cull.None);
 			graphics.Device.SetStreamSource(0, wirebuffer, 0, WorldVertex.Stride);
 			graphics.Device.SetTexture(0, General.Map.Data.WhiteTexture.Texture);
 			graphics.Shaders.World3D.Texture1 = General.Map.Data.WhiteTexture.Texture;
 			graphics.Shaders.World3D.SetModulateColor(-1);
 			graphics.Shaders.World3D.SetHighlightColor(0);
+			graphics.Shaders.World3D.SetUVOffset(0.0f, 0.0f);
+			graphics.Shaders.World3D.SetGlowLevel(0.0f);
 
-			// Render!
-			graphics.Shaders.World3D.BeginPass(shaderpass);
+			// Use vertex colors for the handles even in full-bright mode.
+			graphics.Shaders.World3D.BeginPass(handles ? 0 : shaderpass);
 			graphics.Shaders.World3D.ApplySettings();
-			graphics.Device.DrawPrimitives(PrimitiveType.LineList, 0, vertexcount / 2);
+			graphics.Device.DrawPrimitives(handles ? PrimitiveType.TriangleList : PrimitiveType.LineList, 0, vertexcount / stride);
+			if(handles) graphics.Device.SetRenderState(RenderState.CullMode, Cull.Counterclockwise);
 			graphics.Shaders.World3D.EndPass();
 
 			// Restore the renderstates of the passes that follow
@@ -1296,6 +1352,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			float lastscrollu = 0.0f;
 			float lastscrollv = 0.0f;
 			float lastscrollz = 0.0f;
+			float depthbias = 0.0f;
 
 			// Begin rendering with this shader
 			graphics.Shaders.World3D.BeginPass(shaderpass);
@@ -1387,7 +1444,7 @@ namespace CodeImp.DoomBuilder.Rendering
 					if(sector != null)
 					{
 						// Determine the shader pass we want to use for this object
-						int wantedshaderpass = (((g == highlighted) && showhighlight && !CleanView) || (g.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
+						int wantedshaderpass = (((g == highlighted) && g.HighlightFace && showhighlight && !CleanView) || (g.Selected && showselection && !CleanView)) ? highshaderpass : shaderpass;
 						
 						// Switch shader pass?
 						if(currentshaderpass != wantedshaderpass)
@@ -1402,7 +1459,7 @@ namespace CodeImp.DoomBuilder.Rendering
                         if (doom64mode)
                         {
                             // Find out what is wanted for this line (the flags are only looked up when the line changes)
-                            Linedef gline = (g.Sidedef != null) ? g.Sidedef.Line : null;
+                            Linedef gline = g.TextureFlagsLine;
                             if (!object.ReferenceEquals(gline, lastflagsline))
                             {
                                 lastflagsline = gline;
@@ -1427,12 +1484,12 @@ namespace CodeImp.DoomBuilder.Rendering
 						if(!graphics.Shaders.Enabled)
 						{
 							graphics.Device.SetTexture(2, (g.Selected && showselection && !CleanView) ? selectionimage.Texture : null);
-							graphics.Device.SetTexture(3, ((g == highlighted) && showhighlight && !CleanView) ? highlightimage.Texture : null);
+							graphics.Device.SetTexture(3, ((g == highlighted) && g.HighlightFace && showhighlight && !CleanView) ? highlightimage.Texture : null);
 						}
 						else
 						{
 							// Only update the highlight color when it differs from the previous draw
-							int highlightargb = CalculateHighlightColor((g == highlighted) && showhighlight && !CleanView, (g.Selected && showselection && !CleanView)).ToArgb();
+							int highlightargb = CalculateHighlightColor((g == highlighted) && g.HighlightFace && showhighlight && !CleanView, (g.Selected && showselection && !CleanView)).ToArgb();
 							if(!havehighlightcolor || (highlightargb != lasthighlightcolor))
 							{
 								graphics.Shaders.World3D.SetHighlightColor(highlightargb);
@@ -1442,7 +1499,7 @@ namespace CodeImp.DoomBuilder.Rendering
 							}
 							
 							// Doom 64 glowing sector specials add light to the texture, only update when it differs
-							float glow = SectorGlow.GetGlow(g.Sector.Sector);
+							float glow = SectorGlow.GetGlow(g.GlowSector);
 							if(!haveglow || (glow != lastglow))
 							{
 								graphics.Shaders.World3D.SetGlowLevel(glow);
@@ -1471,12 +1528,20 @@ namespace CodeImp.DoomBuilder.Rendering
 							}
 						}
 						
-						// Render!
+						// Coplanar ENHANCED preview materials take precedence over
+						// the physical wall/flat without moving its map coordinates.
+						if(depthbias != g.RenderDepthBias)
+						{
+							depthbias = g.RenderDepthBias;
+							graphics.Device.SetRenderState(RenderState.DepthBias, depthbias);
+						}
 						graphics.Device.DrawPrimitives(PrimitiveType.TriangleList, g.VertexOffset, g.Triangles);
 					}
 				}
 			}
 			
+			if(depthbias != 0.0f) graphics.Device.SetRenderState(RenderState.DepthBias, 0.0f);
+
 			// villsa - reset samplers to default wrappings
 			if(doom64mode && (mirroru || mirrorv))
 			{
@@ -1618,7 +1683,9 @@ namespace CodeImp.DoomBuilder.Rendering
 		
 		// This collects a visual sector's geometry for rendering
 		public void AddSectorGeometry(VisualGeometry g)
-		{
+        {
+            if(!CleanView && g.Triangles > 0)
+                g.AppendEditWireframe(editlines, g == highlighted && showhighlight, showselection);
 			// Pick-only geometry (invisible, but targetable) is only drawn to show the highlight or selection
 			bool pickonlyvisible = false;
 			if(g.PickOnly)
@@ -1626,7 +1693,7 @@ namespace CodeImp.DoomBuilder.Rendering
 				// It always gets a thin wireframe, so it can be seen
 				if(!CleanView && g.Triangles > 0) g.AppendWireframe(wirelines);
 
-				if(!((g == highlighted) && showhighlight && !CleanView) && !(g.Selected && showselection && !CleanView))
+				if(!((g == highlighted) && g.HighlightFace && showhighlight && !CleanView) && !(g.Selected && showselection && !CleanView))
 					return;
 				
 				// It is drawn as a see-through white sheet, so only the translucent glow shows

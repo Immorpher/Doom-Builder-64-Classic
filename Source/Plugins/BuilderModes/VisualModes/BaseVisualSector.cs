@@ -58,6 +58,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		#region ================== Properties
 
+		internal BaseVisualMode Mode { get { return mode; } }
 		public VisualFloor Floor { get { return floor; } }
 		public VisualCeiling Ceiling { get { return ceiling; } }
 		public VisualLiquidBase LiquidBase { get { return liquidbase; } }
@@ -208,6 +209,10 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     sides.Add(sd, new VisualSidedefParts(vm, vsw));
                 }
             }
+
+            // ENHANCED is an authoring relationship, not a second map or BSP.
+            // Keep this geometry in the same receptor vertex buffer and culling path.
+            if(mode.EnhancedPreview != null) mode.EnhancedPreview.AddGeometry(this);
 
             // Done
             changed = false;
