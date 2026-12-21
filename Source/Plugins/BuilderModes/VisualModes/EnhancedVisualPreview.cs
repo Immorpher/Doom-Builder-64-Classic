@@ -286,7 +286,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 Sidedef style = Style(link, receiver);
                 if(style == null || used.Contains(link) || VolumeMaterial(receiver.Line, style.Sector)) continue;
                 AddWall(visual, receiver, style, BandTexture(style), style.Sector.FloorHeight,
-                    style.Sector.CeilHeight, style.Sector.CeilHeight, style.Sector, BandSlot(style));
+                    style.Sector.CeilHeight, style.Sector.CeilHeight, style.Sector, BandSlot(style),
+                    BandSlot(style) == EnhancedTextureSlot.Middle);
             }
         }
 
@@ -315,7 +316,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
         }
 
         private static void AddWall(BaseVisualSector visual, Sidedef receiver, Sidedef style,
-            string texture, int lo, int hi, int anchor, Sector heightOwner, EnhancedTextureSlot slot)
+            string texture, int lo, int hi, int anchor, Sector heightOwner, EnhancedTextureSlot slot,
+            bool nativeMiddleBand = false)
         {
             bool bottomVisible = lo >= receiver.Sector.FloorHeight;
             bool topVisible = hi <= receiver.Sector.CeilHeight;
@@ -323,7 +325,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             hi = Math.Min(hi, receiver.Sector.CeilHeight);
             if(hi <= lo || !Visible(texture) || receiver.Line.Length <= 0.001f) return;
             visual.AddGeometry(new EnhancedPreviewGeometry(visual, receiver, style, texture, lo, hi, anchor,
-                heightOwner, slot, bottomVisible, topVisible));
+                heightOwner, slot, bottomVisible, topVisible, nativeMiddleBand));
         }
     }
 
@@ -337,7 +339,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private readonly Sidedef style;
         private readonly string name;
         private readonly float low, high, anchor, authoredBottom;
-        private readonly bool ceiling, legacyUpper, legacyWall, middleWall;
+        private readonly bool ceiling, legacyUpper, legacyWall, middleWall, nativeMiddleBand;
         private readonly int layer;
         private bool waiting;
         private readonly float bias;
@@ -421,7 +423,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
         internal EnhancedPreviewGeometry(BaseVisualSector visual, Sidedef receiver, Sidedef style,
             string texture, int lo, int hi, int anchor, Sector heightOwner, EnhancedTextureSlot slot,
-            bool bottomVisible, bool topVisible) : base(visual, receiver)
+            bool bottomVisible, bool topVisible, bool nativeMiddleBand) : base(visual, receiver)
         {
             this.donor = style.Sector;
             this.style = style;
@@ -431,6 +433,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             this.anchor = anchor;
             authoredBottom = heightOwner != null ? heightOwner.FloorHeight : lo;
             middleWall = slot == EnhancedTextureSlot.Middle;
+            this.nativeMiddleBand = nativeMiddleBand;
             legacyWall = heightOwner == null;
             legacyUpper = legacyWall && slot == EnhancedTextureSlot.Upper;
             body = visual.Mode.EnhancedPreview.Target(visual.Mode, heightOwner, style, slot,
@@ -559,10 +562,11 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 peg = receiver.Sector.CeilHeight;
             float v0 = (oy + peg - high) / h, v1 = (oy + peg - low) / h;
 
-            // Match the native synthetic lower wall's gradient: its owner
-            // starts at the clipped bottom and ends at the room ceiling.
-            // Keep the existing donor-light preview for legacy step
-            // donations, whose baked owners depend on the false-plane stack.
+            // A standalone native middle wall interpolates between the
+            // authored donor edges, even where the room clips its geometry.
+            // Volume sides and legacy lower-slot bands still use the
+            // synthetic lower-wall color range and Peg Lower Wall Color.
+            // Preserve the donor-light preview for legacy step donations.
             Sector light = donor;
             int top, bottom;
             if(!line.IsFlagSet("8388608"))
@@ -573,7 +577,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 bottom = light.LowerColor.GetColor();
                 float floor = low;
                 float ceil = receiver.Sector.CeilHeight;
-                if(!legacyWall && ceil > floor)
+                if(nativeMiddleBand && anchor > authoredBottom)
+                {
+                    int fullTop = top;
+                    top = MixLight(bottom, fullTop, (high - authoredBottom) / (anchor - authoredBottom));
+                    bottom = MixLight(bottom, fullTop, (low - authoredBottom) / (anchor - authoredBottom));
+                }
+                else if(!nativeMiddleBand && !legacyWall && ceil > floor && !line.IsFlagSet("4194304"))
                 {
                     int fullTop = top;
                     top = MixLight(bottom, fullTop, (high - floor) / (ceil - floor));
