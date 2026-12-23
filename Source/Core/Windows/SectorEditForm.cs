@@ -39,6 +39,7 @@ namespace CodeImp.DoomBuilder.Windows
 	{
         // Variables
         private ICollection<Sector> sectors;
+        private EnhancedPropertiesPanel enhancedProperties;
         private PixelColor color;
         private PixelColor[] initialcolor;
         private int[] initialtags;   // styd: remembers the tag of each color on load
@@ -131,6 +132,8 @@ namespace CodeImp.DoomBuilder.Windows
 			
 			// Keep this list
 			this.sectors = sectors;
+            if(EnhancedSurfaceEditor.Active)
+                enhancedProperties = EnhancedPropertiesPanel.Attach(this, apply, sectors);
 			if(sectors.Count > 1) this.Text = "Edit Sectors (" + sectors.Count + ")";
 			else if(sectors.Count == 1) this.Text = "Edit Sector (Index: " + General.GetByIndex(sectors, 0).Index + ")";
 
@@ -419,7 +422,8 @@ namespace CodeImp.DoomBuilder.Windows
 			General.Map.Data.UpdateUsedTextures();
 			
 			// Done
-			General.Map.IsChanged = true;
+			if(enhancedProperties != null) enhancedProperties.Apply();
+            General.Map.IsChanged = true;
 			this.DialogResult = DialogResult.OK;
 			this.Close();
 		}

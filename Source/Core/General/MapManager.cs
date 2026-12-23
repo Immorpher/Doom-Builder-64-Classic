@@ -874,7 +874,6 @@ namespace CodeImp.DoomBuilder
             using(Compiler compiler = builder.CreateCompiler())
             {
                 string input = General.MakeTempFilename(compiler.Location);
-                string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
                 WAD wad = new WAD(input);
                 MapSet copy = map.Clone();
                 try
@@ -890,12 +889,14 @@ namespace CodeImp.DoomBuilder
                 finally { copy.Dispose(); wad.Dispose(); }
                 File.Delete(input);
                 File.Move(input + ".build", input);
+                string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
                 compiler.Parameters = builder.Parameters;
                 compiler.InputFile = Path.GetFileName(input);
                 compiler.OutputFile = Path.GetFileName(output);
                 compiler.SourceFile = input;
                 compiler.WorkingDirectory = compiler.Location;
-                if(!compiler.Run()) throw new InvalidOperationException("Visible Geometry nodebuilding failed.");
+                if(!compiler.Run() || !File.Exists(output))
+                    throw new InvalidOperationException("Visible Geometry nodebuilding failed. Check the nodebuilder log.");
                 wad = new WAD(output, true);
                 try
                 {
@@ -935,7 +936,6 @@ namespace CodeImp.DoomBuilder
                 using(Compiler compiler = builder.CreateCompiler())
                 {
                     string input = General.MakeTempFilename(compiler.Location);
-                    string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
                     string staging = input + ".snapshot";
                     MapSet copy = map.Clone();
                     try
@@ -964,23 +964,52 @@ namespace CodeImp.DoomBuilder
                        explorerParameters == builder.Parameters && SameExplorerInput(inputBytes, explorerInput))
                         return CopyExplorerLumps(explorerLumps);
 
+                    // Reserve the output only after the input actually exists.
+                    // MakeTempFilename checks the filesystem, not earlier calls.
+                    string output = builder.HasSpecialOutputFile ? General.MakeTempFilename(compiler.Location) : input;
+                    Dictionary<string, byte[]> authoring = null;
+                    if(io is Doom64EnhancedMapSetIO)
+                    {
+                        WAD original = new WAD(input, true);
+                        try
+                        {
+                            byte[] metadata = Doom64EnhancedMapSetIO.ReadLump(original, "ENHANCED");
+                            if(metadata != null)
+                            {
+                                authoring = new Dictionary<string, byte[]>();
+                                foreach(string name in new string[] { "VERTEXES", "LINEDEFS", "SIDEDEFS", "SECTORS", "ENHANCED" })
+                                    authoring.Add(name, Doom64EnhancedMapSetIO.ReadLump(original, name));
+                            }
+                        }
+                        finally { original.Dispose(); }
+                    }
                     compiler.Parameters = builder.Parameters;
                     compiler.InputFile = Path.GetFileName(input);
                     compiler.OutputFile = Path.GetFileName(output);
                     compiler.SourceFile = input;
                     compiler.WorkingDirectory = compiler.Location;
-                    if(!compiler.Run()) throw new InvalidOperationException("Explorer nodebuilding failed.");
+                    if(!compiler.Run() || !File.Exists(output))
+                        throw new InvalidOperationException("Explorer nodebuilding failed. Check the nodebuilder log.");
 
                     Dictionary<string, byte[]> result = new Dictionary<string, byte[]>();
                     WAD built = new WAD(output, true);
                     try
                     {
-                        foreach(string name in new string[] { "BLOCKMAP", "REJECT", "LINEDEFS", "SECTORS", "SIDEDEFS", "VERTEXES" })
+                        if(authoring != null)
                         {
-                            Lump lump = built.FindLump(name);
-                            if(lump == null) continue;
-                            lump.Stream.Seek(0, SeekOrigin.Begin);
-                            result.Add(name, lump.Stream.ReadAllBytes());
+                            Dictionary<string, byte[]> baked = new Dictionary<string, byte[]>();
+                            foreach(string name in EnhancedMapData.CheckedNames)
+                                baked.Add(name, Doom64EnhancedMapSetIO.ReadLump(built, name));
+                            result = EnhancedMapData.ProjectExplorerTables(
+                                Doom64EnhancedMapSetIO.ReadLump(built, "ENHANCED"), baked, authoring);
+                        }
+                        else
+                        {
+                            foreach(string name in new string[] { "BLOCKMAP", "REJECT", "LINEDEFS", "SECTORS", "SIDEDEFS", "VERTEXES" })
+                            {
+                                byte[] bytes = Doom64EnhancedMapSetIO.ReadLump(built, name);
+                                if(bytes != null) result.Add(name, bytes);
+                            }
                         }
                     }
                     finally { built.Dispose(); }

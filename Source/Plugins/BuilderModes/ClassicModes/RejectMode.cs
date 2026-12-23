@@ -151,7 +151,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
             base.OnSelectEnd();
             Sector s=PickSector(); if(s==null || building) return;
             General.Map.UndoRedo.CreateUndo("Toggle Blind To Monsters");
-            s.Effect=s.Effect==999?0:999;
+            if(EnhancedSurfaceEditor.Active) s.EnhancedBlindToMonsters = !s.EnhancedBlindToMonsters;
+            else s.Effect=s.Effect==999?0:999;
             General.Map.IsChanged=true; dirty=true; hovered=s;
             UpdateStatus(); OnRedrawDisplay();
         }
@@ -175,7 +176,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                         bool a=Rejected(from,to), b=Rejected(to,from);
                         c=a?(b?Color.Black:Color.DarkMagenta):(b?Color.Olive:Color.Green);
                     }
-                    if(s.Effect==999) c=Color.FromArgb(100,65,168);
+                    if(s.Effect==999 || (EnhancedSurfaceEditor.Active && s.EnhancedBlindToMonsters)) c=Color.FromArgb(100,65,168);
                     foreach(FlatVertex original in s.FlatVertices)
                     { FlatVertex v=original; v.c=c.ToArgb(); verts.Add(v); }
                 }

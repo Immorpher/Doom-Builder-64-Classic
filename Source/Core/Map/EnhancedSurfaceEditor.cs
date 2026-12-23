@@ -505,6 +505,10 @@ namespace CodeImp.DoomBuilder.Map
             Sector result = General.Map.Map.CreateSector();
             Require(result != null, "Could not create Surface Sector.");
             template.CopyPropertiesTo(result);
+            // New donor is a fresh control, not another named/flagged receptor.
+            result.EnhancedLabel = "";
+            result.EnhancedClipGridDensity = 0;
+            result.EnhancedBlindToMonsters = false;
             result.ClearFlags();
             result.Tag = 0; result.Effect = 0;
             result.FloorHeight = lo; result.CeilHeight = hi;

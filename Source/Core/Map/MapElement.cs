@@ -49,6 +49,9 @@ namespace CodeImp.DoomBuilder.Map
         // editor's undo stream but are written to a WAD only as FS2 indices.
         private string enhancedidentity = "";
         private List<EnhancedReference> enhancedrefs = new List<EnhancedReference>();
+        private string enhancedlabel = "";
+        private int enhancedclipdensity;
+        private bool enhancedblind, enhancednoblockmap, enhancedmergesides;
 		
 		// Marking
 		protected bool marked;
@@ -64,6 +67,36 @@ namespace CodeImp.DoomBuilder.Map
 		public UniFields Fields { get { return fields; } }
 		public bool Marked { get { return marked; } set { marked = value; } }
 		public bool IsDisposed { get { return isdisposed; } }
+
+        public string EnhancedLabel
+        {
+            get { return enhancedlabel; }
+            set { string v = value ?? ""; if(v != enhancedlabel) { BeforePropsChange(); enhancedlabel = v; } }
+        }
+        public int EnhancedClipGridDensity
+        {
+            get { return enhancedclipdensity; }
+            set
+            {
+                if(value < 0 || value > 7) throw new ArgumentOutOfRangeException("value");
+                if(value != enhancedclipdensity) { BeforePropsChange(); enhancedclipdensity = value; }
+            }
+        }
+        public bool EnhancedBlindToMonsters
+        {
+            get { return enhancedblind; }
+            set { if(value != enhancedblind) { BeforePropsChange(); enhancedblind = value; } }
+        }
+        public bool EnhancedNoBlockmap
+        {
+            get { return enhancednoblockmap; }
+            set { if(value != enhancednoblockmap) { BeforePropsChange(); enhancednoblockmap = value; } }
+        }
+        public bool EnhancedMergeSides
+        {
+            get { return enhancedmergesides; }
+            set { if(value != enhancedmergesides) { BeforePropsChange(); enhancedmergesides = value; } }
+        }
 
         internal string EnhancedIdentity { get { return enhancedidentity; } }
         internal IEnumerable<EnhancedReference> EnhancedReferences { get { return enhancedrefs; } }
@@ -156,6 +189,16 @@ namespace CodeImp.DoomBuilder.Map
                     enhancedrefs.Add(new EnhancedReference((EnhancedKind)kind, donor));
                 }
             }
+            s.rwString(ref enhancedlabel);
+            s.rwInt(ref enhancedclipdensity);
+            int options = (enhancedblind ? 1 : 0) | (enhancednoblockmap ? 2 : 0) | (enhancedmergesides ? 4 : 0);
+            s.rwInt(ref options);
+            if(!s.IsWriting)
+            {
+                enhancedblind = (options & 1) != 0;
+                enhancednoblockmap = (options & 2) != 0;
+                enhancedmergesides = (options & 4) != 0;
+            }
             int c = fields.Count;
 			s.rwInt(ref c);
 
@@ -183,6 +226,16 @@ namespace CodeImp.DoomBuilder.Map
 		public void CopyPropertiesTo(MapElement element)
 		{
 			element.fields = new UniFields(this, this.fields);
+            // Properties follow normal element copies and splits, but donor
+            // identities are still only duplicated by full-map snapshots.
+            if(GetType() == element.GetType())
+            {
+                element.enhancedlabel = enhancedlabel;
+                element.enhancedclipdensity = enhancedclipdensity;
+                element.enhancedblind = enhancedblind;
+                element.enhancednoblockmap = enhancednoblockmap;
+                element.enhancedmergesides = enhancedmergesides;
+            }
 		}
 		
 		// This must implement the call to the undo system to record the change of properties

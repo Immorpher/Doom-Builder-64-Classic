@@ -33,6 +33,7 @@ namespace CodeImp.DoomBuilder.Windows
 	{
 		// Variables
 		private ICollection<Linedef> lines;
+        private EnhancedPropertiesPanel enhancedProperties;
 		
 		// Constructor
 		public LinedefEditForm()
@@ -273,6 +274,8 @@ namespace CodeImp.DoomBuilder.Windows
 			
 			// Keep this list
 			this.lines = lines;
+            if(EnhancedSurfaceEditor.Active)
+                enhancedProperties = EnhancedPropertiesPanel.Attach(this, apply, lines);
 			if(lines.Count > 1) this.Text = "Edit Linedefs (" + lines.Count + ")";
 			else if(lines.Count == 1) this.Text = "Edit Linedef (Index: " + General.GetByIndex(lines, 0).Index + ")";
 
@@ -635,7 +638,8 @@ namespace CodeImp.DoomBuilder.Windows
 			General.Map.Data.UpdateUsedTextures();
 			
 			// Done
-			General.Map.IsChanged = true;
+			if(enhancedProperties != null) enhancedProperties.Apply();
+            General.Map.IsChanged = true;
 			this.DialogResult = DialogResult.OK;
 			this.Close();
 		}

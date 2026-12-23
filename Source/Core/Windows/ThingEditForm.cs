@@ -43,6 +43,7 @@ namespace CodeImp.DoomBuilder.Windows
 		#region ================== Variables
 
 		private ICollection<Thing> things;
+        private EnhancedPropertiesPanel enhancedProperties;
 		private ThingTypeInfo thinginfo;
 		
 		#endregion
@@ -82,6 +83,8 @@ namespace CodeImp.DoomBuilder.Windows
 
 			// Keep this list
 			this.things = things;
+            if(EnhancedSurfaceEditor.Active)
+                enhancedProperties = EnhancedPropertiesPanel.Attach(this, apply, things);
 			if(things.Count > 1) this.Text = "Edit Things (" + things.Count + ")";
 			else if(things.Count == 1) this.Text = "Edit Thing (Index: " + General.GetByIndex(things, 0).Index + ")";
 			
@@ -254,7 +257,8 @@ namespace CodeImp.DoomBuilder.Windows
 			General.Settings.SetDefaultThingFlags(defaultflags);
 			
 			// Done
-			General.Map.IsChanged = true;
+			if(enhancedProperties != null) enhancedProperties.Apply();
+            General.Map.IsChanged = true;
 			this.DialogResult = DialogResult.OK;
 			this.Close();
 		}

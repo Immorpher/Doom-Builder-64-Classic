@@ -8,15 +8,16 @@ using System.Text;
 
 namespace CodeImp.DoomBuilder.IO
 {
-    public enum EnhancedKind { Floor, Ceiling, Volume, Wall }
+    public enum EnhancedKind { Floor, Ceiling, Volume, Wall, Clip, Blind, NoBlockmap, MergeSides, SectorLabel, LineLabel, ThingLabel }
 
     internal sealed class EnhancedRecord
     {
         internal readonly EnhancedKind Kind;
         internal readonly int Receptor, Donor;
-        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor)
+        internal readonly string Label;
+        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor, string label = null)
         {
-            Kind = kind; Receptor = receptor; Donor = donor;
+            Kind = kind; Receptor = receptor; Donor = donor; Label = label;
         }
     }
 
@@ -142,6 +143,97 @@ namespace CodeImp.DoomBuilder.IO
             return result;
         }
 
+        // Explorer views index editable sectors and lines, not render helpers.
+        // BLOCKMAP is generated before ENHANCED baking; the original indices
+        // are retained as the prefix of the final linedef array. REJECT is
+        // expanded to the final sector count and therefore needs a new stride.
+        internal static Dictionary<string, byte[]> ProjectExplorerTables(byte[] metadata,
+            IDictionary<string, byte[]> baked, IDictionary<string, byte[]> authoring)
+        {
+            Dictionary<string, byte[]> source = Recover(metadata, baked);
+            foreach(string name in new string[] { "VERTEXES", "LINEDEFS", "SIDEDEFS", "SECTORS", "ENHANCED" })
+            {
+                byte[] expected, actual = source[name];
+                Require(authoring.TryGetValue(name, out expected) && expected != null &&
+                    actual != null && expected.Length == actual.Length, "explorer source " + name + " mismatch.");
+                for(int i = 0; i < actual.Length; i++)
+                    if(expected[i] != actual[i]) throw new InvalidDataException("ENHANCED: explorer source " + name + " mismatch.");
+            }
+
+            int originalLines = source["LINEDEFS"].Length / 16;
+            int compiledLines = (int)ReadUInt(metadata, 24);
+            int originalSectors = source["SECTORS"].Length / 24;
+            int compiledSectors = baked["SECTORS"].Length / 24;
+            Require(ReadUInt(metadata, 32) == (uint)originalSectors,
+                "explorer cannot map changed sector indices.");
+            Dictionary<string, byte[]> result = new Dictionary<string, byte[]>();
+            foreach(string name in new string[] { "VERTEXES", "LINEDEFS", "SIDEDEFS", "SECTORS" })
+                result.Add(name, source[name]);
+
+            // Retain the existing Blockmap Mode count check if the normal
+            // builder pruned a degenerate linedef before ENHANCED baking.
+            if(compiledLines != originalLines)
+            {
+                byte[] prefix = new byte[compiledLines * 16];
+                Buffer.BlockCopy(baked["LINEDEFS"], 0, prefix, 0, prefix.Length);
+                result["LINEDEFS"] = prefix;
+            }
+            byte[] blockmap;
+            if(baked.TryGetValue("BLOCKMAP", out blockmap) && blockmap != null)
+                result.Add("BLOCKMAP", blockmap);
+
+            byte[] reject;
+            if(baked.TryGetValue("REJECT", out reject) && reject != null)
+            {
+                Require(reject.Length == ((long)compiledSectors * compiledSectors + 7) / 8,
+                    "explorer has an invalid baked REJECT table.");
+                byte[] projected = new byte[(int)(((long)originalSectors * originalSectors + 7) / 8)];
+                for(int a = 0; a < originalSectors; a++)
+                    for(int b = 0; b < originalSectors; b++)
+                    {
+                        long from = (long)a * compiledSectors + b;
+                        long to = (long)a * originalSectors + b;
+                        if((reject[(int)(from >> 3)] & (1 << (int)(from & 7))) != 0)
+                            projected[(int)(to >> 3)] |= (byte)(1 << (int)(to & 7));
+                    }
+                result.Add("REJECT", projected);
+            }
+            return result;
+        }
+
+        // Hex-encoded UTF-8 keeps labels unambiguous even with spaces, quotes,
+        // comment characters, and non-ASCII text in the ASCII FS2 stream.
+        private static readonly Encoding LabelEncoding = new UTF8Encoding(false, true);
+        internal static string EncodeLabel(string label)
+        {
+            return BitConverter.ToString(LabelEncoding.GetBytes(label)).Replace("-", "").ToLowerInvariant();
+        }
+
+        internal static string DecodeLabel(string hex)
+        {
+            Require(hex.Length > 0 && hex.Length % 2 == 0, "invalid label encoding.");
+            byte[] data = new byte[hex.Length / 2];
+            for(int i = 0; i < data.Length; i++)
+                Require(byte.TryParse(hex.Substring(i * 2, 2), NumberStyles.AllowHexSpecifier,
+                    CultureInfo.InvariantCulture, out data[i]), "invalid label encoding.");
+            try { return LabelEncoding.GetString(data); }
+            catch(DecoderFallbackException) { throw new InvalidDataException("ENHANCED: invalid UTF-8 label."); }
+        }
+
+        internal static bool IsRelationship(EnhancedKind kind)
+        {
+            return kind == EnhancedKind.Floor || kind == EnhancedKind.Ceiling ||
+                kind == EnhancedKind.Volume || kind == EnhancedKind.Wall;
+        }
+
+        private static int ParseIndex(string word)
+        {
+            int index;
+            Require(int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out index) && index >= 0,
+                "invalid source index.");
+            return index;
+        }
+
         internal static List<EnhancedRecord> Parse(byte[] data)
         {
             Require(data != null && data.Length > 0, "empty authoring metadata.");
@@ -163,6 +255,37 @@ namespace CodeImp.DoomBuilder.IO
                     continue;
                 }
                 EnhancedKind kind;
+                if(w[0] == "clip" || w[0] == "blind" || w[0] == "noblockmap" || w[0] == "mergesides" || w[0] == "label")
+                {
+                    int index, value = 0;
+                    string label = null;
+                    if(w[0] == "label")
+                    {
+                        Require(w.Length == 4, "invalid label directive.");
+                        Require(w[1] == "sector" || w[1] == "line" || w[1] == "thing", "invalid label element type.");
+                        kind = w[1] == "sector" ? EnhancedKind.SectorLabel :
+                               w[1] == "line" ? EnhancedKind.LineLabel : EnhancedKind.ThingLabel;
+                        index = ParseIndex(w[2]);
+                        label = DecodeLabel(w[3]);
+                        Require(label.Length > 0, "empty label.");
+                    }
+                    else
+                    {
+                        Require(w.Length == (w[0] == "clip" ? 3 : 2), "invalid build option.");
+                        kind = w[0] == "clip" ? EnhancedKind.Clip : w[0] == "blind" ? EnhancedKind.Blind :
+                            w[0] == "noblockmap" ? EnhancedKind.NoBlockmap : EnhancedKind.MergeSides;
+                        index = ParseIndex(w[1]);
+                        if(kind == EnhancedKind.Clip)
+                        {
+                            value = ParseIndex(w[2]);
+                            Require(value <= 7, "clip density must be 0–7.");
+                        }
+                    }
+                    Require(seen.Add(((int)kind).ToString(CultureInfo.InvariantCulture) + ":" +
+                        index.ToString(CultureInfo.InvariantCulture)), "duplicate metadata directive.");
+                    records.Add(new EnhancedRecord(kind, index, value, label));
+                    continue;
+                }
                 switch(w[0])
                 {
                     case "surface":
@@ -190,7 +313,7 @@ namespace CodeImp.DoomBuilder.IO
                 Require(seen.Add(key), "duplicate relationship.");
                 records.Add(new EnhancedRecord(kind, receptor, donor));
             }
-            Require(header && records.Count > 0, "missing FS2 header or relationships.");
+            Require(header, "missing FS2 header.");
             return records;
         }
 
@@ -201,6 +324,27 @@ namespace CodeImp.DoomBuilder.IO
             StringBuilder text = new StringBuilder("FS2\n");
             foreach(EnhancedRecord record in records)
             {
+                if(!IsRelationship(record.Kind))
+                {
+                    string index = record.Receptor.ToString(CultureInfo.InvariantCulture);
+                    switch(record.Kind)
+                    {
+                        case EnhancedKind.Clip:
+                            text.Append("clip ").Append(index).Append(' ').Append(record.Donor.ToString(CultureInfo.InvariantCulture)); break;
+                        case EnhancedKind.Blind: text.Append("blind ").Append(index); break;
+                        case EnhancedKind.NoBlockmap: text.Append("noblockmap ").Append(index); break;
+                        case EnhancedKind.MergeSides: text.Append("mergesides ").Append(index); break;
+                        case EnhancedKind.SectorLabel:
+                        case EnhancedKind.LineLabel:
+                        case EnhancedKind.ThingLabel:
+                            text.Append("label ").Append(record.Kind == EnhancedKind.SectorLabel ? "sector" :
+                                record.Kind == EnhancedKind.LineLabel ? "line" : "thing").Append(' ').Append(index)
+                                .Append(' ').Append(EncodeLabel(record.Label)); break;
+                        default: throw new InvalidDataException("ENHANCED: unknown metadata kind.");
+                    }
+                    text.Append('\n');
+                    continue;
+                }
                 string directive = record.Kind == EnhancedKind.Wall ? "wall" :
                     record.Kind == EnhancedKind.Volume ? "volume" : "surface";
                 text.Append(directive).Append(' ')

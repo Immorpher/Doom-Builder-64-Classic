@@ -54,12 +54,16 @@ namespace CodeImp.DoomBuilder.IO
             return base.Read(map, mapname);
         }
 
-        protected override void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines)
+        protected override void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines, Dictionary<int, Thing> things)
         {
             byte[] metadata = ReadLump(wad, "ENHANCED");
             if(metadata == null) return;
-            foreach(EnhancedRecord record in EnhancedMapData.Parse(metadata))
+            List<EnhancedRecord> records = EnhancedMapData.Parse(metadata);
+            // Relationships first, so a missing legacy density can default to the
+            // old 8-unit grid. Explicit clip records (including zero) win.
+            foreach(EnhancedRecord record in records)
             {
+                if(!EnhancedMapData.IsRelationship(record.Kind)) continue;
                 MapElement receptor, donor;
                 if(record.Kind == EnhancedKind.Wall)
                 {
@@ -77,6 +81,39 @@ namespace CodeImp.DoomBuilder.IO
                     receptor = r; donor = d;
                 }
                 receptor.AddEnhancedReference(record.Kind, donor);
+                if(donor is Sector) donor.EnhancedClipGridDensity = 5;
+            }
+            foreach(EnhancedRecord record in records)
+            {
+                if(EnhancedMapData.IsRelationship(record.Kind)) continue;
+                int index = record.Receptor;
+                Sector sector; Linedef line; Thing thing;
+                switch(record.Kind)
+                {
+                    case EnhancedKind.Clip:
+                    case EnhancedKind.Blind:
+                    case EnhancedKind.SectorLabel:
+                        if(!sectors.TryGetValue(index, out sector))
+                            throw new InvalidDataException("ENHANCED: sector metadata refers to a missing sector.");
+                        if(record.Kind == EnhancedKind.Clip) sector.EnhancedClipGridDensity = record.Donor;
+                        else if(record.Kind == EnhancedKind.Blind) sector.EnhancedBlindToMonsters = true;
+                        else sector.EnhancedLabel = record.Label;
+                        break;
+                    case EnhancedKind.NoBlockmap:
+                    case EnhancedKind.MergeSides:
+                    case EnhancedKind.LineLabel:
+                        if(!lines.TryGetValue(index, out line))
+                            throw new InvalidDataException("ENHANCED: linedef metadata refers to a missing linedef.");
+                        if(record.Kind == EnhancedKind.NoBlockmap) line.EnhancedNoBlockmap = true;
+                        else if(record.Kind == EnhancedKind.MergeSides) line.EnhancedMergeSides = true;
+                        else line.EnhancedLabel = record.Label;
+                        break;
+                    case EnhancedKind.ThingLabel:
+                        if(!things.TryGetValue(index, out thing))
+                            throw new InvalidDataException("ENHANCED: thing label refers to a missing thing.");
+                        thing.EnhancedLabel = record.Label;
+                        break;
+                }
             }
         }
 
@@ -115,6 +152,37 @@ namespace CodeImp.DoomBuilder.IO
             List<EnhancedRecord> records = new List<EnhancedRecord>();
             Collect(map.Sectors, records);
             Collect(map.Linedefs, records);
+            HashSet<int> donors = new HashSet<int>();
+            foreach(EnhancedRecord record in records)
+                if(record.Kind != EnhancedKind.Wall) donors.Add(record.Donor);
+            // The enumerations below are in exactly the same order as native IO.
+            int index = 0;
+            foreach(Sector sector in map.Sectors)
+            {
+                if(donors.Contains(index) || sector.EnhancedClipGridDensity != 0)
+                    records.Add(new EnhancedRecord(EnhancedKind.Clip, index, sector.EnhancedClipGridDensity));
+                if(sector.EnhancedBlindToMonsters)
+                    records.Add(new EnhancedRecord(EnhancedKind.Blind, index, 0));
+                if(sector.EnhancedLabel.Length != 0)
+                    records.Add(new EnhancedRecord(EnhancedKind.SectorLabel, index, 0, sector.EnhancedLabel));
+                index++;
+            }
+            index = 0;
+            foreach(Linedef line in map.Linedefs)
+            {
+                if(line.EnhancedNoBlockmap) records.Add(new EnhancedRecord(EnhancedKind.NoBlockmap, index, 0));
+                if(line.EnhancedMergeSides) records.Add(new EnhancedRecord(EnhancedKind.MergeSides, index, 0));
+                if(line.EnhancedLabel.Length != 0)
+                    records.Add(new EnhancedRecord(EnhancedKind.LineLabel, index, 0, line.EnhancedLabel));
+                index++;
+            }
+            index = 0;
+            foreach(Thing thing in map.Things)
+            {
+                if(thing.EnhancedLabel.Length != 0)
+                    records.Add(new EnhancedRecord(EnhancedKind.ThingLabel, index, 0, thing.EnhancedLabel));
+                index++;
+            }
             byte[] metadata = EnhancedMapData.Encode(records);
             // Validate before writing any geometry, including duplicate/self references.
             if(metadata != null) EnhancedMapData.Parse(metadata);

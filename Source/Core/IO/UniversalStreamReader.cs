@@ -409,6 +409,20 @@ namespace CodeImp.DoomBuilder.IO
 			// Go for all the elements in the collection
 			foreach(UniversalEntry e in collection)
 			{
+                if(EnhancedSurfaceEditor.Active)
+                {
+                    if(e.Key == "db64_enhanced_label" && e.Value is string &&
+                        (element is Sector || element is Linedef || element is Thing))
+                    { element.EnhancedLabel = EnhancedMapData.DecodeLabel((string)e.Value); continue; }
+                    if(e.Key == "db64_enhanced_clip" && e.Value is int && element is Sector)
+                    { element.EnhancedClipGridDensity = (int)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_blind" && e.Value is bool && element is Sector)
+                    { element.EnhancedBlindToMonsters = (bool)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_noblockmap" && e.Value is bool && element is Linedef)
+                    { element.EnhancedNoBlockmap = (bool)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_mergesides" && e.Value is bool && element is Linedef)
+                    { element.EnhancedMergeSides = (bool)e.Value; continue; }
+                }
 				// Check if not a managed field
 				if(!config.SettingExists("managedfields." + elementname + "." + e.Key))
 				{

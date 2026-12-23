@@ -285,6 +285,7 @@
       <DependentUpon>ImageSelectorControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Windows\IMainForm.cs" />
+    <Compile Include="Windows\EnhancedPropertiesPanel.cs" />
     <Compile Include="Windows\LinedefEditForm.cs">
       <SubType>Form</SubType>
     </Compile>

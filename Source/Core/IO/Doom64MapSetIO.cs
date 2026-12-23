@@ -309,7 +309,7 @@ namespace CodeImp.DoomBuilder.IO
 
             // This reads a map from the file and returns a MapSet
         protected virtual bool SupportsEnhanced { get { return false; } }
-        protected virtual void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines) { }
+        protected virtual void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines, Dictionary<int, Thing> things) { }
 
         public override MapSet Read(MapSet map, string mapname)
 		{
@@ -334,8 +334,8 @@ namespace CodeImp.DoomBuilder.IO
 			Dictionary<int, Linedef> linelink = ReadLinedefs(map, firstindex, vertexlink, sectorlink);
 
 			// Read things
-			ReadThings(map, firstindex);
-            if(SupportsEnhanced) ReadEnhancedLinks(sectorlink, linelink);
+			Dictionary<int, Thing> thinglink = ReadThings(map, firstindex);
+            if(SupportsEnhanced) ReadEnhancedLinks(sectorlink, linelink, thinglink);
 
             // Read macros
             //ReadMacros(map, firstindex);
@@ -400,7 +400,7 @@ namespace CodeImp.DoomBuilder.IO
         }*/
 
         // This reads the THINGS from WAD file
-        private void ReadThings(MapSet map, int firstindex)
+        private Dictionary<int, Thing> ReadThings(MapSet map, int firstindex)
 		{
 			MemoryStream mem;
 			BinaryReader reader;
@@ -416,6 +416,7 @@ namespace CodeImp.DoomBuilder.IO
 			// Prepare to read the items
 			mem = new MemoryStream(lump.Stream.ReadAllBytes());
             num = (int)lump.Stream.Length / 14;
+            Dictionary<int, Thing> link = new Dictionary<int, Thing>(num);
 			reader = new BinaryReader(mem);
 			
 			// Read items from the lump
@@ -442,10 +443,12 @@ namespace CodeImp.DoomBuilder.IO
 				// Create new item
 				t = map.CreateThing();
                 t.Update(type, x, y, z, angle, stringflags, tag, 0);
+                link.Add(i, t);
 			}
 
 			// Done
 			mem.Dispose();
+            return link;
 		}
 
 		// This reads the VERTICES from WAD file

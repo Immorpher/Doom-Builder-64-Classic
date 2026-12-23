@@ -72,6 +72,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private Linedef hoverline;
         private const string NoBlockmap="268435456", Hide="128", Show="256";
         private static bool Legacy(Linedef l) { return l.IsFlagSet(Hide) && l.IsFlagSet(Show); }
+        private static bool ExplicitNoBlockmap(Linedef l)
+        { return l.IsFlagSet(NoBlockmap) || (EnhancedSurfaceEditor.Active && l.EnhancedNoBlockmap); }
         public override void OnEngage()
         {
             base.OnEngage();
@@ -117,7 +119,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 foreach(int index in next.Included) includedLines.Add(current[index]);
                 excludedAtBuild=new HashSet<Linedef>();
                 foreach(Linedef l in current)
-                    if(l.IsFlagSet(NoBlockmap) || Legacy(l)) excludedAtBuild.Add(l);
+                    if(ExplicitNoBlockmap(l) || Legacy(l)) excludedAtBuild.Add(l);
                 snapshot=next; builtLines=current; dirty=false; hovered=-1; hoverline=null;
             }
             catch(Exception e)
@@ -197,9 +199,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
             base.OnSelectEnd();
             Linedef l=PickLine(); if(l==null || building) return;
             General.Map.UndoRedo.CreateUndo("Toggle No Blockmap");
-            bool legacy=Legacy(l), excluded=l.IsFlagSet(NoBlockmap);
-            if(legacy) l.SetFlag(Show,false);
-            l.SetFlag(NoBlockmap,!(legacy || excluded));
+            if(EnhancedSurfaceEditor.Active)
+                l.EnhancedNoBlockmap = !l.EnhancedNoBlockmap;
+            else
+            {
+                bool legacy=Legacy(l), excluded=l.IsFlagSet(NoBlockmap);
+                if(legacy) l.SetFlag(Show,false);
+                l.SetFlag(NoBlockmap,!(legacy || excluded));
+            }
             l.UpdateCache(); General.Map.IsChanged=true; dirty=true;
             UpdateStatus(); OnRedrawDisplay();
         }
@@ -249,7 +256,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 }
                 foreach(Linedef l in General.Map.Map.Linedefs)
                 {
-                    PixelColor c=l.IsFlagSet(NoBlockmap)?new PixelColor(255,255,65,65):Legacy(l)?new PixelColor(255,255,210,50):(includedLines!=null && !includedLines.Contains(l) && !excludedAtBuild.Contains(l))?new PixelColor(255,150,150,150):new PixelColor(255,75,220,125);
+                    PixelColor c=ExplicitNoBlockmap(l)?new PixelColor(255,255,65,65):Legacy(l)?new PixelColor(255,255,210,50):(includedLines!=null && !includedLines.Contains(l) && !excludedAtBuild.Contains(l))?new PixelColor(255,150,150,150):new PixelColor(255,75,220,125);
                     DrawLine(l,c,1.5f);
                 }
                 if(snapshot!=null && hovered>=0 && snapshot.Blocks[hovered]!=null)

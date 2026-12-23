@@ -305,6 +305,21 @@ namespace CodeImp.DoomBuilder.IO
 		// This adds custom fields from a map element to a collection
 		private void AddCustomFields(MapElement element, string elementname, UniversalCollection collection)
 		{
+            if(EnhancedSurfaceEditor.Active)
+            {
+                if(element.EnhancedLabel.Length != 0)
+                    collection.Add("db64_enhanced_label", EnhancedMapData.EncodeLabel(element.EnhancedLabel));
+                if(element is Sector)
+                {
+                    if(element.EnhancedClipGridDensity != 0) collection.Add("db64_enhanced_clip", element.EnhancedClipGridDensity);
+                    if(element.EnhancedBlindToMonsters) collection.Add("db64_enhanced_blind", true);
+                }
+                if(element is Linedef)
+                {
+                    if(element.EnhancedNoBlockmap) collection.Add("db64_enhanced_noblockmap", true);
+                    if(element.EnhancedMergeSides) collection.Add("db64_enhanced_mergesides", true);
+                }
+            }
 			// Add custom fields
 			foreach(KeyValuePair<string, UniValue> f in element.Fields)
 			{

@@ -321,6 +321,9 @@ namespace CodeImp.DoomBuilder.Rendering
 
 				// Done
 				graphics.Shaders.Display2D.End();
+                // Author labels are above every 2D presentation layer, including
+                // selection overlays. They are deliberately not part of geometry.
+                if(EnhancedSurfaceEditor.Active) DrawEnhancedLabels();
 				graphics.FinishRendering();
 				graphics.Present();
 
@@ -589,7 +592,8 @@ namespace CodeImp.DoomBuilder.Rendering
 		public PixelColor DetermineLinedefColor(Linedef l)
 		{
 			// Lines excluded from the BSP64 blockmap calculation according to BSP64 Enhanced
-			bool isnoblockmap = l.NoBlockmapFlag || (l.HideOnAutomapFlag && l.ShowOnAutomapFlag);
+			bool isnoblockmap = l.NoBlockmapFlag || (l.HideOnAutomapFlag && l.ShowOnAutomapFlag) ||
+                (EnhancedSurfaceEditor.Active && l.EnhancedNoBlockmap);
 
 			if(l.Selected)
 				return General.Colors.Selection;
@@ -1452,6 +1456,61 @@ namespace CodeImp.DoomBuilder.Rendering
 				graphics.Shaders.Display2D.End();
 			}
 		}
+
+        private void DrawEnhancedLabels()
+        {
+            if(General.Map.Map == null) return;
+            TextLabel label = null;
+            try
+            {
+                graphics.Device.SetRenderState(RenderState.SourceBlend, Blend.SourceAlpha);
+                graphics.Device.SetRenderState(RenderState.DestinationBlend, Blend.InverseSourceAlpha);
+                foreach(Sector sector in General.Map.Map.Sectors)
+                {
+                    if(sector.EnhancedLabel.Length == 0) continue;
+                    foreach(var position in sector.Labels)
+                        DrawEnhancedLabel(ref label, sector.EnhancedLabel, position.position, 13f);
+                }
+                foreach(Linedef line in General.Map.Map.Linedefs)
+                    if(line.EnhancedLabel.Length != 0)
+                        DrawEnhancedLabel(ref label, line.EnhancedLabel, line.GetCenterPoint(), 0f);
+                foreach(Thing thing in General.Map.Map.Things)
+                    if(thing.EnhancedLabel.Length != 0)
+                        DrawEnhancedLabel(ref label, thing.EnhancedLabel, (Vector2D)thing.Position, -13f);
+            }
+            finally
+            {
+                if(label != null)
+                {
+                    graphics.Device.SetStreamSource(0, null, 0, 0);
+                    label.Dispose();
+                }
+            }
+        }
+
+        private void DrawEnhancedLabel(ref TextLabel label, string text, Vector2D position, float offset)
+        {
+            Vector2D p = MapToDisplay(position);
+            if(p.x < 0 || p.y < 0 || p.x > windowsize.Width || p.y > windowsize.Height) return;
+            if(label == null)
+            {
+                label = new TextLabel(64);
+                label.TransformCoords = false;
+                label.AlignX = TextAlignmentX.Center;
+                label.AlignY = TextAlignmentY.Middle;
+                label.Scale = 12f;
+                label.Color = new PixelColor(255, 255, 235, 160);
+                label.Backcolor = General.Colors.Background.WithAlpha(255);
+            }
+            label.Rectangle = new RectangleF(p.x, p.y + offset, 0f, 0f);
+            // TextLabel's renderer has an ASCII font; retain original UTF-8 in
+            // the metadata and use its normal text display conventions here.
+            char[] printable = text.ToCharArray();
+            for(int i = 0; i < printable.Length; i++)
+                if(printable[i] < 32 || printable[i] > 126) printable[i] = '?';
+            label.Text = new string(printable);
+            RenderText(label);
+        }
 
 		// This renders text
 		public void RenderText(TextLabel text)
