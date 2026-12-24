@@ -507,7 +507,8 @@ namespace CodeImp.DoomBuilder.Map
             template.CopyPropertiesTo(result);
             // New donor is a fresh control, not another named/flagged receptor.
             result.EnhancedLabel = "";
-            result.EnhancedClipGridDensity = 0;
+            result.EnhancedTopClipGridDensity = 0;
+            result.EnhancedBottomClipGridDensity = 0;
             result.EnhancedBlindToMonsters = false;
             result.ClearFlags();
             result.Tag = 0; result.Effect = 0;

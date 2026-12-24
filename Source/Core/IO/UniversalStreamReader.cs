@@ -415,7 +415,11 @@ namespace CodeImp.DoomBuilder.IO
                         (element is Sector || element is Linedef || element is Thing))
                     { element.EnhancedLabel = EnhancedMapData.DecodeLabel((string)e.Value); continue; }
                     if(e.Key == "db64_enhanced_clip" && e.Value is int && element is Sector)
-                    { element.EnhancedClipGridDensity = (int)e.Value; continue; }
+                    { element.EnhancedTopClipGridDensity = (int)e.Value; element.EnhancedBottomClipGridDensity = (int)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_topclip" && e.Value is int && element is Sector)
+                    { element.EnhancedTopClipGridDensity = (int)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_bottomclip" && e.Value is int && element is Sector)
+                    { element.EnhancedBottomClipGridDensity = (int)e.Value; continue; }
                     if(e.Key == "db64_enhanced_blind" && e.Value is bool && element is Sector)
                     { element.EnhancedBlindToMonsters = (bool)e.Value; continue; }
                     if(e.Key == "db64_enhanced_noblockmap" && e.Value is bool && element is Linedef)

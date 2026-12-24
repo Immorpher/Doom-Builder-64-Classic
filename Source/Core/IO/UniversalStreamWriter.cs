@@ -311,7 +311,8 @@ namespace CodeImp.DoomBuilder.IO
                     collection.Add("db64_enhanced_label", EnhancedMapData.EncodeLabel(element.EnhancedLabel));
                 if(element is Sector)
                 {
-                    if(element.EnhancedClipGridDensity != 0) collection.Add("db64_enhanced_clip", element.EnhancedClipGridDensity);
+                    if(element.EnhancedTopClipGridDensity != 0) collection.Add("db64_enhanced_topclip", element.EnhancedTopClipGridDensity);
+                    if(element.EnhancedBottomClipGridDensity != 0) collection.Add("db64_enhanced_bottomclip", element.EnhancedBottomClipGridDensity);
                     if(element.EnhancedBlindToMonsters) collection.Add("db64_enhanced_blind", true);
                 }
                 if(element is Linedef)

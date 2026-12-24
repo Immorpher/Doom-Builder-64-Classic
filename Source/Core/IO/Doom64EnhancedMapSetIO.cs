@@ -81,7 +81,11 @@ namespace CodeImp.DoomBuilder.IO
                     receptor = r; donor = d;
                 }
                 receptor.AddEnhancedReference(record.Kind, donor);
-                if(donor is Sector) donor.EnhancedClipGridDensity = 5;
+                if(donor is Sector)
+                {
+                    donor.EnhancedTopClipGridDensity = 5;
+                    donor.EnhancedBottomClipGridDensity = 5;
+                }
             }
             foreach(EnhancedRecord record in records)
             {
@@ -95,7 +99,11 @@ namespace CodeImp.DoomBuilder.IO
                     case EnhancedKind.SectorLabel:
                         if(!sectors.TryGetValue(index, out sector))
                             throw new InvalidDataException("ENHANCED: sector metadata refers to a missing sector.");
-                        if(record.Kind == EnhancedKind.Clip) sector.EnhancedClipGridDensity = record.Donor;
+                        if(record.Kind == EnhancedKind.Clip)
+                        {
+                            sector.EnhancedTopClipGridDensity = record.Donor;
+                            sector.EnhancedBottomClipGridDensity = record.BottomDensity;
+                        }
                         else if(record.Kind == EnhancedKind.Blind) sector.EnhancedBlindToMonsters = true;
                         else sector.EnhancedLabel = record.Label;
                         break;
@@ -159,8 +167,8 @@ namespace CodeImp.DoomBuilder.IO
             int index = 0;
             foreach(Sector sector in map.Sectors)
             {
-                if(donors.Contains(index) || sector.EnhancedClipGridDensity != 0)
-                    records.Add(new EnhancedRecord(EnhancedKind.Clip, index, sector.EnhancedClipGridDensity));
+                if(donors.Contains(index) || sector.EnhancedTopClipGridDensity != 0 || sector.EnhancedBottomClipGridDensity != 0)
+                    records.Add(new EnhancedRecord(EnhancedKind.Clip, index, sector.EnhancedTopClipGridDensity, null, sector.EnhancedBottomClipGridDensity));
                 if(sector.EnhancedBlindToMonsters)
                     records.Add(new EnhancedRecord(EnhancedKind.Blind, index, 0));
                 if(sector.EnhancedLabel.Length != 0)

@@ -14,10 +14,12 @@ namespace CodeImp.DoomBuilder.IO
     {
         internal readonly EnhancedKind Kind;
         internal readonly int Receptor, Donor;
+        internal readonly int BottomDensity;
         internal readonly string Label;
-        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor, string label = null)
+        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor, string label = null, int bottomDensity = -1)
         {
             Kind = kind; Receptor = receptor; Donor = donor; Label = label;
+            BottomDensity = kind == EnhancedKind.Clip && bottomDensity == -1 ? donor : bottomDensity;
         }
     }
 
@@ -257,7 +259,7 @@ namespace CodeImp.DoomBuilder.IO
                 EnhancedKind kind;
                 if(w[0] == "clip" || w[0] == "blind" || w[0] == "noblockmap" || w[0] == "mergesides" || w[0] == "label")
                 {
-                    int index, value = 0;
+                    int index, value = 0, bottom = -1;
                     string label = null;
                     if(w[0] == "label")
                     {
@@ -271,19 +273,20 @@ namespace CodeImp.DoomBuilder.IO
                     }
                     else
                     {
-                        Require(w.Length == (w[0] == "clip" ? 3 : 2), "invalid build option.");
+                        Require(w[0] == "clip" ? w.Length == 3 || w.Length == 4 : w.Length == 2, "invalid build option.");
                         kind = w[0] == "clip" ? EnhancedKind.Clip : w[0] == "blind" ? EnhancedKind.Blind :
                             w[0] == "noblockmap" ? EnhancedKind.NoBlockmap : EnhancedKind.MergeSides;
                         index = ParseIndex(w[1]);
                         if(kind == EnhancedKind.Clip)
                         {
                             value = ParseIndex(w[2]);
-                            Require(value <= 7, "clip density must be 0–7.");
+                            bottom = w.Length == 4 ? ParseIndex(w[3]) : value;
+                            Require(value <= 7 && bottom <= 7, "clip density must be 0–7.");
                         }
                     }
                     Require(seen.Add(((int)kind).ToString(CultureInfo.InvariantCulture) + ":" +
                         index.ToString(CultureInfo.InvariantCulture)), "duplicate metadata directive.");
-                    records.Add(new EnhancedRecord(kind, index, value, label));
+                    records.Add(new EnhancedRecord(kind, index, value, label, bottom));
                     continue;
                 }
                 switch(w[0])
@@ -330,7 +333,10 @@ namespace CodeImp.DoomBuilder.IO
                     switch(record.Kind)
                     {
                         case EnhancedKind.Clip:
-                            text.Append("clip ").Append(index).Append(' ').Append(record.Donor.ToString(CultureInfo.InvariantCulture)); break;
+                            Require(record.Donor >= 0 && record.Donor <= 7 && record.BottomDensity >= 0 && record.BottomDensity <= 7,
+                                "clip density must be 0–7.");
+                            text.Append("clip ").Append(index).Append(' ').Append(record.Donor.ToString(CultureInfo.InvariantCulture))
+                                .Append(' ').Append(record.BottomDensity.ToString(CultureInfo.InvariantCulture)); break;
                         case EnhancedKind.Blind: text.Append("blind ").Append(index); break;
                         case EnhancedKind.NoBlockmap: text.Append("noblockmap ").Append(index); break;
                         case EnhancedKind.MergeSides: text.Append("mergesides ").Append(index); break;

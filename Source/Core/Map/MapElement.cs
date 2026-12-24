@@ -50,7 +50,7 @@ namespace CodeImp.DoomBuilder.Map
         private string enhancedidentity = "";
         private List<EnhancedReference> enhancedrefs = new List<EnhancedReference>();
         private string enhancedlabel = "";
-        private int enhancedclipdensity;
+        private int enhancedtopclipdensity, enhancedbottomclipdensity;
         private bool enhancedblind, enhancednoblockmap, enhancedmergesides;
 		
 		// Marking
@@ -73,13 +73,22 @@ namespace CodeImp.DoomBuilder.Map
             get { return enhancedlabel; }
             set { string v = value ?? ""; if(v != enhancedlabel) { BeforePropsChange(); enhancedlabel = v; } }
         }
-        public int EnhancedClipGridDensity
+        public int EnhancedTopClipGridDensity
         {
-            get { return enhancedclipdensity; }
+            get { return enhancedtopclipdensity; }
             set
             {
                 if(value < 0 || value > 7) throw new ArgumentOutOfRangeException("value");
-                if(value != enhancedclipdensity) { BeforePropsChange(); enhancedclipdensity = value; }
+                if(value != enhancedtopclipdensity) { BeforePropsChange(); enhancedtopclipdensity = value; }
+            }
+        }
+        public int EnhancedBottomClipGridDensity
+        {
+            get { return enhancedbottomclipdensity; }
+            set
+            {
+                if(value < 0 || value > 7) throw new ArgumentOutOfRangeException("value");
+                if(value != enhancedbottomclipdensity) { BeforePropsChange(); enhancedbottomclipdensity = value; }
             }
         }
         public bool EnhancedBlindToMonsters
@@ -190,7 +199,8 @@ namespace CodeImp.DoomBuilder.Map
                 }
             }
             s.rwString(ref enhancedlabel);
-            s.rwInt(ref enhancedclipdensity);
+            s.rwInt(ref enhancedtopclipdensity);
+            s.rwInt(ref enhancedbottomclipdensity);
             int options = (enhancedblind ? 1 : 0) | (enhancednoblockmap ? 2 : 0) | (enhancedmergesides ? 4 : 0);
             s.rwInt(ref options);
             if(!s.IsWriting)
@@ -231,7 +241,8 @@ namespace CodeImp.DoomBuilder.Map
             if(GetType() == element.GetType())
             {
                 element.enhancedlabel = enhancedlabel;
-                element.enhancedclipdensity = enhancedclipdensity;
+                element.enhancedtopclipdensity = enhancedtopclipdensity;
+                element.enhancedbottomclipdensity = enhancedbottomclipdensity;
                 element.enhancedblind = enhancedblind;
                 element.enhancednoblockmap = enhancednoblockmap;
                 element.enhancedmergesides = enhancedmergesides;

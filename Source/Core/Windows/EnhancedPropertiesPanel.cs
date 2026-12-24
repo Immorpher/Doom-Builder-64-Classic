@@ -12,6 +12,7 @@ namespace CodeImp.DoomBuilder.Windows
         private readonly List<MapElement> elements = new List<MapElement>();
         private readonly TextBox labelText = new TextBox();
         private readonly CheckBox replaceLabels = new CheckBox { AutoSize = true, Text = "Replace labels" };
+        private readonly ComboBox bottomDensity = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox density = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly CheckBox blind = new CheckBox { AutoSize = true, ThreeState = true, Text = "Blind to Monsters" };
         private readonly CheckBox noBlockmap = new CheckBox { AutoSize = true, ThreeState = true, Text = "No Blockmap" };
@@ -57,7 +58,7 @@ namespace CodeImp.DoomBuilder.Windows
             int left = gap * 2;
             int top = Font.Height + gap;
             int width = form.ClientSize.Width - gap * 2;
-            int labelWidth = TextRenderer.MeasureText("Clip Grid Density", Font).Width + gap;
+            int labelWidth = TextRenderer.MeasureText(first is Sector ? "Bottom Clip Grid Density" : "Clip Grid Density", Font).Width + gap;
             Label labelCaption = new Label { AutoSize = true, Text = "Label", Location = new Point(left, top + 3) };
             Controls.Add(labelCaption);
             labelText.Location = new Point(left + labelWidth, top);
@@ -76,26 +77,47 @@ namespace CodeImp.DoomBuilder.Windows
                 top += rowHeight + gap;
                 if(isSector)
                 {
-                    Controls.Add(new Label { AutoSize = true, Text = "Clip Grid Density", Location = new Point(left, top + 3) });
+                    Controls.Add(new Label { AutoSize = true, Text = "Top Clip Grid Density", Location = new Point(left, top + 3) });
                     density.Items.AddRange(new object[] {
                         "0 - None", "1 - Very coarse (128)", "2 - Coarse (64)", "3 - Medium (32)",
                         "4 - Fine (16)", "5 - Very fine (8)", "6 - Ultra fine (4)", "7 - Maximum (2)"
                     });
-                    int selected = first.EnhancedClipGridDensity;
+                    int selected = first.EnhancedTopClipGridDensity;
                     foreach(MapElement e in elements)
-                        if(e.EnhancedClipGridDensity != selected) { selected = -1; break; }
+                        if(e.EnhancedTopClipGridDensity != selected) { selected = -1; break; }
                     density.SelectedIndex = selected;
                     density.Location = new Point(left + labelWidth, top);
                     density.Width = TextRenderer.MeasureText("1 - Very coarse (128)", Font).Width + 4 * gap;
                     Controls.Add(density);
+                    // Keep both face controls on one row whenever the scaled dialog can fit them.
+                    int bottomLeft = density.Right + 2 * gap;
+                    if(bottomLeft + labelWidth + density.Width + left > width)
+                    {
+                        top += rowHeight + gap;
+                        bottomLeft = left;
+                    }
+                    Controls.Add(new Label { AutoSize = true, Text = "Bottom Clip Grid Density", Location = new Point(bottomLeft, top + 3) });
+                    bottomDensity.Items.AddRange(new object[] {
+                        "0 - None", "1 - Very coarse (128)", "2 - Coarse (64)", "3 - Medium (32)",
+                        "4 - Fine (16)", "5 - Very fine (8)", "6 - Ultra fine (4)", "7 - Maximum (2)"
+                    });
+                    selected = first.EnhancedBottomClipGridDensity;
+                    foreach(MapElement e in elements)
+                        if(e.EnhancedBottomClipGridDensity != selected) { selected = -1; break; }
+                    bottomDensity.SelectedIndex = selected;
+                    bottomDensity.Location = new Point(bottomLeft + labelWidth, top);
+                    bottomDensity.Width = density.Width;
+                    Controls.Add(bottomDensity);
                     blind.CheckState = State(elements, e => e.EnhancedBlindToMonsters);
-                    int blindLeft = density.Right + 2 * gap;
+                    int blindLeft = bottomDensity.Right + 2 * gap;
+                    int blindTop = bottomDensity.Top;
                     if(blindLeft + blind.GetPreferredSize(Size.Empty).Width + left > width)
                     {
                         top += rowHeight + gap;
                         blindLeft = left;
+                        blindTop = top;
                     }
-                    blind.Location = new Point(blindLeft, top + 2);
+                    blind.Location = new Point(blindLeft, blindTop + 2);
                     Controls.Add(blind);
                 }
                 else
@@ -141,7 +163,8 @@ namespace CodeImp.DoomBuilder.Windows
                     e.EnhancedLabel = labelText.Text;
                 if(e is Sector)
                 {
-                    if(density.SelectedIndex >= 0) e.EnhancedClipGridDensity = density.SelectedIndex;
+                    if(density.SelectedIndex >= 0) e.EnhancedTopClipGridDensity = density.SelectedIndex;
+                    if(bottomDensity.SelectedIndex >= 0) e.EnhancedBottomClipGridDensity = bottomDensity.SelectedIndex;
                     if(blind.CheckState != CheckState.Indeterminate)
                         e.EnhancedBlindToMonsters = blind.Checked;
                 }
