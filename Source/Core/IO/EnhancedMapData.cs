@@ -8,7 +8,7 @@ using System.Text;
 
 namespace CodeImp.DoomBuilder.IO
 {
-    public enum EnhancedKind { Floor, Ceiling, Volume, Wall, Clip, Blind, NoBlockmap, MergeSides, SectorLabel, LineLabel, ThingLabel }
+    public enum EnhancedKind { Floor, Ceiling, Volume, Wall, Clip, Blind, NoBlockmap, MergeSides, SectorLabel, LineLabel, ThingLabel, NoFlats, NoBsp }
 
     internal sealed class EnhancedRecord
     {
@@ -257,7 +257,7 @@ namespace CodeImp.DoomBuilder.IO
                     continue;
                 }
                 EnhancedKind kind;
-                if(w[0] == "clip" || w[0] == "blind" || w[0] == "noblockmap" || w[0] == "mergesides" || w[0] == "label")
+                if(w[0] == "clip" || w[0] == "blind" || w[0] == "noblockmap" || w[0] == "mergesides" || w[0] == "noflats" || w[0] == "nobsp" || w[0] == "label")
                 {
                     int index, value = 0, bottom = -1;
                     string label = null;
@@ -275,7 +275,8 @@ namespace CodeImp.DoomBuilder.IO
                     {
                         Require(w[0] == "clip" ? w.Length == 3 || w.Length == 4 : w.Length == 2, "invalid build option.");
                         kind = w[0] == "clip" ? EnhancedKind.Clip : w[0] == "blind" ? EnhancedKind.Blind :
-                            w[0] == "noblockmap" ? EnhancedKind.NoBlockmap : EnhancedKind.MergeSides;
+                            w[0] == "noblockmap" ? EnhancedKind.NoBlockmap : w[0] == "mergesides" ? EnhancedKind.MergeSides :
+                            w[0] == "noflats" ? EnhancedKind.NoFlats : EnhancedKind.NoBsp;
                         index = ParseIndex(w[1]);
                         if(kind == EnhancedKind.Clip)
                         {
@@ -340,6 +341,8 @@ namespace CodeImp.DoomBuilder.IO
                         case EnhancedKind.Blind: text.Append("blind ").Append(index); break;
                         case EnhancedKind.NoBlockmap: text.Append("noblockmap ").Append(index); break;
                         case EnhancedKind.MergeSides: text.Append("mergesides ").Append(index); break;
+                        case EnhancedKind.NoFlats: text.Append("noflats ").Append(index); break;
+                        case EnhancedKind.NoBsp: text.Append("nobsp ").Append(index); break;
                         case EnhancedKind.SectorLabel:
                         case EnhancedKind.LineLabel:
                         case EnhancedKind.ThingLabel:

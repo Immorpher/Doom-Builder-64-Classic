@@ -314,11 +314,13 @@ namespace CodeImp.DoomBuilder.IO
                     if(element.EnhancedTopClipGridDensity != 0) collection.Add("db64_enhanced_topclip", element.EnhancedTopClipGridDensity);
                     if(element.EnhancedBottomClipGridDensity != 0) collection.Add("db64_enhanced_bottomclip", element.EnhancedBottomClipGridDensity);
                     if(element.EnhancedBlindToMonsters) collection.Add("db64_enhanced_blind", true);
+                    if(element.EnhancedNoFlats) collection.Add("db64_enhanced_noflats", true);
                 }
                 if(element is Linedef)
                 {
                     if(element.EnhancedNoBlockmap) collection.Add("db64_enhanced_noblockmap", true);
                     if(element.EnhancedMergeSides) collection.Add("db64_enhanced_mergesides", true);
+                    if(element.EnhancedNoBsp) collection.Add("db64_enhanced_nobsp", true);
                 }
             }
 			// Add custom fields

@@ -86,6 +86,373 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     new PixelColor(255, 0, 210, 255));
         }
 
+        private static bool Structural(Linedef line)
+        {
+            return line != null && !line.IsDisposed && !line.EnhancedNoBsp &&
+                (line.Front != null || line.Back != null) &&
+                (line.Front == null || line.Back == null || line.Front.Sector != line.Back.Sector);
+        }
+
+        private static bool Connected(Vertex vertex, Linedef line, Sector sector)
+        {
+            foreach(Linedef other in vertex.Linedefs)
+                if(other != line && Structural(other) &&
+                    ((other.Front != null && other.Front.Sector == sector) ||
+                     (other.Back != null && other.Back.Sector == sector))) return true;
+            return false;
+        }
+
+        private static bool OutlineConnected(Vertex vertex, Linedef line, Sector sector)
+        {
+            foreach(Linedef other in vertex.Linedefs)
+                if(other != line && !other.IsDisposed &&
+                    ((other.Front != null && other.Front.Sector == sector) ||
+                     (other.Back != null && other.Back.Sector == sector))) return true;
+            return false;
+        }
+
+        // A real authored sector boundary remains a boundary when No BSP
+        // excludes it from the rendered topology. Walk a directed closed
+        // contour instead of interpreting its missing BSP neighbours as a
+        // detached reference. Self-referencing guide lines are not contours.
+        private static bool AuthoredBoundary(Sidedef side)
+        {
+            return side != null && !side.IsDisposed && side.Sector != null &&
+                (side.Other == null || side.Other.Sector != side.Sector);
+        }
+
+        private static bool InAuthoredContour(Sidedef side)
+        {
+            if(!AuthoredBoundary(side)) return false;
+            Linedef line = side.Line;
+            Vertex start = side.IsFront ? line.Start : line.End;
+            Vertex end = side.IsFront ? line.End : line.Start;
+            if(start == end) return false;
+            Queue<Vertex> pending = new Queue<Vertex>();
+            HashSet<Vertex> visited = new HashSet<Vertex>();
+            pending.Enqueue(end);
+            visited.Add(end);
+            while(pending.Count > 0)
+            {
+                Vertex vertex = pending.Dequeue();
+                foreach(Linedef other in vertex.Linedefs)
+                {
+                    if(other == line || other.IsDisposed) continue;
+                    Sidedef next = other.Start == vertex ? other.Front : other.Back;
+                    if(!AuthoredBoundary(next) || next.Sector != side.Sector) continue;
+                    Vertex target = next.IsFront ? other.End : other.Start;
+                    if(target == start) return true;
+                    if(visited.Add(target)) pending.Enqueue(target);
+                }
+            }
+            return false;
+        }
+
+        private static bool PossibleRemote(Sidedef side)
+        {
+            if(side == null || side.Sector == null) return false;
+            Linedef line = side.Line;
+            if(Structural(line) && Connected(line.Start, line, side.Sector) &&
+                Connected(line.End, line, side.Sector)) return false;
+            return !InAuthoredContour(side);
+        }
+
+        internal static bool MayHaveRemoteReferences(Linedef line)
+        {
+            return EnhancedSurfaceEditor.Active && line != null && !line.IsDisposed &&
+                (PossibleRemote(line.Front) || PossibleRemote(line.Back));
+        }
+
+        // Half-open horizontal ray crossing; ignore overlays and self-references
+        // so assigning a distant sector cannot make that sector appear local.
+        private static Sector PhysicalSectorAt(Vector2D p, Linedef ignored, IList<Linedef> boundaries)
+        {
+            double nearest = double.PositiveInfinity;
+            Sector result = null;
+            foreach(Linedef other in boundaries)
+            {
+                if(other == ignored) continue;
+                Vector2D a = other.Start.Position, b = other.End.Position;
+                if((a.y > p.y) == (b.y > p.y)) continue;
+                double x = a.x + (double)(p.y - a.y) * (b.x - a.x) / (b.y - a.y);
+                if(x <= p.x || x >= nearest) continue;
+                nearest = x;
+                Sidedef hit = other.SideOfLine(p) < 0 ? other.Front : other.Back;
+                result = hit != null ? hit.Sector : null;
+            }
+            return result;
+        }
+
+        private static double Cross(Vector2D a, Vector2D b)
+        {
+            return (double)a.x * b.y - (double)a.y * b.x;
+        }
+
+        // Sample each interval between structural crossings, rather than just
+        // the midpoint. A long overlay can cross several different sectors.
+        private static List<double> Intervals(Linedef line, IList<Linedef> boundaries)
+        {
+            Vector2D a = line.Start.Position, d = line.End.Position - a;
+            List<double> cuts = new List<double> { 0, 1 };
+            foreach(Linedef other in boundaries)
+            {
+                if(other == line) continue;
+                Vector2D b = other.Start.Position, e = other.End.Position - b;
+                double den = Cross(d, e);
+                if(Math.Abs(den) < 0.000001) continue;
+                double t = Cross(b - a, e) / den, u = Cross(b - a, d) / den;
+                if(t > 0 && t < 1 && u >= 0 && u <= 1) cuts.Add(t);
+            }
+            cuts.Sort();
+            return cuts;
+        }
+
+        private static bool HasLocalReference(Sidedef side, IList<Linedef> boundaries, IList<double> cuts)
+        {
+            Linedef line = side.Line;
+            Vector2D a = line.Start.Position, d = line.End.Position - a;
+            float length = d.GetLength();
+            if(length == 0) return true;
+            Vector2D offset = new Vector2D(d.y / length, -d.x / length) * (side.IsFront ? 0.0625f : -0.0625f);
+            bool insidePhysicalSector = false;
+            for(int i = 1; i < cuts.Count; i++)
+            {
+                if(cuts[i] - cuts[i-1] < 0.000001) continue;
+                Vector2D sample = a + d * (float)((cuts[i] + cuts[i-1]) * 0.5) + offset;
+                Sector actual = PhysicalSectorAt(sample, line, boundaries);
+                if(actual == side.Sector) return true;
+                if(actual != null) insidePhysicalSector = true;
+            }
+            if(!insidePhysicalSector && OutlineConnected(line.Start, line, side.Sector) &&
+                OutlineConnected(line.End, line, side.Sector)) return true;
+            // A true connected structural boundary is local even when its
+            // normal lies in a tiny/degenerate polygon.
+            return Structural(line) && Connected(line.Start, line, side.Sector) &&
+                Connected(line.End, line, side.Sector);
+        }
+
+        // The editor's labels may be missing when remote references or No BSP
+        // prevent a control from triangulating normally. Find closed authored
+        // perimeters independently, counting self-referencing edges only once.
+        // Open guide lines are pruned before looking for simple cycles.
+        private static List<List<Linedef>> ReferenceOutlines(Sector sector, Linedef ignored, bool selfReferences)
+        {
+            Dictionary<Vertex, HashSet<Linedef>> adjacency = new Dictionary<Vertex, HashSet<Linedef>>();
+            HashSet<Linedef> remaining = new HashSet<Linedef>();
+            foreach(Sidedef side in sector.Sidedefs)
+            {
+                Linedef edge = side.Line;
+                if(side.IsDisposed || edge == ignored || edge.IsDisposed || edge.Start == edge.End ||
+                    (edge.End.Position - edge.Start.Position).GetLengthSq() == 0) continue;
+                bool self = side.Other != null && side.Other.Sector == sector;
+                if(self != selfReferences || !remaining.Add(edge)) continue;
+                foreach(Vertex vertex in new Vertex[] { edge.Start, edge.End })
+                {
+                    HashSet<Linedef> incident;
+                    if(!adjacency.TryGetValue(vertex, out incident))
+                        adjacency.Add(vertex, incident = new HashSet<Linedef>());
+                    incident.Add(edge);
+                }
+            }
+
+            Queue<Vertex> pending = new Queue<Vertex>();
+            foreach(var entry in adjacency)
+                if(entry.Value.Count == 1) pending.Enqueue(entry.Key);
+            while(pending.Count > 0)
+            {
+                Vertex vertex = pending.Dequeue();
+                HashSet<Linedef> incident = adjacency[vertex];
+                if(incident.Count != 1) continue;
+                Linedef edge = null;
+                foreach(Linedef candidate in incident) { edge = candidate; break; }
+                Vertex other = edge.Start == vertex ? edge.End : edge.Start;
+                incident.Remove(edge);
+                adjacency[other].Remove(edge);
+                if(adjacency[other].Count == 1) pending.Enqueue(other);
+            }
+
+            List<List<Linedef>> outlines = new List<List<Linedef>>();
+            HashSet<Vertex> visited = new HashSet<Vertex>();
+            foreach(var entry in adjacency)
+            {
+                if(entry.Value.Count == 0 || !visited.Add(entry.Key)) continue;
+                pending.Enqueue(entry.Key);
+                HashSet<Linedef> component = new HashSet<Linedef>();
+                bool simple = true;
+                while(pending.Count > 0)
+                {
+                    Vertex vertex = pending.Dequeue();
+                    if(adjacency[vertex].Count != 2) simple = false;
+                    foreach(Linedef edge in adjacency[vertex])
+                    {
+                        component.Add(edge);
+                        Vertex other = edge.Start == vertex ? edge.End : edge.Start;
+                        if(visited.Add(other)) pending.Enqueue(other);
+                    }
+                }
+                // Ambiguous branched outlines are not reliable
+                // interior tests. Leave them to the ordinary boundary fallback.
+                if(simple && component.Count >= 3) outlines.Add(new List<Linedef>(component));
+            }
+            return outlines;
+        }
+
+        private static List<double> OutlineCrossings(List<Linedef> edges, double y)
+        {
+            List<double> crossings = new List<double>();
+            foreach(Linedef edge in edges)
+            {
+                Vector2D a = edge.Start.Position, b = edge.End.Position;
+                if((a.y > y) == (b.y > y)) continue;
+                crossings.Add(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+            }
+            crossings.Sort();
+            return crossings;
+        }
+
+        // Select the nearest island's interior center. Horizontal spans avoid
+        // placing the arrow in the notch of a concave control or in a hole.
+        private static bool ReferenceOutlineTarget(Sector sector, Linedef ignored, bool selfReferences,
+            Vector2D origin, out Vector2D target)
+        {
+            target = origin;
+            List<List<Linedef>> outlines = ReferenceOutlines(sector, ignored, selfReferences);
+            List<Linedef> edges = new List<Linedef>();
+            HashSet<float> levels = new HashSet<float>();
+            foreach(List<Linedef> outline in outlines)
+                foreach(Linedef edge in outline)
+                {
+                    edges.Add(edge);
+                    levels.Add(edge.Start.Position.y);
+                    levels.Add(edge.End.Position.y);
+                }
+            List<float> heights = new List<float>(levels);
+            heights.Sort();
+            float best = float.PositiveInfinity;
+            foreach(List<Linedef> outline in outlines)
+            {
+                float minx = float.PositiveInfinity, miny = float.PositiveInfinity;
+                float maxx = float.NegativeInfinity, maxy = float.NegativeInfinity;
+                foreach(Linedef edge in outline)
+                    foreach(Vertex vertex in new Vertex[] { edge.Start, edge.End })
+                    {
+                        Vector2D p = vertex.Position;
+                        minx = Math.Min(minx, p.x); maxx = Math.Max(maxx, p.x);
+                        miny = Math.Min(miny, p.y); maxy = Math.Max(maxy, p.y);
+                    }
+                if(maxx <= minx || maxy <= miny) continue;
+                Vector2D center = new Vector2D((minx + maxx) * 0.5f, (miny + maxy) * 0.5f);
+                List<double> samples = new List<double> { center.y };
+                // Include scanlines between vertex heights, so a narrow or
+                // concave lobe is not missed. Bound work for huge controls.
+                List<double> bands = new List<double>();
+                for(int i = 1; i < heights.Count; i++)
+                    if(heights[i-1] >= miny && heights[i] <= maxy)
+                        bands.Add(((double)heights[i-1] + heights[i]) * 0.5);
+                int step = Math.Max(1, (bands.Count + 63) / 64);
+                for(int i = 0; i < bands.Count; i += step) samples.Add(bands[i]);
+
+                float clearance = 0, centerDistance = float.PositiveInfinity;
+                Vector2D point = center;
+                foreach(double y in samples)
+                {
+                    List<double> local = OutlineCrossings(outline, y);
+                    List<double> filled = OutlineCrossings(edges, y);
+                    for(int i = 1; i < local.Count; i += 2)
+                        for(int j = 1; j < filled.Count; j += 2)
+                        {
+                            double lo = Math.Max(local[i-1], filled[j-1]);
+                            double hi = Math.Min(local[i], filled[j]);
+                            if(hi <= lo) continue;
+                            Vector2D candidate = new Vector2D((float)((lo + hi) * 0.5), (float)y);
+                            float distance = (candidate - origin).GetLengthSq();
+                            if(distance <= 0.0001f) continue;
+                            float radius = float.PositiveInfinity;
+                            foreach(Linedef edge in edges)
+                                radius = Math.Min(radius, edge.DistanceToSq(candidate, true));
+                            float middle = (candidate - center).GetLengthSq();
+                            if(radius > clearance || (radius == clearance && radius > 0 && middle < centerDistance))
+                            {
+                                clearance = radius;
+                                centerDistance = middle;
+                                point = candidate;
+                            }
+                        }
+                }
+                if(clearance <= 0) continue;
+                float distanceToIsland = (point - origin).GetLengthSq();
+                if(distanceToIsland < best) { best = distanceToIsland; target = point; }
+            }
+            return best < float.PositiveInfinity;
+        }
+
+        private static bool ReferenceTarget(Sector sector, Linedef line, IList<Linedef> boundaries, out Vector2D target)
+        {
+            Vector2D origin = line.GetCenterPoint();
+            target = origin;
+            float best = float.PositiveInfinity;
+            // Try genuine interior label positions first, including each
+            // island of a disconnected (but normally drawn) sector.
+            foreach(var label in sector.Labels)
+            {
+                if(PhysicalSectorAt(label.position, line, boundaries) != sector) continue;
+                float distance = (label.position - origin).GetLengthSq();
+                if(distance < best && distance > 0.0001f) { best = distance; target = label.position; }
+            }
+            if(best < float.PositiveInfinity) return true;
+            // Prefer the authored interior of an ordinary outline, then a
+            // detached self-referencing control. Neither depends on the BSP.
+            if(ReferenceOutlineTarget(sector, line, false, origin, out target) ||
+                ReferenceOutlineTarget(sector, line, true, origin, out target)) return true;
+            // No trustworthy closed outline: use a real boundary instead.
+            // Never point back to the same line.
+            foreach(Sidedef side in sector.Sidedefs)
+            {
+                if(side.Line == line || !Structural(side.Line)) continue;
+                Vector2D point = side.Line.GetCenterPoint();
+                float distance = (point - origin).GetLengthSq();
+                if(distance < best && distance > 0.0001f) { best = distance; target = point; }
+            }
+            if(best < float.PositiveInfinity) return true;
+            // A control sector can itself have No BSP on every boundary.
+            // Such a sector has no physical label position, but its drawn
+            // outline is still a useful target for a remote collision line.
+            foreach(Sidedef side in sector.Sidedefs)
+            {
+                Linedef other = side.Line;
+                if(other == line || other.IsDisposed ||
+                    other.Start == line.Start || other.Start == line.End ||
+                    other.End == line.Start || other.End == line.End) continue;
+                Vector2D point = other.GetCenterPoint();
+                float distance = (point - origin).GetLengthSq();
+                if(distance < best && distance > 0.0001f) { best = distance; target = point; }
+            }
+            return best < float.PositiveInfinity;
+        }
+
+        internal static void DrawDisconnectedReferences(IRenderer2D renderer, Linedef line)
+        {
+            if(!MayHaveRemoteReferences(line)) return;
+            List<Linedef> boundaries = new List<Linedef>();
+            foreach(Linedef other in General.Map.Map.Linedefs)
+                if(Structural(other)) boundaries.Add(other);
+            List<double> cuts = Intervals(line, boundaries);
+            HashSet<Sector> local = new HashSet<Sector>();
+            HashSet<Sector> remote = new HashSet<Sector>();
+            foreach(Sidedef side in new Sidedef[] { line.Front, line.Back })
+            {
+                if(side == null || side.Sector == null) continue;
+                if(!PossibleRemote(side) || HasLocalReference(side, boundaries, cuts)) local.Add(side.Sector);
+                else remote.Add(side.Sector);
+            }
+            foreach(Sector sector in remote)
+            {
+                Vector2D target;
+                if(local.Contains(sector) || !ReferenceTarget(sector, line, boundaries, out target)) continue;
+                renderer.RenderArrow(new Line3D(line.GetCenterPoint(), target), new PixelColor(255, 255, 175, 55));
+            }
+        }
+
         private static Form Dialog(string title)
         {
             return new Form {

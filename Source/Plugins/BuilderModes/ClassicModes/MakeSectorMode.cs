@@ -176,7 +176,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			if(mouseinside)
 			{
 				// Highlighting from a new sidedef?
-				Linedef nl = General.Map.Map.NearestLinedef(mousemappos);
+				Linedef nl = Tools.NearestSectorBoundary(mousemappos);
 				if(nl != null)
 				{
 					float side = nl.SideOfLine(mousemappos);
@@ -189,7 +189,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 							// Find new sector
 							General.Interface.SetCursor(Cursors.AppStarting);
 							nearestside = newnearest;
-							allsides = Tools.FindPotentialSectorAt(mousemappos);
+							allsides = Tools.FindPotentialSectorAt(nl, (side <= 0.0f));
 							if(allsides != null)
 							{
 								alllines = new List<Linedef>(allsides.Count);
@@ -213,6 +213,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 						DrawGeometry();
 						renderer.Present();
 					}
+				}
+				else if(nearestside != null)
+				{
+					nearestside = null;
+					allsides = null;
+					alllines = null;
+					DrawGeometry();
+					renderer.Present();
 				}
 			}
 			else

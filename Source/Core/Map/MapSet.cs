@@ -2092,6 +2092,9 @@ namespace CodeImp.DoomBuilder.Map
 				// Go for all the lines
 				foreach(Linedef l1 in lines)
 				{
+					// Preserve collision-only guides even if an ordinary line
+					// (or another guide with different references) overlaps them.
+					if(!Tools.IsSectorBoundary(l1)) continue;
 					// Check if these vertices have lines that overlap
 					foreach(Linedef l2 in l1.Start.Linedefs)
 					{
@@ -2100,7 +2103,7 @@ namespace CodeImp.DoomBuilder.Map
 						   (l1.End == l2.Start))
 						{
 							// Not the same line?
-							if(l1 != l2)
+							if(l1 != l2 && Tools.IsSectorBoundary(l2))
 							{
 								bool oppositedirection = (l1.End == l2.Start);
 								bool l2marked = l2.Marked;
@@ -2143,7 +2146,7 @@ namespace CodeImp.DoomBuilder.Map
 						   (l1.Start == l2.Start))
 						{
 							// Not the same line?
-							if(l1 != l2)
+							if(l1 != l2 && Tools.IsSectorBoundary(l2))
 							{
 								bool oppositedirection = (l1.Start == l2.End);
 								bool l2marked = l2.Marked;

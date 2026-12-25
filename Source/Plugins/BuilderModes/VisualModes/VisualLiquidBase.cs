@@ -49,7 +49,11 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			Sector s = base.Sector.Sector;
 			active = false;
 
-			if(!TextureScroll.IsLiquid(s)) return false;
+			if(IsHiddenEnhancedFlat(s, s.FloorTexture) || !TextureScroll.IsLiquid(s))
+            {
+                SetVertices(new WorldVertex[0]);
+                return false;
+            }
 			string name = TextureScroll.GetLiquidBaseName(s);
 			if(name == null) return false;
 

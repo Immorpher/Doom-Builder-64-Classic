@@ -94,7 +94,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.RenderPass = GetFlatRenderPass(base.Texture);
 
 			// A sky is never drawn as a plane by the engine, so keep it for picking only
-			base.PickOnly = IsSkyFlat(s.CeilTexture);
+			base.PickOnly = IsSkyFlat(s.CeilTexture) || IsHiddenEnhancedFlat(s, s.CeilTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
             bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;

@@ -51,7 +51,7 @@ namespace CodeImp.DoomBuilder.Map
         private List<EnhancedReference> enhancedrefs = new List<EnhancedReference>();
         private string enhancedlabel = "";
         private int enhancedtopclipdensity, enhancedbottomclipdensity;
-        private bool enhancedblind, enhancednoblockmap, enhancedmergesides;
+        private bool enhancedblind, enhancednoblockmap, enhancedmergesides, enhancednoflats, enhancednobsp;
 		
 		// Marking
 		protected bool marked;
@@ -105,6 +105,17 @@ namespace CodeImp.DoomBuilder.Map
         {
             get { return enhancedmergesides; }
             set { if(value != enhancedmergesides) { BeforePropsChange(); enhancedmergesides = value; } }
+        }
+
+        public bool EnhancedNoFlats
+        {
+            get { return enhancednoflats; }
+            set { if(value != enhancednoflats) { BeforePropsChange(); enhancednoflats = value; } }
+        }
+        public bool EnhancedNoBsp
+        {
+            get { return enhancednobsp; }
+            set { if(value != enhancednobsp) { BeforePropsChange(); enhancednobsp = value; } }
         }
 
         internal string EnhancedIdentity { get { return enhancedidentity; } }
@@ -201,13 +212,16 @@ namespace CodeImp.DoomBuilder.Map
             s.rwString(ref enhancedlabel);
             s.rwInt(ref enhancedtopclipdensity);
             s.rwInt(ref enhancedbottomclipdensity);
-            int options = (enhancedblind ? 1 : 0) | (enhancednoblockmap ? 2 : 0) | (enhancedmergesides ? 4 : 0);
+            int options = (enhancedblind ? 1 : 0) | (enhancednoblockmap ? 2 : 0) | (enhancedmergesides ? 4 : 0) |
+                (enhancednoflats ? 8 : 0) | (enhancednobsp ? 16 : 0);
             s.rwInt(ref options);
             if(!s.IsWriting)
             {
                 enhancedblind = (options & 1) != 0;
                 enhancednoblockmap = (options & 2) != 0;
                 enhancedmergesides = (options & 4) != 0;
+                enhancednoflats = (options & 8) != 0;
+                enhancednobsp = (options & 16) != 0;
             }
             int c = fields.Count;
 			s.rwInt(ref c);
@@ -246,6 +260,8 @@ namespace CodeImp.DoomBuilder.Map
                 element.enhancedblind = enhancedblind;
                 element.enhancednoblockmap = enhancednoblockmap;
                 element.enhancedmergesides = enhancedmergesides;
+                element.enhancednoflats = enhancednoflats;
+                element.enhancednobsp = enhancednobsp;
             }
 		}
 		

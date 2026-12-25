@@ -79,7 +79,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		// The Doom 64 engine never draws a sky flat as a floor or ceiling plane (see R_RenderPlane callers in
 		// R_FlatPrep), the sky is drawn behind the level instead. The plane is kept for picking only.
-		protected static bool IsSkyFlat(string flatname)
+		// Enhanced keeps authored physical flats available for picking even when
+        // the compiled map only renders donated surfaces at other heights.
+        protected static bool IsHiddenEnhancedFlat(Sector sector, string flatname)
+        {
+            return EnhancedSurfaceEditor.Active && (sector.EnhancedNoFlats ||
+                string.Equals(flatname, "BLANK", StringComparison.OrdinalIgnoreCase));
+        }
+
+        protected static bool IsSkyFlat(string flatname)
 		{
 			return General.Map.IsSkyFlat(flatname);
 		}

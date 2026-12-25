@@ -100,7 +100,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// in the Doom 64 engine. The part is simply left see-through. Every other texture on an upper
 		// or lower part is drawn fully opaque (no transparency). Upper and lower parts keep their geometry
 		// as pick-only so they can still be targeted and selected; middle parts are not generated at all.
-		protected static bool IsBlankTexture(string texturename)
+		protected bool HiddenByNoBsp
+        {
+            get { return EnhancedSurfaceEditor.Active && Sidedef.Line.EnhancedNoBsp; }
+        }
+
+        protected static bool IsBlankTexture(string texturename)
 		{
 			return General.Map.FormatInterface.InDoom64Mode &&
 				   !string.IsNullOrEmpty(texturename) &&

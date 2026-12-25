@@ -90,7 +90,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				Vector2D t2 = new Vector2D();
 
 				// The engine never draws BLANK, nor an upper part against a sky ceiling, so it is only kept for picking
-				base.PickOnly = IsBlankTexture(Sidedef.HighTexture) || IsUpperHiddenBySky();
+				base.PickOnly = HiddenByNoBsp || IsBlankTexture(Sidedef.HighTexture) || IsUpperHiddenBySky();
 				if(base.PickOnly)
 				{
 					// Vertex alpha makes the highlight / selection glow translucent

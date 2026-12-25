@@ -81,7 +81,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		protected void Highlight(Linedef l)
 		{
 			bool completeredraw = EnhancedSurfaceEditor.Active &&
-                (EnhancedSurfaceEditor.GetLinks(highlighted).Count > 0 || EnhancedSurfaceEditor.GetLinks(l).Count > 0);
+                (EnhancedSurfaceEditor.GetLinks(highlighted).Count > 0 || EnhancedSurfaceEditor.GetLinks(l).Count > 0 ||
+                 EnhancedSurfaceTools.MayHaveRemoteReferences(highlighted) || EnhancedSurfaceTools.MayHaveRemoteReferences(l));
 
 			// Often we can get away by simply undrawing the previous
 			// highlight and drawing the new highlight. But if associations
@@ -260,6 +261,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			{
 				for(int i = 0; i < association.Length; i++) BuilderPlug.Me.RenderAssociations(renderer, association[i]);
 				EnhancedSurfaceTools.DrawLinks(renderer, highlighted);
+                EnhancedSurfaceTools.DrawDisconnectedReferences(renderer, highlighted);
 				if(selecting) RenderMultiSelection();
 				renderer.Finish();
 			}

@@ -87,7 +87,44 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// Calculate size of this wall part
 			float geotop = (float)Math.Min(Sidedef.Sector.CeilHeight, Sidedef.Other.Sector.CeilHeight);
 			float geobottom = (float)Math.Max(Sidedef.Sector.FloorHeight, Sidedef.Other.Sector.FloorHeight);
-			float geoheight = geotop - geobottom;
+			// No BSP keeps this linedef editable, including a middle that
+            // would ordinarily have no texture or no shared opening.
+            // Existing upper/lower parts continue to represent their own spans.
+            base.PickOnly = HiddenByNoBsp;
+            if(base.PickOnly)
+            {
+                if(geotop <= geobottom)
+                {
+                    geotop = Sidedef.Sector.CeilHeight;
+                    geobottom = Sidedef.Sector.FloorHeight;
+                }
+                Vector2D a = Sidedef.IsFront ? Sidedef.Line.Start.Position : Sidedef.Line.End.Position;
+                Vector2D b = Sidedef.IsFront ? Sidedef.Line.End.Position : Sidedef.Line.Start.Position;
+                int color = (PICKONLY_ALPHA << 24) | 0x00ffffff;
+                base.Texture = General.Map.Data.WhiteTexture;
+                setuponloadedtexture = 0;
+                base.RenderPass = RenderPass.Alpha;
+                base.top = geotop;
+                base.bottom = geobottom;
+                if(geotop <= geobottom)
+                {
+                    base.SetVertices(new WorldVertex[0]);
+                    return false;
+                }
+                mode.BuildGeometry(delegate
+                {
+                    WorldVertex[] verts = new WorldVertex[6];
+                    verts[0] = new WorldVertex(a.x, a.y, geobottom, color, 0f, 1f);
+                    verts[1] = new WorldVertex(a.x, a.y, geotop, color, 0f, 0f);
+                    verts[2] = new WorldVertex(b.x, b.y, geotop, color, 1f, 0f);
+                    verts[3] = verts[0];
+                    verts[4] = verts[2];
+                    verts[5] = new WorldVertex(b.x, b.y, geobottom, color, 1f, 1f);
+                    return verts;
+                }, delegate(WorldVertex[] result) { base.SetVertices(result); });
+                return true;
+            }
+            float geoheight = geotop - geobottom;
 			if(geoheight > 0.001f)
 			{
                 // styd: The double middle wall should ONLY be displayed if the "Render Mid-Texture" flag (512) is checked,

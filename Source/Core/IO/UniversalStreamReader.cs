@@ -422,6 +422,10 @@ namespace CodeImp.DoomBuilder.IO
                     { element.EnhancedBottomClipGridDensity = (int)e.Value; continue; }
                     if(e.Key == "db64_enhanced_blind" && e.Value is bool && element is Sector)
                     { element.EnhancedBlindToMonsters = (bool)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_noflats" && e.Value is bool && element is Sector)
+                    { element.EnhancedNoFlats = (bool)e.Value; continue; }
+                    if(e.Key == "db64_enhanced_nobsp" && e.Value is bool && element is Linedef)
+                    { element.EnhancedNoBsp = (bool)e.Value; continue; }
                     if(e.Key == "db64_enhanced_noblockmap" && e.Value is bool && element is Linedef)
                     { element.EnhancedNoBlockmap = (bool)e.Value; continue; }
                     if(e.Key == "db64_enhanced_mergesides" && e.Value is bool && element is Linedef)

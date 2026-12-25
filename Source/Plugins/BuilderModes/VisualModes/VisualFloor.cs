@@ -97,7 +97,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// The translucent layer is only used when that opaque bottom layer exists. When there is none (the flat
 			// is the last one in the texture list, a custom flat, or the index is unknown) the floor must stay
 			// solid, otherwise it can be seen through (the game never shows the void below a floor).
-			bool liquid = TextureScroll.IsLiquid(s) && (TextureScroll.GetLiquidBaseName(s) != null);
+			bool liquid = !IsHiddenEnhancedFlat(s, s.FloorTexture) && TextureScroll.IsLiquid(s) && (TextureScroll.GetLiquidBaseName(s) != null);
 			if(liquid)
 			{
 				brightness = (160 << 24) | (brightness & 0x00FFFFFF);
@@ -110,7 +110,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 
 			// A sky is never drawn as a plane by the engine, so keep it for picking only
-			base.PickOnly = IsSkyFlat(s.FloorTexture);
+			base.PickOnly = IsSkyFlat(s.FloorTexture) || IsHiddenEnhancedFlat(s, s.FloorTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
             bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;

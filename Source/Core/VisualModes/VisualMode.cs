@@ -648,7 +648,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 		private static bool IsDoom64Occluder(Sidedef sd)
 		{
 			Linedef ld = sd.Line;
-			if(ld.IsFlagSet("1024") || ld.IsFlagSet("512")) return false;
+			if((EnhancedSurfaceEditor.Active && ld.EnhancedNoBsp) ||
+                ld.IsFlagSet("1024") || ld.IsFlagSet("512")) return false;
 			
 			Sidedef other = sd.Other;
 			if((other == null) || (other.Sector == null)) return true;

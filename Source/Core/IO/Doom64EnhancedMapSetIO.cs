@@ -96,6 +96,7 @@ namespace CodeImp.DoomBuilder.IO
                 {
                     case EnhancedKind.Clip:
                     case EnhancedKind.Blind:
+                    case EnhancedKind.NoFlats:
                     case EnhancedKind.SectorLabel:
                         if(!sectors.TryGetValue(index, out sector))
                             throw new InvalidDataException("ENHANCED: sector metadata refers to a missing sector.");
@@ -105,15 +106,18 @@ namespace CodeImp.DoomBuilder.IO
                             sector.EnhancedBottomClipGridDensity = record.BottomDensity;
                         }
                         else if(record.Kind == EnhancedKind.Blind) sector.EnhancedBlindToMonsters = true;
+                        else if(record.Kind == EnhancedKind.NoFlats) sector.EnhancedNoFlats = true;
                         else sector.EnhancedLabel = record.Label;
                         break;
                     case EnhancedKind.NoBlockmap:
                     case EnhancedKind.MergeSides:
+                    case EnhancedKind.NoBsp:
                     case EnhancedKind.LineLabel:
                         if(!lines.TryGetValue(index, out line))
                             throw new InvalidDataException("ENHANCED: linedef metadata refers to a missing linedef.");
                         if(record.Kind == EnhancedKind.NoBlockmap) line.EnhancedNoBlockmap = true;
                         else if(record.Kind == EnhancedKind.MergeSides) line.EnhancedMergeSides = true;
+                        else if(record.Kind == EnhancedKind.NoBsp) line.EnhancedNoBsp = true;
                         else line.EnhancedLabel = record.Label;
                         break;
                     case EnhancedKind.ThingLabel:
@@ -171,6 +175,7 @@ namespace CodeImp.DoomBuilder.IO
                     records.Add(new EnhancedRecord(EnhancedKind.Clip, index, sector.EnhancedTopClipGridDensity, null, sector.EnhancedBottomClipGridDensity));
                 if(sector.EnhancedBlindToMonsters)
                     records.Add(new EnhancedRecord(EnhancedKind.Blind, index, 0));
+                if(sector.EnhancedNoFlats) records.Add(new EnhancedRecord(EnhancedKind.NoFlats, index, 0));
                 if(sector.EnhancedLabel.Length != 0)
                     records.Add(new EnhancedRecord(EnhancedKind.SectorLabel, index, 0, sector.EnhancedLabel));
                 index++;
@@ -180,6 +185,7 @@ namespace CodeImp.DoomBuilder.IO
             {
                 if(line.EnhancedNoBlockmap) records.Add(new EnhancedRecord(EnhancedKind.NoBlockmap, index, 0));
                 if(line.EnhancedMergeSides) records.Add(new EnhancedRecord(EnhancedKind.MergeSides, index, 0));
+                if(line.EnhancedNoBsp) records.Add(new EnhancedRecord(EnhancedKind.NoBsp, index, 0));
                 if(line.EnhancedLabel.Length != 0)
                     records.Add(new EnhancedRecord(EnhancedKind.LineLabel, index, 0, line.EnhancedLabel));
                 index++;

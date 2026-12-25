@@ -136,6 +136,51 @@ namespace CodeImp.DoomBuilder.Geometry
 		
 		#region ================== Pathfinding
 
+		// No BSP lines can deliberately reference sectors elsewhere in the
+		// map. They are still real editable/collision lines, but must not
+		// participate in automatic sector ownership or boundary tracing.
+		public static bool IsSectorBoundary(Linedef line)
+		{
+			return line != null && !line.IsDisposed &&
+				(!EnhancedSurfaceEditor.Active || !line.EnhancedNoBsp);
+		}
+
+		public static List<Linedef> GetSectorBoundaryLines(IEnumerable<Linedef> lines)
+		{
+			List<Linedef> result = new List<Linedef>();
+			foreach(Linedef line in lines)
+				if(IsSectorBoundary(line)) result.Add(line);
+			return result;
+		}
+
+		private static bool HasSectorBoundary(Vertex vertex)
+		{
+			if(vertex == null) return false;
+			foreach(Linedef line in vertex.Linedefs)
+				if(IsSectorBoundary(line)) return true;
+			return false;
+		}
+
+		// Use only for finding a sector. Normal line picking and snapping
+		// continue to use the unfiltered map.
+		public static Linedef NearestSectorBoundary(Vector2D pos)
+		{
+			if(!EnhancedSurfaceEditor.Active) return General.Map.Map.NearestLinedef(pos);
+			Linedef nearest = null;
+			float distance = float.MaxValue;
+			foreach(Linedef line in General.Map.Map.Linedefs)
+			{
+				if(!IsSectorBoundary(line)) continue;
+				float d = line.SafeDistanceToSq(pos, true);
+				if(d < distance)
+				{
+					nearest = line;
+					distance = d;
+				}
+			}
+			return nearest;
+		}
+
 		/// <summary>
 		/// This finds a potential sector at the given coordinates,
 		/// or returns null when a sector is not possible there.
@@ -143,8 +188,8 @@ namespace CodeImp.DoomBuilder.Geometry
 		public static List<LinedefSide> FindPotentialSectorAt(Vector2D pos)
 		{
 			// Find the nearest line and determine side, then use the other method to create the sector
-			Linedef l = General.Map.Map.NearestLinedef(pos);
-			return FindPotentialSectorAt(l, (l.SideOfLine(pos) <= 0));
+			Linedef l = NearestSectorBoundary(pos);
+			return l != null ? FindPotentialSectorAt(l, (l.SideOfLine(pos) <= 0)) : null;
 		}
 
 		/// <summary>
@@ -153,6 +198,7 @@ namespace CodeImp.DoomBuilder.Geometry
 		/// </summary>
 		public static List<LinedefSide> FindPotentialSectorAt(Linedef line, bool front)
 		{
+			if(!IsSectorBoundary(line)) return null;
 			List<LinedefSide> alllines = new List<LinedefSide>();
 			
 			// Find the outer lines
@@ -196,7 +242,7 @@ namespace CodeImp.DoomBuilder.Geometry
 							if(p.Intersect(v.Position))
 							{
 								// Vertex has lines attached?
-								if(v.Linedefs.Count > 0)
+								if(HasSectorBoundary(v))
 								{
 									// Go for all lines to see if the vertex is not of the polygon itsself
 									vvalid = true;
@@ -225,6 +271,7 @@ namespace CodeImp.DoomBuilder.Geometry
 					foundline = null;
 					foreach(Linedef l in foundv.Linedefs)
 					{
+						if(!IsSectorBoundary(l)) continue;
 						// We need an angle unrelated to line direction, so correct for that
 						float lineangle = l.Angle;
 						if(l.End == foundv) lineangle += Angle2D.PI;
@@ -324,6 +371,7 @@ namespace CodeImp.DoomBuilder.Geometry
 						float foundu = float.MaxValue;
 						foreach(Linedef ld in General.Map.Map.Linedefs)
 						{
+							if(!IsSectorBoundary(ld)) continue;
 							// Line to the right of start point?
 							if((ld.Start.Position.x > foundv.Position.x) ||
 							   (ld.End.Position.x > foundv.Position.x))
@@ -395,6 +443,7 @@ namespace CodeImp.DoomBuilder.Geometry
 		/// </summary>
 		public static List<LinedefSide> FindClosestPath(Linedef startline, bool startfront, Linedef endline, bool endfront, bool turnatends)
 		{
+			if(!IsSectorBoundary(startline) || !IsSectorBoundary(endline)) return null;
 			List<LinedefSide> path = new List<LinedefSide>();
 			Dictionary<Linedef, int> tracecount = new Dictionary<Linedef, int>();
 			Linedef nextline = startline;
@@ -410,7 +459,8 @@ namespace CodeImp.DoomBuilder.Geometry
 				Vertex v = nextfront ? nextline.End : nextline.Start;
 
 				// Get list of linedefs and sort by angle
-				List<Linedef> lines = new List<Linedef>(v.Linedefs);
+				List<Linedef> lines = GetSectorBoundaryLines(v.Linedefs);
+				if(lines.Count == 0) return null;
 				LinedefAngleSorter sorter = new LinedefAngleSorter(nextline, nextfront, v);
 				lines.Sort(sorter);
 
@@ -472,6 +522,12 @@ namespace CodeImp.DoomBuilder.Geometry
 		// Return null when no new sector could be made.
 		public static Sector MakeSector(List<LinedefSide> alllines, List<Linedef> nearbylines)
 		{
+			if(EnhancedSurfaceEditor.Active)
+			{
+				alllines = alllines.FindAll(ls => IsSectorBoundary(ls.Line));
+				if(alllines.Count == 0) return null;
+				if(nearbylines != null) nearbylines = GetSectorBoundaryLines(nearbylines);
+			}
 			Sector sourcesector = null;
 			SidedefSettings sourceside = new SidedefSettings();
 			bool foundsidedefaults = false;
@@ -621,6 +677,11 @@ namespace CodeImp.DoomBuilder.Geometry
 		// This joins a sector with the given lines and sides. Returns null when operation could not be completed.
 		public static Sector JoinSector(List<LinedefSide> alllines, Sidedef original)
 		{
+			if(EnhancedSurfaceEditor.Active)
+			{
+				if(original == null || !IsSectorBoundary(original.Line)) return null;
+				alllines = alllines.FindAll(ls => IsSectorBoundary(ls.Line));
+			}
 			SidedefSettings sourceside = new SidedefSettings();
 			
 			// Take settings fro mthe original side
@@ -870,7 +931,7 @@ namespace CodeImp.DoomBuilder.Geometry
 			List<Vertex> intersectverts = new List<Vertex>();
 			List<Linedef> newlines = new List<Linedef>();
 			List<bool> newlinescw = new List<bool>();
-			List<Linedef> oldlines = new List<Linedef>(General.Map.Map.Linedefs);
+			List<Linedef> oldlines = GetSectorBoundaryLines(General.Map.Map.Linedefs);
 			List<Sidedef> insidesides = new List<Sidedef>();
 			List<Vertex> mergeverts = new List<Vertex>();
 			List<Vertex> nonmergeverts = new List<Vertex>(General.Map.Map.Vertices);
@@ -1044,10 +1105,10 @@ namespace CodeImp.DoomBuilder.Geometry
 								{
 									// Not stitched with a linedef, so check if it will stitch with a vertex
 									vv1 = MapSet.NearestVertexSquareRange(nonmergeverts, firstline.Start.Position, MapSet.STITCH_DISTANCE);
-									if((vv1 != null) && (vv1.Linedefs.Count > 0))
+									if(HasSectorBoundary(vv1))
 									{
 										// Now we take the two linedefs with adjacent angles to the drawn line
-										List<Linedef> lines = new List<Linedef>(vv1.Linedefs);
+										List<Linedef> lines = GetSectorBoundaryLines(vv1.Linedefs);
 										lines.Sort(new LinedefAngleSorter(firstline, true, firstline.Start));
 										startpoints.Add(new LinedefSide(lines[0], true));
 										startpoints.Add(new LinedefSide(lines[0], false));
@@ -1069,10 +1130,10 @@ namespace CodeImp.DoomBuilder.Geometry
 								{
 									// Not stitched with a linedef, so check if it will stitch with a vertex
 									vv2 = MapSet.NearestVertexSquareRange(nonmergeverts, lastline.End.Position, MapSet.STITCH_DISTANCE);
-									if((vv2 != null) && (vv2.Linedefs.Count > 0))
+									if(HasSectorBoundary(vv2))
 									{
 										// Now we take the two linedefs with adjacent angles to the drawn line
-										List<Linedef> lines = new List<Linedef>(vv2.Linedefs);
+										List<Linedef> lines = GetSectorBoundaryLines(vv2.Linedefs);
 										lines.Sort(new LinedefAngleSorter(firstline, true, lastline.End));
 										endpoints.Add(new LinedefSide(lines[0], true));
 										endpoints.Add(new LinedefSide(lines[0], false));
@@ -1290,7 +1351,7 @@ namespace CodeImp.DoomBuilder.Geometry
 				List<Linedef> prevoldlines = oldlines;
 				oldlines = new List<Linedef>(prevoldlines.Count);
 				foreach(Linedef ld in prevoldlines)
-					if(!ld.IsDisposed) oldlines.Add(ld);
+					if(IsSectorBoundary(ld)) oldlines.Add(ld);
 				
 				/***************************************************\
 					Join and create new sectors
@@ -1305,6 +1366,10 @@ namespace CodeImp.DoomBuilder.Geometry
 				for(int i = 0; i < newlines.Count; i++)
 				{
 					Linedef ld = newlines[i];
+
+					// Splitting/stitching may also mark existing collision guides.
+					// Never create or reassign either of their sidedefs here.
+					if(!IsSectorBoundary(ld)) continue;
 
 					// Interior not done yet?
 					if((ld.FrontInterior && !frontsdone[i]) || (!ld.FrontInterior && !backsdone[i]))
@@ -1420,7 +1485,7 @@ namespace CodeImp.DoomBuilder.Geometry
 				\***************************************************/
 
 				// Make corrections for backward linedefs
-				MapSet.FlipBackwardLinedefs(newlines);
+				MapSet.FlipBackwardLinedefs(GetSectorBoundaryLines(newlines));
 
 				// Check if any of our new lines have sides
 				if(sidescreated)
@@ -1429,7 +1494,7 @@ namespace CodeImp.DoomBuilder.Geometry
 					for(int i = newlines.Count - 1; i >= 0; i--)
 					{
 						// Remove the line if it has no sides
-						if((newlines[i].Front == null) && (newlines[i].Back == null)) newlines[i].Dispose();
+						if(IsSectorBoundary(newlines[i]) && (newlines[i].Front == null) && (newlines[i].Back == null)) newlines[i].Dispose();
 					}
 				}
 

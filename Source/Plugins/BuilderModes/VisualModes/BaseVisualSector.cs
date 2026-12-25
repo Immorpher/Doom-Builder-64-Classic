@@ -170,7 +170,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
                 // styd: prepare the switch decal if applicable
                 VisualSwitchDecal vsw = null;
-                if ((sd.Line.SwitchMask & 0x6000) != 0)
+                if ((sd.Line.SwitchMask & 0x6000) != 0 && !(EnhancedSurfaceEditor.Active && sd.Line.EnhancedNoBsp))
                 {
                     vsw = parts.switchdecal ?? new VisualSwitchDecal(mode, this, sd);
                     vsw.Setup();

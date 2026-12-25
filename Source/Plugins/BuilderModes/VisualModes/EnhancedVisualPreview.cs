@@ -178,7 +178,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             foreach(Sidedef side in room.Sidedefs)
             {
                 List<EnhancedLink> links;
-                if(walls.TryGetValue(side.Line, out links)) AddWalls(visual, side, links);
+                if(!side.Line.EnhancedNoBsp && walls.TryGetValue(side.Line, out links)) AddWalls(visual, side, links);
             }
         }
 
@@ -319,10 +319,16 @@ namespace CodeImp.DoomBuilder.BuilderModes
             string texture, int lo, int hi, int anchor, Sector heightOwner, EnhancedTextureSlot slot,
             bool nativeMiddleBand = false)
         {
-            bool bottomVisible = lo >= receiver.Sector.FloorHeight;
-            bool topVisible = hi <= receiver.Sector.CeilHeight;
-            lo = Math.Max(lo, receiver.Sector.FloorHeight);
-            hi = Math.Min(hi, receiver.Sector.CeilHeight);
+            // Native middle-band leaves retain their entire authored range,
+            // including portions outside the receptor's physical opening.
+            // The actual visible flats/walls occlude them, not a Z clamp.
+            bool bottomVisible = nativeMiddleBand || lo >= receiver.Sector.FloorHeight;
+            bool topVisible = nativeMiddleBand || hi <= receiver.Sector.CeilHeight;
+            if(!nativeMiddleBand)
+            {
+                lo = Math.Max(lo, receiver.Sector.FloorHeight);
+                hi = Math.Min(hi, receiver.Sector.CeilHeight);
+            }
             if(hi <= lo || !Visible(texture) || receiver.Line.Length <= 0.001f) return;
             visual.AddGeometry(new EnhancedPreviewGeometry(visual, receiver, style, texture, lo, hi, anchor,
                 heightOwner, slot, bottomVisible, topVisible, nativeMiddleBand));

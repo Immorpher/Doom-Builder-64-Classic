@@ -510,6 +510,7 @@ namespace CodeImp.DoomBuilder.Map
             result.EnhancedTopClipGridDensity = 0;
             result.EnhancedBottomClipGridDensity = 0;
             result.EnhancedBlindToMonsters = false;
+            result.EnhancedNoFlats = false;
             result.ClearFlags();
             result.Tag = 0; result.Effect = 0;
             result.FloorHeight = lo; result.CeilHeight = hi;

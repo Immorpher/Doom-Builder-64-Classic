@@ -17,6 +17,8 @@ namespace CodeImp.DoomBuilder.Windows
         private readonly CheckBox blind = new CheckBox { AutoSize = true, ThreeState = true, Text = "Blind to Monsters" };
         private readonly CheckBox noBlockmap = new CheckBox { AutoSize = true, ThreeState = true, Text = "No Blockmap" };
         private readonly CheckBox mergeSides = new CheckBox { AutoSize = true, ThreeState = true, Text = "Merge Sides" };
+        private readonly CheckBox noFlats = new CheckBox { AutoSize = true, ThreeState = true, Text = "No Flats" };
+        private readonly CheckBox noBsp = new CheckBox { AutoSize = true, ThreeState = true, Text = "No BSP" };
         private bool mixedLabels, labelChanged;
 
         public static EnhancedPropertiesPanel Attach<T>(Form form, Button ok, ICollection<T> selection) where T : MapElement
@@ -109,9 +111,10 @@ namespace CodeImp.DoomBuilder.Windows
                     bottomDensity.Width = density.Width;
                     Controls.Add(bottomDensity);
                     blind.CheckState = State(elements, e => e.EnhancedBlindToMonsters);
+                    noFlats.CheckState = State(elements, e => e.EnhancedNoFlats);
                     int blindLeft = bottomDensity.Right + 2 * gap;
                     int blindTop = bottomDensity.Top;
-                    if(blindLeft + blind.GetPreferredSize(Size.Empty).Width + left > width)
+                    if(blindLeft + blind.GetPreferredSize(Size.Empty).Width + gap + noFlats.GetPreferredSize(Size.Empty).Width + left > width)
                     {
                         top += rowHeight + gap;
                         blindLeft = left;
@@ -119,6 +122,8 @@ namespace CodeImp.DoomBuilder.Windows
                     }
                     blind.Location = new Point(blindLeft, blindTop + 2);
                     Controls.Add(blind);
+                    noFlats.Location = new Point(blindLeft + blind.GetPreferredSize(Size.Empty).Width + 2 * gap, blindTop + 2);
+                    Controls.Add(noFlats);
                 }
                 else
                 {
@@ -128,6 +133,15 @@ namespace CodeImp.DoomBuilder.Windows
                     mergeSides.Location = new Point(left + TextRenderer.MeasureText(noBlockmap.Text, Font).Width + 5 * gap, top + 2);
                     Controls.Add(noBlockmap);
                     Controls.Add(mergeSides);
+                    noBsp.CheckState = State(elements, e => e.EnhancedNoBsp);
+                    int bspLeft = mergeSides.Left + mergeSides.GetPreferredSize(Size.Empty).Width + 2 * gap;
+                    if(bspLeft + noBsp.GetPreferredSize(Size.Empty).Width + left > width)
+                    {
+                        bspLeft = left;
+                        top += rowHeight + gap;
+                    }
+                    noBsp.Location = new Point(bspLeft, top + 2);
+                    Controls.Add(noBsp);
                 }
             }
             // Existing OK/Cancel buttons are bottom-anchored. Insert the new
@@ -167,6 +181,7 @@ namespace CodeImp.DoomBuilder.Windows
                     if(bottomDensity.SelectedIndex >= 0) e.EnhancedBottomClipGridDensity = bottomDensity.SelectedIndex;
                     if(blind.CheckState != CheckState.Indeterminate)
                         e.EnhancedBlindToMonsters = blind.Checked;
+                    if(noFlats.CheckState != CheckState.Indeterminate) e.EnhancedNoFlats = noFlats.Checked;
                 }
                 if(e is Linedef)
                 {
@@ -174,6 +189,7 @@ namespace CodeImp.DoomBuilder.Windows
                         e.EnhancedNoBlockmap = noBlockmap.Checked;
                     if(mergeSides.CheckState != CheckState.Indeterminate)
                         e.EnhancedMergeSides = mergeSides.Checked;
+                    if(noBsp.CheckState != CheckState.Indeterminate) e.EnhancedNoBsp = noBsp.Checked;
                 }
             }
         }
