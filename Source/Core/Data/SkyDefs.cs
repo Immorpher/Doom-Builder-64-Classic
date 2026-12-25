@@ -37,9 +37,14 @@ namespace CodeImp.DoomBuilder.Data
             public bool Cloud, Fire, Thunder, Void, FadeInBackground;
         }
 
-        // Parse transactionally: callers keep the previous definitions on failure.
+        // Errors of the last Parse call (one line per skipped sky block)
+        public static readonly List<string> LastErrors = new List<string>();
+
+        // A sky block that cannot be read is skipped, so that one bad entry does not remove every other sky.
+        // What went wrong is listed in LastErrors.
         public static Dictionary<string, Definition> Parse(string text)
         {
+            LastErrors.Clear();
             var result = new Dictionary<string, Definition>(StringComparer.OrdinalIgnoreCase);
             var tokens = new List<string>();
             foreach(Match m in Regex.Matches(commentsregex.Replace(text ?? "", " "), "\"[^\"]*\"|[{}=]|[^\\s{}=\"]+|\""))
@@ -47,36 +52,59 @@ namespace CodeImp.DoomBuilder.Data
             int i = 0;
             while(i < tokens.Count)
             {
-                if(!string.Equals(Take(tokens, ref i), "sky", StringComparison.OrdinalIgnoreCase)) throw new FormatException("Expected sky");
-                string name = Take(tokens, ref i);
-                if(Take(tokens, ref i) != "{") throw new FormatException("Expected sky block");
-                var d = new Definition();
-                while(true)
+                string name = "?";
+                try
                 {
-                    string key = Take(tokens, ref i).ToLowerInvariant();
-                    if(key == "}") break;
-                    switch(key)
-                    {
-                        case "cloud": d.Cloud = true; continue;
-                        case "fire": d.Fire = true; continue;
-                        case "thunder": d.Thunder = true; continue;
-                        case "void": d.Void = true; continue;
-                        case "fadeinbackground": d.FadeInBackground = true; continue;
-                    }
-                    if(Take(tokens, ref i) != "=") throw new FormatException("Expected = after " + key);
-                    switch(key)
-                    {
-                        case "pic": d.Pic = Take(tokens, ref i); break;
-                        case "backpic": d.BackPic = Take(tokens, ref i); break;
-                        case "fogfactor": d.FogFactor = int.Parse(Take(tokens, ref i), CultureInfo.InvariantCulture); break;
-                        case "basecolor": d.BaseColor = ReadColor(tokens, ref i); break;
-                        case "highcolor": d.HighColor = ReadColor(tokens, ref i); break;
-                        case "lowcolor": d.LowColor = ReadColor(tokens, ref i); break;
-                        case "fogcolor": d.FogColor = ReadColor(tokens, ref i); break;
-                        default: throw new FormatException("Unknown sky property " + key);
-                    }
+                    if(!string.Equals(Take(tokens, ref i), "sky", StringComparison.OrdinalIgnoreCase)) throw new FormatException("Expected sky");
+                    name = Take(tokens, ref i);
+                    if(Take(tokens, ref i) != "{") throw new FormatException("Expected sky block");
                 }
-                result[name] = d;
+                catch(FormatException e)
+                {
+                    // Cannot even find the next block
+                    LastErrors.Add("sky " + name + ": " + e.Message);
+                    break;
+                }
+                int blockstart = i;
+                try
+                {
+                    var d = new Definition();
+                    while(true)
+                    {
+                        string key = Take(tokens, ref i).ToLowerInvariant();
+                        if(key == "}") break;
+                        switch(key)
+                        {
+                            case "cloud": d.Cloud = true; continue;
+                            case "fire": d.Fire = true; continue;
+                            case "thunder": d.Thunder = true; continue;
+                            case "void": d.Void = true; continue;
+                            case "fadeinbackground": d.FadeInBackground = true; continue;
+                        }
+                        if(Take(tokens, ref i) != "=") throw new FormatException("Expected = after " + key);
+                        switch(key)
+                        {
+                            case "pic": d.Pic = Take(tokens, ref i); break;
+                            case "backpic": d.BackPic = Take(tokens, ref i); break;
+                            case "fogfactor": d.FogFactor = int.Parse(Take(tokens, ref i), CultureInfo.InvariantCulture); break;
+                            case "basecolor": d.BaseColor = ReadColor(tokens, ref i); break;
+                            case "highcolor": d.HighColor = ReadColor(tokens, ref i); break;
+                            case "lowcolor": d.LowColor = ReadColor(tokens, ref i); break;
+                            case "fogcolor": d.FogColor = ReadColor(tokens, ref i); break;
+                            default: throw new FormatException("Unknown sky property " + key);
+                        }
+                    }
+                    result[name] = d;
+                }
+                catch(Exception e)
+                {
+                    LastErrors.Add("sky " + name + ": " + e.Message);
+
+                    // Skip to the end of this block and go on with the next one
+                    i = blockstart;
+                    while(i < tokens.Count && tokens[i] != "}") i++;
+                    i++;
+                }
             }
             return result;
         }
@@ -87,10 +115,18 @@ namespace CodeImp.DoomBuilder.Data
             return tokens[i++];
         }
 
+        // A color is three hex bytes ("0 40 40"). Some SKYDEFS write it as one packed RRGGBB value ("A0ADB1").
         private static int ReadColor(List<string> tokens, ref int i)
         {
             int c = unchecked((int)0xff000000);
-            for(int shift = 16; shift >= 0; shift -= 8)
+            string first = Take(tokens, ref i);
+            if(first.Length > 2)
+            {
+                uint packed = uint.Parse(first, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+                return c | (int)(packed & 0xffffff);
+            }
+            c |= byte.Parse(first, NumberStyles.HexNumber, CultureInfo.InvariantCulture) << 16;
+            for(int shift = 8; shift >= 0; shift -= 8)
                 c |= byte.Parse(Take(tokens, ref i), NumberStyles.HexNumber, CultureInfo.InvariantCulture) << shift;
             return c;
         }

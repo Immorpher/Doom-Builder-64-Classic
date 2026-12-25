@@ -87,6 +87,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 string.Equals(flatname, "BLANK", StringComparison.OrdinalIgnoreCase));
         }
 
+        // Like on walls, the engine does not show a BLANK flat: the plane is see-through, so whatever is behind
+		// it (the sky, for a ceiling) shows. The plane is kept for picking only.
+		protected static bool IsBlankFlat(string flatname)
+		{
+			return General.Map.FormatInterface.InDoom64Mode &&
+				   !string.IsNullOrEmpty(flatname) &&
+				   string.Equals(flatname, "BLANK", StringComparison.OrdinalIgnoreCase);
+		}
+
         protected static bool IsSkyFlat(string flatname)
 		{
 			return General.Map.IsSkyFlat(flatname);

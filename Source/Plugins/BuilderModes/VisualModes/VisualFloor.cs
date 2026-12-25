@@ -110,7 +110,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 
 			// A sky is never drawn as a plane by the engine, so keep it for picking only
-			base.PickOnly = IsSkyFlat(s.FloorTexture) || IsHiddenEnhancedFlat(s, s.FloorTexture);
+			base.PickOnly = IsSkyFlat(s.FloorTexture) || IsBlankFlat(s.FloorTexture) || IsHiddenEnhancedFlat(s, s.FloorTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
             bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;

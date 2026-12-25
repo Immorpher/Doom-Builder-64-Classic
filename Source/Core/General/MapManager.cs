@@ -1367,6 +1367,7 @@ namespace CodeImp.DoomBuilder
                     string source;
                     byte[] bytes = GetGlobalLumpData(LUMP_SKYDEFS, out source);
                     skydefinitions = SkyDefs.Parse(bytes == null ? "" : Encoding.ASCII.GetString(bytes).Replace('\0', ' '));
+                    foreach(string error in SkyDefs.LastErrors) General.WriteLogLine("SKYDEFS: " + error);
                 }
                 catch(Exception e) { General.WriteLogLine("Invalid SKYDEFS: " + e.Message); }
             }

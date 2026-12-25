@@ -622,7 +622,13 @@ namespace CodeImp.DoomBuilder.Rendering
             float horizon = windowsize.Height * 0.5f;
             float shift = skypitch * (1024f / (2f * (float)Math.PI));
             if(!sky.Void && sky.Fire)
+            {
                 DrawFireSky(sky, scale, horizon, shift);
+                // With fadeinbackground the picture is the overlay that sits lowered at the bottom of the screen,
+                // in front of the fire (it is the same lowered copy that the evil sky draws at 240)
+                if(sky.FadeInBackground)
+                    DrawSkyPicture(sky.Pic, 240, scale, horizon, shift, false);
+            }
             else if(!sky.Void && sky.Cloud)
                 DrawCloudSky(sky);
             if(!sky.Void && !sky.Cloud && !sky.Fire)
