@@ -1375,7 +1375,7 @@ namespace CodeImp.DoomBuilder.Windows
             // 
             // gridlabel
             // 
-            this.gridlabel.AutoSize = false;
+            this.gridlabel.AutoSize = true;
             this.gridlabel.AutoToolTip = true;
             this.gridlabel.Name = "gridlabel";
             this.gridlabel.Size = new System.Drawing.Size(62, 18);
@@ -1489,7 +1489,7 @@ namespace CodeImp.DoomBuilder.Windows
             // 
             // zoomlabel
             // 
-            this.zoomlabel.AutoSize = false;
+            this.zoomlabel.AutoSize = true;
             this.zoomlabel.AutoToolTip = true;
             this.zoomlabel.Name = "zoomlabel";
             this.zoomlabel.Size = new System.Drawing.Size(54, 18);

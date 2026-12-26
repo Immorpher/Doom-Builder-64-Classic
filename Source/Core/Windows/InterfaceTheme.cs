@@ -612,7 +612,7 @@ namespace CodeImp.DoomBuilder.Windows
                     using (Brush b = new SolidBrush(InterfaceTheme.Raised))
                         g.FillRectangle(b, Rectangle.FromLTRB(draw.left, draw.top, draw.right, draw.bottom));
                 }
-                m.Result = new IntPtr(m.Result.ToInt64() | 0x20 | (column ? 0x10 : 0)); return;
+                m.Result = new IntPtr(m.Result.ToInt64() | 0x20L | (column ? 0x10L : 0L)); return;
             }
             if (column && draw.stage == 2) // CDDS_POSTPAINT
             {
