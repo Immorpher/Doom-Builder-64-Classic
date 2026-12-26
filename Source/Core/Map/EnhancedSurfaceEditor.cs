@@ -20,7 +20,7 @@ namespace CodeImp.DoomBuilder.Map
         {
             string type = Kind == EnhancedKind.Wall ? "Linedef" : "Sector";
             string role = Kind == EnhancedKind.Volume ? "Floating sector" :
-                Kind == EnhancedKind.Wall ? "Wall surface" : "False surface (" + Kind.ToString().ToLowerInvariant() + ")";
+                Kind == EnhancedKind.Wall ? "Wall surface" : "False flat (" + Kind.ToString().ToLowerInvariant() + ")";
             return type + " " + Receptor.Index + "  ->  " + type + " " + Donor.Index + "   " + role;
         }
     }
@@ -495,10 +495,12 @@ namespace CodeImp.DoomBuilder.Map
                 map.Sidedefs.Count + edges * (pair ? 2 : 1) <= io.MaxSidedefs,
                 "The map is too close to the native geometry limits.");
         }
-        private static string Texture(string preferred, string fallback)
+        private static string DonorTexture(string defaultTexture)
         {
-            if(!Blank(preferred)) return preferred;
-            return !Blank(fallback) ? fallback : "CASF07";
+            // Use the same drawing defaults as ordinary new sectors. The
+            // untextured preference also applies to donor flats: BLANK is
+            // the native invisible texture, not a missing-texture marker.
+            return Tools.NoTexturesOnNewSectors || Blank(defaultTexture) ? "BLANK" : defaultTexture;
         }
         private static Sector NewSector(Sector template, int lo, int hi)
         {
@@ -509,13 +511,14 @@ namespace CodeImp.DoomBuilder.Map
             result.EnhancedLabel = "";
             result.EnhancedTopClipGridDensity = 0;
             result.EnhancedBottomClipGridDensity = 0;
-            result.EnhancedBlindToMonsters = false;
+            result.EnhancedBlindToMonsters = true;
             result.EnhancedNoFlats = false;
             result.ClearFlags();
+            result.SetFlag("512", true); // Doom 64 sector Hide on Automap
             result.Tag = 0; result.Effect = 0;
             result.FloorHeight = lo; result.CeilHeight = hi;
-            result.SetFloorTexture(Texture(template.FloorTexture, General.Settings.DefaultFloorTexture));
-            result.SetCeilTexture(Texture(template.CeilTexture, General.Settings.DefaultCeilingTexture));
+            result.SetFloorTexture(DonorTexture(General.Settings.DefaultFloorTexture));
+            result.SetCeilTexture(DonorTexture(General.Settings.DefaultCeilingTexture));
             result.HashFloor = 0; result.HashCeiling = 0;
             return result;
         }
@@ -547,7 +550,11 @@ namespace CodeImp.DoomBuilder.Map
                 SetStyle(sd, texture, blankBack);
             }
             line.ApplySidedFlags();
-            // A two-sided control boundary must not be a physical blocking wall.
+            // Keep the normal one-/two-sided flags. Donor lines are render
+            // controls, not collision guides; use the Enhanced blockmap option
+            // rather than consuming the legacy native flag.
+            line.EnhancedNoBlockmap = true;
+            line.SetFlag(General.Map.Config.HideOnAutomapFlag, true);
             line.SetFlag("8388608", true); // Apply Wall Gradients (also for one-sided donors)
             return line;
         }
@@ -720,11 +727,12 @@ namespace CodeImp.DoomBuilder.Map
             int width = Math.Max(Size, segments * 8);
             Capacity(segments * 4, volume);
             Vector2D position = ControlPosition(width);
-            string wallTexture = Texture(General.Settings.DefaultTexture, template.FloorTexture);
+            General.Settings.FindDefaultDrawSettings();
+            string wallTexture = DonorTexture(General.Settings.DefaultTexture);
             Controls controls = null;
             int controlLow = kind == EnhancedKind.Ceiling ? Math.Max(short.MinValue, low - 8) : low;
             int controlHigh = volume ? high : kind == EnhancedKind.Ceiling ? low : Math.Min(short.MaxValue, low + 8);
-            Commit(volume ? "Create floating sector" : "Create false surface", delegate
+            Commit(volume ? "Create floating sector" : "Create false flat", delegate
             {
                 controls = MakeControls(template, position, controlLow, controlHigh, segments, volume,
                     volume ? boundary : null, wallTexture);
@@ -774,7 +782,8 @@ namespace CodeImp.DoomBuilder.Map
                 if(template == null) template = line.Front.Sector;
             }
             Capacity(4, twoSided); Vector2D position = ControlPosition(Size);
-            string texture = Texture(General.Settings.DefaultTexture, template.FloorTexture);
+            General.Settings.FindDefaultDrawSettings();
+            string texture = DonorTexture(General.Settings.DefaultTexture);
             Linedef result = null;
             Commit("Create wall surface", delegate
             {

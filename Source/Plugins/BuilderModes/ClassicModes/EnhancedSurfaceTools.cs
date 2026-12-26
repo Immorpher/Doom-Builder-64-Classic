@@ -24,7 +24,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             this.sectors = sectors; this.refresh = refresh;
             if(sectors)
             {
-                Add("Create False Surface", "FalseSurface", delegate { Create(General.Interface.ShiftState ? EnhancedKind.Ceiling : EnhancedKind.Floor); });
+                Add("Create False Flat", "FalseSurface", delegate { Create(General.Interface.ShiftState ? EnhancedKind.Ceiling : EnhancedKind.Floor); });
                 Add("Create Floating Sector", "FloatingSector", delegate { Create(EnhancedKind.Volume); });
             }
             else Add("Create Wall Surface", "WallSurface", delegate { Create(EnhancedKind.Wall); });
@@ -554,7 +554,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     name = "Sector " + s.Index + "  |  Floating caps: " + s.FloorHeight + ".." + s.CeilHeight +
                         "  " + s.FloorTexture + " / " + s.CeilTexture;
                 else
-                    name = "Sector " + s.Index + "  |  False " + Link.Kind.ToString().ToLowerInvariant() + ": " +
+                    name = "Sector " + s.Index + "  |  False flat (" + Link.Kind.ToString().ToLowerInvariant() + "): " +
                         (Link.Kind == EnhancedKind.Ceiling ? s.CeilHeight + "  " + s.CeilTexture :
                             s.FloorHeight + "  " + s.FloorTexture);
                 return name + "  (" + Uses + " linked)";
