@@ -417,7 +417,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			public Vertex Right { get { return Side.IsFront ? Side.Line.End : Side.Line.Start; } }
 		}
 
-		private sealed class AlignmentEdge
+		internal sealed class AlignmentEdge
 		{
 			public int A, B;
 			public double Delta, Period;
@@ -535,122 +535,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 			if(sides.Count < 2) return;
 			int n = sides.Count;
-			List<AlignmentEdge>[] adjacent = new List<AlignmentEdge>[n];
-			for(int i = 0; i < n; i++) adjacent[i] = new List<AlignmentEdge>();
-			foreach(AlignmentEdge e in edges) { adjacent[e.A].Add(e); adjacent[e.B].Add(e); }
-			double[] x = horizontal ? new double[n] : verticalOffsets.ToArray();
-			if(horizontal)
-			{
-				bool[] assigned = new bool[n];
-				Queue<int> pending = new Queue<int>();
-				x[0] = horizontal ? Sidedef.OffsetX : Sidedef.OffsetY;
-				assigned[0] = true; pending.Enqueue(0);
-				while(pending.Count > 0)
-				{
-					int a = pending.Dequeue();
-					foreach(AlignmentEdge e in adjacent[a])
-					{
-						int b = e.A == a ? e.B : e.A;
-						if(assigned[b]) continue;
-						x[b] = x[a] + (e.A == a ? e.Delta : -e.Delta);
-						assigned[b] = true; pending.Enqueue(b);
-					}
-				}
-				// Choose the nearest texture repetition for each seam, then solve the anchored
-				// graph Laplacian by conjugate gradients (equal weight per visible connection).
-				foreach(AlignmentEdge e in edges) e.Delta += e.Period * Math.Round((x[e.B] - x[e.A] - e.Delta) / e.Period);
-				// Strip unconstrained branches. Their offsets can be reconstructed exactly
-				// from the optimized core, without adding variables to the linear solve.
-				int[] degree = new int[n];
-				bool[] removed = new bool[n];
-				List<int> leaves = new List<int>();
-				AlignmentEdge[] parentEdge = new AlignmentEdge[n];
-				for(int i = 0; i < n; i++) degree[i] = adjacent[i].Count;
-				for(int i = 1; i < n; i++) if(degree[i] == 1) pending.Enqueue(i);
-				while(pending.Count > 0)
-				{
-					int a = pending.Dequeue();
-					if(removed[a] || degree[a] != 1) continue;
-					foreach(AlignmentEdge e in adjacent[a])
-					{
-						int b = e.A == a ? e.B : e.A;
-						if(removed[b]) continue;
-						removed[a] = true; leaves.Add(a); parentEdge[a] = e;
-						degree[a]--; degree[b]--;
-						if(b != 0 && degree[b] == 1) pending.Enqueue(b);
-						break;
-					}
-				}
-				List<AlignmentEdge> core = edges.FindAll(delegate(AlignmentEdge e) { return !removed[e.A] && !removed[e.B]; });
-				bool simpleLoop = core.Count > 1 && degree[0] == 2;
-				for(int i = 1; i < n && simpleLoop; i++) if(!removed[i] && degree[i] != 2) simpleLoop = false;
-				if(simpleLoop)
-				{
-					// Walk the cycle once and distribute its signed closure error uniformly.
-					List<int> order = new List<int>();
-					List<double> deltas = new List<double>();
-					int a = 0; AlignmentEdge previous = null; double total = 0;
-					do
-					{
-						AlignmentEdge next = adjacent[a].Find(delegate(AlignmentEdge e) { return e != previous && !removed[e.A] && !removed[e.B]; });
-						if(next == null) break;
-						double delta = next.A == a ? next.Delta : -next.Delta;
-						a = next.A == a ? next.B : next.A;
-						order.Add(a); deltas.Add(delta); total += delta; previous = next;
-					} while(a != 0 && order.Count < core.Count);
-					if(a == 0 && order.Count == core.Count)
-					{
-						double value = x[0], correction = total / order.Count;
-						for(int i = 0; i < order.Count - 1; i++) { value += deltas[i] - correction; x[order[i]] = value; }
-					}
-					else simpleLoop = false;
-				}
-				if(!simpleLoop && core.Count > 0)
-				{
-					// Jacobi-preconditioned conjugate gradients on the remaining core.
-					double[] r = new double[n], pvec = new double[n], ap = new double[n];
-					foreach(AlignmentEdge e in core)
-					{
-						double error = x[e.B] - x[e.A] - e.Delta;
-						r[e.A] += error; r[e.B] -= error;
-					}
-					r[0] = 0;
-					double rr = 0;
-					for(int i = 1; i < n; i++) if(degree[i] > 0) { pvec[i] = r[i] / degree[i]; rr += r[i] * pvec[i]; }
-					for(int iteration = 0; iteration < Math.Min(n - leaves.Count, 4096) && rr > 1e-14; iteration++)
-					{
-						Array.Clear(ap, 0, n);
-						foreach(AlignmentEdge e in core) { double d = pvec[e.A] - pvec[e.B]; ap[e.A] += d; ap[e.B] -= d; }
-						double pap = 0; for(int i = 1; i < n; i++) pap += pvec[i] * ap[i];
-						if(pap <= 0) break;
-						double alpha = rr / pap, next = 0;
-						for(int i = 1; i < n; i++) if(degree[i] > 0) { x[i] += alpha * pvec[i]; r[i] -= alpha * ap[i]; next += r[i] * r[i] / degree[i]; }
-						for(int i = 1; i < n; i++) if(degree[i] > 0) pvec[i] = r[i] / degree[i] + next / rr * pvec[i];
-						rr = next;
-					}
-				}
-				for(int i = leaves.Count - 1; i >= 0; i--)
-				{
-					int a = leaves[i]; AlignmentEdge e = parentEdge[a];
-					x[a] = e.A == a ? x[e.B] - e.Delta : x[e.A] + e.Delta;
-				}
-				// Integer refinement: only accept changes that reduce squared seam error.
-				for(int i = 1; i < n; i++) x[i] = Math.Round(x[i]);
-				for(int pass = 0; pass < 8; pass++)
-				{
-					bool improved = false;
-					for(int i = 1; i < n; i++)
-					{
-						double gradient = 0;
-						foreach(AlignmentEdge e in adjacent[i]) gradient += e.A == i ? x[i] - x[e.B] + e.Delta : x[i] - x[e.A] - e.Delta;
-						int count = adjacent[i].Count;
-						if(count == 0) continue;
-						double step = Math.Round(-gradient / count);
-						if(2 * step * gradient + count * step * step < -1e-9) { x[i] += step; improved = true; }
-					}
-					if(!improved) break;
-				}
-			}
+			double[] x = horizontal ? SolveHorizontalAlignment(n, edges, Sidedef.OffsetX) : verticalOffsets.ToArray();
 			// Round only after solving; retain the root offset exactly.
 			List<Sidedef> changed = new List<Sidedef>();
 			for(int i = 1; i < n; i++)
@@ -667,6 +552,125 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				if(mode.VisualSectorExists(side.Sector))
 					((BaseVisualSector)mode.GetVisualSector(side.Sector)).GetSidedefParts(side).SetupAllParts();
 			mode.SetActionResult("Auto-aligned " + changed.Count + " sidedefs.");
+		}
+
+		// Shared by ordinary and donated wall alignment. The root stays fixed.
+		internal static double[] SolveHorizontalAlignment(int n, List<AlignmentEdge> edges, double rootOffset)
+		{
+			List<AlignmentEdge>[] adjacent = new List<AlignmentEdge>[n];
+			for(int i = 0; i < n; i++) adjacent[i] = new List<AlignmentEdge>();
+			foreach(AlignmentEdge e in edges) { adjacent[e.A].Add(e); adjacent[e.B].Add(e); }
+			double[] x = new double[n];
+			bool[] assigned = new bool[n];
+			Queue<int> pending = new Queue<int>();
+			x[0] = rootOffset;
+			assigned[0] = true; pending.Enqueue(0);
+			while(pending.Count > 0)
+			{
+				int a = pending.Dequeue();
+				foreach(AlignmentEdge e in adjacent[a])
+				{
+					int b = e.A == a ? e.B : e.A;
+					if(assigned[b]) continue;
+					x[b] = x[a] + (e.A == a ? e.Delta : -e.Delta);
+					assigned[b] = true; pending.Enqueue(b);
+				}
+			}
+			// Choose the nearest texture repetition for each seam, then solve the anchored
+			// graph Laplacian by conjugate gradients (equal weight per visible connection).
+			foreach(AlignmentEdge e in edges) e.Delta += e.Period * Math.Round((x[e.B] - x[e.A] - e.Delta) / e.Period);
+			// Strip unconstrained branches. Their offsets can be reconstructed exactly
+			// from the optimized core, without adding variables to the linear solve.
+			int[] degree = new int[n];
+			bool[] removed = new bool[n];
+			List<int> leaves = new List<int>();
+			AlignmentEdge[] parentEdge = new AlignmentEdge[n];
+			for(int i = 0; i < n; i++) degree[i] = adjacent[i].Count;
+			for(int i = 1; i < n; i++) if(degree[i] == 1) pending.Enqueue(i);
+			while(pending.Count > 0)
+			{
+				int a = pending.Dequeue();
+				if(removed[a] || degree[a] != 1) continue;
+				foreach(AlignmentEdge e in adjacent[a])
+				{
+					int b = e.A == a ? e.B : e.A;
+					if(removed[b]) continue;
+					removed[a] = true; leaves.Add(a); parentEdge[a] = e;
+					degree[a]--; degree[b]--;
+					if(b != 0 && degree[b] == 1) pending.Enqueue(b);
+					break;
+				}
+			}
+			List<AlignmentEdge> core = edges.FindAll(delegate(AlignmentEdge e) { return !removed[e.A] && !removed[e.B]; });
+			bool simpleLoop = core.Count > 1 && degree[0] == 2;
+			for(int i = 1; i < n && simpleLoop; i++) if(!removed[i] && degree[i] != 2) simpleLoop = false;
+			if(simpleLoop)
+			{
+				// Walk the cycle once and distribute its signed closure error uniformly.
+				List<int> order = new List<int>();
+				List<double> deltas = new List<double>();
+				int a = 0; AlignmentEdge previous = null; double total = 0;
+				do
+				{
+					AlignmentEdge next = adjacent[a].Find(delegate(AlignmentEdge e) { return e != previous && !removed[e.A] && !removed[e.B]; });
+					if(next == null) break;
+					double delta = next.A == a ? next.Delta : -next.Delta;
+					a = next.A == a ? next.B : next.A;
+					order.Add(a); deltas.Add(delta); total += delta; previous = next;
+				} while(a != 0 && order.Count < core.Count);
+				if(a == 0 && order.Count == core.Count)
+				{
+					double value = x[0], correction = total / order.Count;
+					for(int i = 0; i < order.Count - 1; i++) { value += deltas[i] - correction; x[order[i]] = value; }
+				}
+				else simpleLoop = false;
+			}
+			if(!simpleLoop && core.Count > 0)
+			{
+				// Jacobi-preconditioned conjugate gradients on the remaining core.
+				double[] r = new double[n], pvec = new double[n], ap = new double[n];
+				foreach(AlignmentEdge e in core)
+				{
+					double error = x[e.B] - x[e.A] - e.Delta;
+					r[e.A] += error; r[e.B] -= error;
+				}
+				r[0] = 0;
+				double rr = 0;
+				for(int i = 1; i < n; i++) if(degree[i] > 0) { pvec[i] = r[i] / degree[i]; rr += r[i] * pvec[i]; }
+				for(int iteration = 0; iteration < Math.Min(n - leaves.Count, 4096) && rr > 1e-14; iteration++)
+				{
+					Array.Clear(ap, 0, n);
+					foreach(AlignmentEdge e in core) { double d = pvec[e.A] - pvec[e.B]; ap[e.A] += d; ap[e.B] -= d; }
+					double pap = 0; for(int i = 1; i < n; i++) pap += pvec[i] * ap[i];
+					if(pap <= 0) break;
+					double alpha = rr / pap, next = 0;
+					for(int i = 1; i < n; i++) if(degree[i] > 0) { x[i] += alpha * pvec[i]; r[i] -= alpha * ap[i]; next += r[i] * r[i] / degree[i]; }
+					for(int i = 1; i < n; i++) if(degree[i] > 0) pvec[i] = r[i] / degree[i] + next / rr * pvec[i];
+					rr = next;
+				}
+			}
+			for(int i = leaves.Count - 1; i >= 0; i--)
+			{
+				int a = leaves[i]; AlignmentEdge e = parentEdge[a];
+				x[a] = e.A == a ? x[e.B] - e.Delta : x[e.A] + e.Delta;
+			}
+			// Integer refinement: only accept changes that reduce squared seam error.
+			for(int i = 1; i < n; i++) x[i] = Math.Round(x[i]);
+			for(int pass = 0; pass < 8; pass++)
+			{
+				bool improved = false;
+				for(int i = 1; i < n; i++)
+				{
+					double gradient = 0;
+					foreach(AlignmentEdge e in adjacent[i]) gradient += e.A == i ? x[i] - x[e.B] + e.Delta : x[i] - x[e.A] - e.Delta;
+					int count = adjacent[i].Count;
+					if(count == 0) continue;
+					double step = Math.Round(-gradient / count);
+					if(2 * step * gradient + count * step * step < -1e-9) { x[i] += step; improved = true; }
+				}
+				if(!improved) break;
+			}
+			return x;
 		}
 
 		// Select texture

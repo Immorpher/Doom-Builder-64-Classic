@@ -69,12 +69,18 @@ namespace CodeImp.DoomBuilder.BuilderModes
             buttons.Clear();
         }
 
-        private static Vector2D Position(MapElement element)
+        internal static Vector2D Position(MapElement element)
         {
             Sector sector = element as Sector;
             if(sector == null) return ((Linedef)element).GetCenterPoint();
             if(sector.Labels.Count > 0) return sector.Labels[0].position;
             RectangleF box = sector.BBox;
+            if((box.Width <= 0 || box.Height <= 0) && sector.Sidedefs.Count > 0)
+            {
+                List<Linedef> lines = new List<Linedef>();
+                foreach(Sidedef side in sector.Sidedefs) lines.Add(side.Line);
+                box = MapSet.CreateArea(lines);
+            }
             return new Vector2D(box.Left + box.Width * 0.5f, box.Top + box.Height * 0.5f);
         }
 
@@ -486,13 +492,16 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private void Create(EnhancedKind kind)
         {
             MapSet map = General.Map.Map;
+            // Keep the original receptors before changing the selection to the donor.
+            ICollection<Sector> receptorSectors = sectors ? map.GetSelectedSectors(true) : null;
+            ICollection<Linedef> receptorLines = sectors ? null : map.GetSelectedLinedefs(true);
             Sector donor;
             Linedef wall = null;
             if(sectors)
-                donor = EnhancedSurfaceEditor.CreateSectorSurface(map.GetSelectedSectors(true), kind);
+                donor = EnhancedSurfaceEditor.CreateSectorSurface(receptorSectors, kind);
             else
             {
-                wall = EnhancedSurfaceEditor.CreateWallSurface(map.GetSelectedLinedefs(true));
+                wall = EnhancedSurfaceEditor.CreateWallSurface(receptorLines);
                 donor = wall.Front.Sector;
             }
 
@@ -505,7 +514,17 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 donor.Selected = true;
                 foreach(Sidedef side in donor.Sidedefs) side.Line.Selected = true;
             }
-            else wall.Selected = true;
+            List<Linedef> newWalls = new List<Linedef>();
+            if(!sectors)
+            {
+                HashSet<Linedef> uniqueWalls = new HashSet<Linedef>();
+                foreach(Sidedef side in donor.Sidedefs)
+                    if(uniqueWalls.Add(side.Line))
+                    {
+                        newWalls.Add(side.Line);
+                        side.Line.Selected = true;
+                    }
+            }
 
             // Rebuild selection labels BEFORE any redraw/zoom of the new
             // geometry. Keep the donor selected after the dialog closes.
@@ -513,11 +532,39 @@ namespace CodeImp.DoomBuilder.BuilderModes
             ClassicMode mode = General.Editing.Mode as ClassicMode;
             if(mode != null)
             {
-                RectangleF area = donor.BBox;
-                if(area.Width > 0 && area.Height > 0) mode.CenterOnArea(area, 1.5f);
+                // Use the authored donor outline: a self-referencing
+                // control can have no triangulated bounding box.
+                List<Linedef> donorLines = new List<Linedef>();
+                foreach(Sidedef side in donor.Sidedefs) donorLines.Add(side.Line);
+                RectangleF area = MapSet.CreateArea(donorLines);
+                if(sectors)
+                {
+                    foreach(Sector receptor in receptorSectors)
+                    {
+                        RectangleF bounds = receptor.BBox;
+                        if(bounds.Width > 0 && bounds.Height > 0)
+                            area = RectangleF.Union(area, bounds);
+                        else
+                        {
+                            // A receptor without triangulation still has an
+                            // authored outline that can be framed in 2D.
+                            foreach(Sidedef side in receptor.Sidedefs)
+                            {
+                                area = MapSet.IncreaseArea(area, side.Line.Start.Position);
+                                area = MapSet.IncreaseArea(area, side.Line.End.Position);
+                            }
+                        }
+                    }
+                }
+                else if(receptorLines.Count > 0)
+                    area = RectangleF.Union(area, MapSet.CreateArea(receptorLines));
+
+                // Fit the union of receptors and donor, with a modest margin
+                // rather than the old donor-only zoom's oversized padding.
+                if(area.Width > 0 && area.Height > 0) mode.CenterOnArea(area, 0.1f);
             }
             if(sectors) General.Interface.ShowEditSectors(new List<Sector> { donor });
-            else General.Interface.ShowEditLinedefs(new List<Linedef> { wall });
+            else General.Interface.ShowEditLinedefs(newWalls);
             map.Update();
             General.Map.Data.UpdateUsedTextures();
             refresh();

@@ -173,6 +173,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 		public virtual Sector GlowSector { get { return sector == null ? null : sector.Sector; } }
 		public virtual Linedef TextureFlagsLine { get { return sidedef == null ? null : sidedef.Line; } }
 		public virtual float RenderDepthBias { get { return 0.0f; } }
+		public virtual float RenderSlopeScaleDepthBias { get { return 0.0f; } }
 
 		#endregion
 

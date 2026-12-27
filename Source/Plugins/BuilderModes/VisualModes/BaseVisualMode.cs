@@ -469,6 +469,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             }
         }
         internal EnhancedVisualPreview EnhancedPreview { get { return enhancedpreview; } }
+        internal EnhancedPreviewGeometry PickedEnhancedGeometry { get { return target.picked as EnhancedPreviewGeometry; } }
 
         private void RefreshEnhancedPreview()
         {

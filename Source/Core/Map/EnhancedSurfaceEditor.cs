@@ -485,11 +485,11 @@ namespace CodeImp.DoomBuilder.Map
             }
             throw new InvalidOperationException("Not enough safe off-map space for another Surface Sector.");
         }
-        private static void Capacity(int edges, bool pair)
+        private static void Capacity(int edges, bool pair, bool closed)
         {
             MapSet map = General.Map.Map;
             IMapSetIO io = General.Map.FormatInterface;
-            Require(map.Vertices.Count + edges <= io.MaxVertices &&
+            Require(map.Vertices.Count + edges + (closed ? 0 : 1) <= io.MaxVertices &&
                 map.Linedefs.Count + edges <= io.MaxLinedefs &&
                 map.Sectors.Count + 1 <= Math.Min(io.MaxSectors, 32767) &&
                 map.Sidedefs.Count + edges * (pair ? 2 : 1) <= io.MaxSidedefs,
@@ -554,6 +554,7 @@ namespace CodeImp.DoomBuilder.Map
             // controls, not collision guides; use the Enhanced blockmap option
             // rather than consuming the legacy native flag.
             line.EnhancedNoBlockmap = true;
+            line.EnhancedNoBsp = true;
             line.SetFlag(General.Map.Config.HideOnAutomapFlag, true);
             line.SetFlag("8388608", true); // Apply Wall Gradients (also for one-sided donors)
             return line;
@@ -564,38 +565,100 @@ namespace CodeImp.DoomBuilder.Map
             public readonly List<Linedef> Lines = new List<Linedef>();
         }
 
-        // A single clockwise closed outline. Every donated line has real
-        // front/back sidedefs, both pointing at the SAME Surface Sector.
-        // Each receptor perimeter edge gets its own editable donor line,
-        // preserving front -> front and back -> back without flipping the
-        // original receptor or its gameplay actions.
-        private static Controls MakeControls(Sector template, Vector2D p, int lo, int hi,
-            int segments, bool paired, IList<Sidedef> boundary, string texture)
+        // The control shape is only an editing handle. Keep the exact
+        // requested edge count instead of rounding it up to a multiple of four.
+        private static int ControlWidth(int edges)
         {
-            Controls result = new Controls();
-            Sector s = result.Primary = NewSector(template, lo, hi);
-            int width = Math.Max(Size, segments * 8);
+            return Math.Max(Size, ((edges + 3) / 4) * 8);
+        }
+
+        private static List<Vertex> ControlVertices(Vector2D p, int edges, bool closed)
+        {
+            int width = ControlWidth(edges);
             Vector2D[] corners = { p, p + new Vector2D(0, width),
                 p + new Vector2D(width, width), p + new Vector2D(width, 0) };
             List<Vertex> vertices = new List<Vertex>();
+            if(!closed || edges == 3)
+            {
+                // For one/two wall bands make a short open line/angle.
+                // For three closed edges use a real, selectable triangle.
+                int count = closed ? 3 : edges + 1;
+                for(int i = 0; i < count; i++) vertices.Add(NewVertex(corners[i]));
+                return vertices;
+            }
+
+            // Distribute the extra edges as evenly as possible around a
+            // rectangle. At least eight map units per edge for large controls.
             for(int side = 0; side < 4; side++)
+            {
+                int segments = edges / 4 + (side < edges % 4 ? 1 : 0);
                 for(int j = 0; j < segments; j++)
                 {
                     int offset = j * width / segments;
                     Vector2D direction = (corners[(side + 1) % 4] - corners[side]) / width;
                     vertices.Add(NewVertex(corners[side] + direction * offset));
                 }
-            for(int i = 0; i < vertices.Count; i++)
+            }
+            return vertices;
+        }
+
+        // Closed cap donors remain ordinary selectable polygons in the
+        // editor. Open wall-only controls keep their native sector references,
+        // but both Enhanced flags keep them out of runtime BSP/BLOCKMAP.
+        private static Controls MakeControls(Sector template, Vector2D p, int lo, int hi,
+            int edges, bool paired, bool closed, IList<Sidedef> boundary, string texture)
+        {
+            Controls result = new Controls();
+            Sector s = result.Primary = NewSector(template, lo, hi);
+            List<Vertex> vertices = ControlVertices(p, edges, closed);
+            for(int i = 0; i < edges; i++)
             {
-                // The inside is deliberately blank on newly created volumes;
-                // editing this donor line's middle textures independently
-                // enables or hides either face of its receptor.
-                bool blankFront = boundary != null && i < boundary.Count && boundary[i].IsFront;
-                bool blankBack = boundary != null && !blankFront;
+                // Preserve receptor front -> donor front and back -> back.
+                // Native one-sided boundaries need no donated wall, but
+                // their matching edge keeps the cap donor outline closed.
+                bool hasWall = boundary != null && i < boundary.Count && boundary[i].Other != null;
+                bool blankFront = boundary != null && (!hasWall || boundary[i].IsFront);
+                bool blankBack = boundary != null && (!hasWall || !blankFront);
                 result.Lines.Add(NewLine(vertices[i], vertices[(i + 1) % vertices.Count],
                     s, paired ? s : null, texture, blankFront, blankBack));
             }
             return result;
+        }
+
+        // An open sector is intentional only if it consists exclusively of
+        // live wall donors omitted from both BSP and BLOCKMAP, with no cap
+        // relationship. Do not suppress diagnostics for arbitrary open rooms
+        // or No BSP collision guides.
+        public static bool IsOpenWallControl(Sector sector)
+        {
+            if(!Active || sector == null || sector.IsDisposed || sector.Sidedefs.Count == 0) return false;
+            HashSet<Linedef> lines = new HashSet<Linedef>();
+            Dictionary<Vertex, int> degrees = new Dictionary<Vertex, int>();
+            foreach(Sidedef side in sector.Sidedefs)
+            {
+                Linedef line = side.Line;
+                if(!line.EnhancedNoBsp || !line.EnhancedNoBlockmap || line.EnhancedIdentity.Length == 0 ||
+                    line.Start == line.End) return false;
+                if(!lines.Add(line)) continue;
+                foreach(Vertex vertex in new Vertex[] { line.Start, line.End })
+                {
+                    int degree;
+                    degrees.TryGetValue(vertex, out degree);
+                    degrees[vertex] = degree + 1;
+                }
+            }
+            bool open = false;
+            foreach(int degree in degrees.Values) if(degree != 2) { open = true; break; }
+            if(!open) return false;
+            HashSet<Linedef> linked = new HashSet<Linedef>();
+            foreach(EnhancedLink link in ResolveLinedefs(sector.Map))
+                if(link.Kind == EnhancedKind.Wall && lines.Contains((Linedef)link.Donor))
+                    linked.Add((Linedef)link.Donor);
+            if(linked.Count != lines.Count) return false;
+            if(sector.EnhancedIdentity.Length != 0)
+                foreach(EnhancedLink link in ResolveSectors(sector.Map))
+                    if(link.Donor == sector || link.Receptor == sector) return false;
+            return true;
         }
         private static void Commit(string description, Action operation)
         {
@@ -720,12 +783,13 @@ namespace CodeImp.DoomBuilder.Map
             Sector template = null;
             foreach(Sector sector in sectors)
                 if(template == null) template = sector;
-            // Donor walls only belong to actual two-sided perimeter edges.
-            // Overlapping volumes, walls and planes are intentional choices.
-            if(volume) boundary.RemoveAll(delegate(Sidedef side) { return side.Other == null; });
-            int segments = volume ? Math.Max(1, (boundary.Count + 3) / 4) : 1;
-            int width = Math.Max(Size, segments * 8);
-            Capacity(segments * 4, volume);
+            // Count the entire exterior perimeter, not just the exposed
+            // two-sided walls. A one-sided native wall does not get a wall
+            // link, but its corresponding donor edge keeps the outline closed.
+            // A closed cap control requires at least three edges.
+            int edges = volume ? Math.Max(3, boundary.Count) : 3;
+            int width = ControlWidth(edges);
+            Capacity(edges, volume, true);
             Vector2D position = ControlPosition(width);
             General.Settings.FindDefaultDrawSettings();
             string wallTexture = DonorTexture(General.Settings.DefaultTexture);
@@ -734,12 +798,13 @@ namespace CodeImp.DoomBuilder.Map
             int controlHigh = volume ? high : kind == EnhancedKind.Ceiling ? low : Math.Min(short.MaxValue, low + 8);
             Commit(volume ? "Create floating sector" : "Create false flat", delegate
             {
-                controls = MakeControls(template, position, controlLow, controlHigh, segments, volume,
+                controls = MakeControls(template, position, controlLow, controlHigh, edges, volume, true,
                     volume ? boundary : null, wallTexture);
                 foreach(Sector sector in sectors) sector.AddEnhancedReference(kind, controls.Primary);
                 if(volume)
                     for(int i = 0; i < boundary.Count; i++)
-                        boundary[i].Line.AddEnhancedReference(EnhancedKind.Wall, controls.Lines[i]);
+                        if(boundary[i].Other != null)
+                            boundary[i].Line.AddEnhancedReference(EnhancedKind.Wall, controls.Lines[i]);
             });
             return controls.Primary;
         }
@@ -781,15 +846,22 @@ namespace CodeImp.DoomBuilder.Map
             {
                 if(template == null) template = line.Front.Sector;
             }
-            Capacity(4, twoSided); Vector2D position = ControlPosition(Size);
+            // Each selected receptor receives its own material donor.
+            // Keep the shared height sector; explicit Link Existing Surface
+            // remains available when the mapper wants to share a material.
+            List<Linedef> receptors = new List<Linedef>(lines);
+            bool closed = receptors.Count >= 3;
+            Capacity(receptors.Count, twoSided, closed);
+            Vector2D position = ControlPosition(ControlWidth(receptors.Count));
             General.Settings.FindDefaultDrawSettings();
             string texture = DonorTexture(General.Settings.DefaultTexture);
             Linedef result = null;
             Commit("Create wall surface", delegate
             {
-                Controls controls = MakeControls(template, position, low, high, 1, twoSided, null, texture);
+                Controls controls = MakeControls(template, position, low, high, receptors.Count, twoSided, closed, null, texture);
                 result = controls.Lines[0];
-                foreach(Linedef line in lines) line.AddEnhancedReference(EnhancedKind.Wall, result);
+                for(int i = 0; i < receptors.Count; i++)
+                    receptors[i].AddEnhancedReference(EnhancedKind.Wall, controls.Lines[i]);
             });
             return result;
         }

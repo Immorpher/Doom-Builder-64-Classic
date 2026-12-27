@@ -162,7 +162,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 }
 
 				// Add report when holes have been found
-				if(foundholes.Count > 0)
+				if(foundholes.Count > 0 && !EnhancedSurfaceEditor.IsOpenWallControl(s))
 					SubmitResult(new ResultSectorUnclosed(s, foundholes));
 
 				// Handle thread interruption

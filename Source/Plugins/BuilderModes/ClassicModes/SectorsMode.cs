@@ -235,7 +235,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// Set highlight association
 			if(s != null)
 			{
-				Vector2D center = (s.Labels.Count > 0 ? s.Labels[0].position : new Vector2D(s.BBox.X + s.BBox.Width / 2, s.BBox.Y + s.BBox.Height / 2));
+				Vector2D center = EnhancedSurfaceTools.Position(s);
 				highlightasso.Set(center, s.Tag, UniversalType.SectorTag);
 			}
 			else
@@ -665,6 +665,20 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				Linedef l = General.Map.Map.NearestLinedef(mousemappos);
 				if(l != null)
 				{
+                    // Open wall donors have no polygon to click. Select their
+                    // control sector by hovering near an actual donor line.
+                    if(EnhancedSurfaceEditor.Active && l.EnhancedNoBsp && l.EnhancedNoBlockmap)
+                    {
+                        Sector control = l.Front == null ? null : l.Front.Sector;
+                        if(EnhancedSurfaceEditor.IsOpenWallControl(control) ||
+                            (l.Back != null && EnhancedSurfaceEditor.IsOpenWallControl(control = l.Back.Sector)))
+                        {
+                            float range = BuilderPlug.Me.HighlightRange / renderer.Scale;
+                            Sector target = l.DistanceToSq(mousemappos, true) <= range * range ? control : null;
+                            if(highlighted != target) Highlight(target);
+                            return;
+                        }
+                    }
                     if(EnhancedSurfaceEditor.Active && l.Front != null && l.Back != null &&
                         l.Front.Sector == l.Back.Sector && !l.Front.Sector.Intersect(mousemappos))
                     {

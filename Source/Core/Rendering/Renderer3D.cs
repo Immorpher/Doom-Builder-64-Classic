@@ -1359,6 +1359,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			float lastscrollv = 0.0f;
 			float lastscrollz = 0.0f;
 			float depthbias = 0.0f;
+			float slopedepthbias = 0.0f;
 
 			// Begin rendering with this shader
 			graphics.Shaders.World3D.BeginPass(shaderpass);
@@ -1541,12 +1542,18 @@ namespace CodeImp.DoomBuilder.Rendering
 							depthbias = g.RenderDepthBias;
 							graphics.Device.SetRenderState(RenderState.DepthBias, depthbias);
 						}
+						if(slopedepthbias != g.RenderSlopeScaleDepthBias)
+						{
+							slopedepthbias = g.RenderSlopeScaleDepthBias;
+							graphics.Device.SetRenderState(RenderState.SlopeScaleDepthBias, slopedepthbias);
+						}
 						graphics.Device.DrawPrimitives(PrimitiveType.TriangleList, g.VertexOffset, g.Triangles);
 					}
 				}
 			}
 			
 			if(depthbias != 0.0f) graphics.Device.SetRenderState(RenderState.DepthBias, 0.0f);
+			if(slopedepthbias != 0.0f) graphics.Device.SetRenderState(RenderState.SlopeScaleDepthBias, 0.0f);
 
 			// villsa - reset samplers to default wrappings
 			if(doom64mode && (mirroru || mirrorv))
