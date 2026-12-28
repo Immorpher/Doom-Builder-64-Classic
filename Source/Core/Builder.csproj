@@ -621,6 +621,9 @@
     <EmbeddedResource Include="Resources\display2d.fx" />
     <EmbeddedResource Include="Resources\things2d.fx" />
     <EmbeddedResource Include="Resources\world3d.fx" />
+    <EmbeddedResource Include="Resources\display2d.fxo" />
+    <EmbeddedResource Include="Resources\things2d.fxo" />
+    <EmbeddedResource Include="Resources\world3d.fxo" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\MissingTexture3D.png" />

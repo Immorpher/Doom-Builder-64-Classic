@@ -59,6 +59,10 @@ namespace CodeImp.DoomBuilder.Controls
 		
 		// States
 		private bool updating;
+
+		// Image list that sets the tile size on Mono (see ApplyMonoTileLayout)
+		private ImageList monoimages;
+		private Bitmap monoblank;
 		private int keepselected;
 		
 		// All items
@@ -110,7 +114,36 @@ namespace CodeImp.DoomBuilder.Controls
 					list.TileSize = new Size((int)Math.Ceiling((General.Map.Data.Previews.MaxImageWidth + 26) * scale),
 						(int)Math.Ceiling((General.Map.Data.Previews.MaxImageHeight + 26) * scale));
 				}
+				
+				// Mono (Wine Mono, Linux) has its own list view that ignores the tile size, which squeezes the
+				// tiles together. Large icon view takes the item size from the image list instead.
+				if(Type.GetType("Mono.Runtime") != null) ApplyMonoTileLayout(list.TileSize);
 			}
+		}
+
+		// This makes the list view lay out tiles of the given size on Mono
+		private void ApplyMonoTileLayout(Size tilesize)
+		{
+			int textspace = list.Font.Height + 6;
+			Size imagesize = new Size(Math.Max(16, Math.Min(256, tilesize.Width)),
+				Math.Max(16, Math.Min(256, tilesize.Height - textspace)));
+			
+			ImageList images = new ImageList();
+			images.ColorDepth = ColorDepth.Depth32Bit;
+			images.ImageSize = imagesize;
+			// Mono keeps using this bitmap after adding it, so it must not be disposed until the image list is replaced
+			Bitmap blank = new Bitmap(imagesize.Width, imagesize.Height);
+			images.Images.Add(blank);
+			
+			list.View = View.LargeIcon;
+			list.LargeImageList = images;
+			if(monoimages != null) monoimages.Dispose();
+			if(monoblank != null) monoblank.Dispose();
+			monoimages = images;
+			monoblank = blank;
+			
+			// Items that are already in the list
+			foreach(ListViewItem item in list.Items) item.ImageIndex = 0;
 		}
 
 		protected override void OnLoad(EventArgs e)
@@ -485,6 +518,7 @@ namespace CodeImp.DoomBuilder.Controls
 				{
 					i.Group = i.ListGroup;
 					i.Selected = false;
+					if(monoimages != null) i.ImageIndex = 0;
 					visibleitems.Add(i);
 				}
 			}
@@ -525,6 +559,10 @@ namespace CodeImp.DoomBuilder.Controls
 		// This validates an item
 		private bool ValidateItem(ImageBrowserItem i)
 		{
+			// Mono does not show the group headers, so the "Used" copies would just look like duplicates
+			// next to the real ones. Everything is listed once, in the "Available" group.
+			if((monoimages != null) && (i.ListGroup != null) && (i.ListGroup.Header == "Used Textures")) return false;
+
 			return i.Text.Contains(objectname.Text);
 		}
 		

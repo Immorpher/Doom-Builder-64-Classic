@@ -107,35 +107,71 @@ namespace CodeImp.DoomBuilder.Rendering
 			// Return null when not using shaders
 			if(!manager.Enabled) return null;
 			
+			// Use the precompiled effect (display2d.fxo is compiled from display2d.fx with fxc /T fx_2_0) when there is one.
+			// Loading it needs no shader compiler, which some Direct3D implementations (Wine) cannot use for effect files.
+			// Remember to compile the .fxo again after changing a .fx file.
+			fx = null;
+			Stream fxocompiled = General.ThisAssembly.GetManifestResourceStream("CodeImp.DoomBuilder.Resources." + fxfile + "o");
+			if(fxocompiled != null)
+			{
+				try
+				{
+					fxocompiled.Seek(0, SeekOrigin.Begin);
+					fx = Effect.FromStream(General.Map.Graphics.Device, fxocompiled, null, null, null, ShaderFlags.None, null, out errors);
+					if(fx != null) fx.Technique = manager.ShaderTechnique;
+				}
+				catch(Exception e)
+				{
+					General.WriteLogLine("Cannot load precompiled effect " + fxfile + "o, compiling the source instead. " + e.GetType().Name + ": " + e.Message);
+					fx = null;
+				}
+				fxocompiled.Dispose();
+				if(fx != null) return fx;
+			}
+			
 			// Load the resource
 			fxdata = General.ThisAssembly.GetManifestResourceStream("CodeImp.DoomBuilder.Resources." + fxfile);
 			fxdata.Seek(0, SeekOrigin.Begin);
 			
+			string firsterror;
 			try
 			{
-				// Compile effect
+				// Compile effect. Warnings in the compiler output are not a failure when the effect was created:
+				// other Direct3D implementations (Wine, for example) report warnings for shaders that are fine.
 				fx = Effect.FromStream(General.Map.Graphics.Device, fxdata, null, null, null, ShaderFlags.None, null, out errors);
 				if(!string.IsNullOrEmpty(errors))
 				{
-					throw new Exception("Errors in effect file " + fxfile + ": " + errors);
+					if(fx == null) throw new Exception("Errors in effect file " + fxfile + ": " + errors);
+					General.WriteLogLine("Warnings compiling effect file " + fxfile + ": " + errors);
 				}
+				firsterror = null;
 			}
-			catch(Exception)
+			catch(Exception e1)
+			{
+				fx = null;
+				firsterror = e1.GetType().Name + ": " + e1.Message;
+				General.WriteLogLine("Compiling effect " + fxfile + " failed, trying again with debug information. " + firsterror);
+			}
+
+			if(fx == null)
 			{
 				// Compiling failed, try with debug information
 				try
 				{
-					// Compile effect
+					// The first attempt has read the stream, go back to the start
+					fxdata.Seek(0, SeekOrigin.Begin);
 					fx = Effect.FromStream(General.Map.Graphics.Device, fxdata, null, null, null, ShaderFlags.Debug, null, out errors);
 					if(!string.IsNullOrEmpty(errors))
 					{
-						throw new Exception("Errors in effect file " + fxfile + ": " + errors);
+						if(fx == null) throw new Exception("Errors in effect file " + fxfile + ": " + errors);
+						General.WriteLogLine("Warnings compiling effect file " + fxfile + ": " + errors);
 					}
 				}
 				catch(Exception e)
 				{
-					// No debug information, just crash
-					throw new Exception(e.GetType().Name + " while loading effect " + fxfile + ": " + e.Message);
+					// No debug information, just crash (and say what went wrong the first time as well)
+					throw new Exception(e.GetType().Name + " while loading effect " + fxfile + ": " + e.Message +
+						"\r\nThe first attempt failed with " + firsterror);
 				}
 			}
 			
