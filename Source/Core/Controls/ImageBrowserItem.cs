@@ -55,13 +55,25 @@ namespace CodeImp.DoomBuilder.Controls
 		#region ================== Properties
 
 		public ListViewGroup ListGroup { get { return listgroup; } set { listgroup = value; } }
-		public bool IsPreviewLoaded { get { return imageloaded; } }
+		public bool IsPreviewLoaded { get { return (icon == null) || imageloaded; } }
+
+		// A filler is a tile without a texture: a section header or empty space (used on Mono, see ImageBrowserControl)
+		public bool IsFiller { get { return icon == null; } }
 
 		#endregion
 
 		#region ================== Constructor / Disposer
 
+		// Section header text of a filler (null for empty space)
+		private string headertext;
+
 		// Constructors
+		public ImageBrowserItem(string headertext)
+		{
+			this.Text = "";
+			this.headertext = headertext;
+		}
+
 		public ImageBrowserItem(string text, ImageData icon, object tag)
 		{
 			// Initialize
@@ -77,6 +89,7 @@ namespace CodeImp.DoomBuilder.Controls
 		// This checks if a redraw is needed
 		public bool CheckRedrawNeeded()
 		{
+			if(icon == null) return false;
 			return (icon.IsPreviewLoaded != imageloaded);
 		}
 		
@@ -85,6 +98,26 @@ namespace CodeImp.DoomBuilder.Controls
 		{
 			Brush forecolor;
 			Brush backcolor;
+
+			// Filler: section header or empty space
+			if(icon == null)
+			{
+				using(Brush back = new SolidBrush(this.ListView.BackColor))
+					g.FillRectangle(back, bounds);
+				if(headertext != null)
+				{
+					Color color = (this.ListView.BackColor.GetBrightness() < 0.5f) ? Color.FromArgb(96, 176, 255) : Color.FromArgb(0, 102, 204);
+					using(System.Drawing.Font font = new System.Drawing.Font(this.ListView.Font, FontStyle.Bold))
+					using(StringFormat format = new StringFormat())
+					using(Brush brush = new SolidBrush(color))
+					{
+						format.Alignment = StringAlignment.Center;
+						format.LineAlignment = StringAlignment.Center;
+						g.DrawString(headertext, font, brush, bounds, format);
+					}
+				}
+				return;
+			}
 			
 			// Remember if the preview is loaded
 			imageloaded = icon.IsPreviewLoaded;

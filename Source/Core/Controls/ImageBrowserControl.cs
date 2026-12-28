@@ -63,6 +63,9 @@ namespace CodeImp.DoomBuilder.Controls
 		// Image list that sets the tile size on Mono (see ApplyMonoTileLayout)
 		private ImageList monoimages;
 		private Bitmap monoblank;
+		private bool monohooked;
+		private bool monorebuilding;
+		private int monocols;
 		private int keepselected;
 		
 		// All items
@@ -144,6 +147,83 @@ namespace CodeImp.DoomBuilder.Controls
 			
 			// Items that are already in the list
 			foreach(ListViewItem item in list.Items) item.ImageIndex = 0;
+
+			// The section headers depend on how many tiles fit in a row
+			if(!monohooked)
+			{
+				monohooked = true;
+				list.Resize += MonoListChanged;
+				list.VisibleChanged += MonoListChanged;
+			}
+		}
+
+		private void MonoListChanged(object sender, EventArgs e)
+		{
+			if((monoimages != null) && list.IsHandleCreated)
+				list.BeginInvoke(new MethodInvoker(MonoInsertSectionHeaders));
+		}
+
+		// Mono does not show the group headers. This puts a header tile in front of every group instead, and
+		// fills the rest of the row with empty tiles so the next group starts on a new row. The list is
+		// built from the visible items, so it can be called again when the number of columns changes.
+		private void MonoInsertSectionHeaders()
+		{
+			if((monoimages == null) || (visibleitems == null) || (visibleitems.Count == 0) || updating || monorebuilding) return;
+			if(list.ClientSize.Width < list.TileSize.Width) return;
+
+			// How many tiles are in a row, as laid out by the list
+			int count = list.Items.Count;
+			if(count == 0) return;
+			int top = list.GetItemRect(0, ItemBoundsPortion.Entire).Top;
+			int cols = 0;
+			while((cols < count) && (list.GetItemRect(cols, ItemBoundsPortion.Entire).Top == top)) cols++;
+			if((cols == count) && (count > 1))
+			{
+				// Everything fits in one row, so the width tells how many would fit
+				int pitch = list.GetItemRect(1, ItemBoundsPortion.Entire).Left - list.GetItemRect(0, ItemBoundsPortion.Entire).Left;
+				if(pitch > 0) cols = Math.Max(cols, (list.ClientSize.Width - 20) / pitch);
+			}
+			if(cols < 2) return;
+			bool hasfillers = ((ImageBrowserItem)list.Items[0]).IsFiller;
+			if(hasfillers && (cols == monocols)) return;
+			monocols = cols;
+
+			// Build the items with headers
+			List<ListViewItem> array = new List<ListViewItem>();
+			ListViewGroup currentgroup = null;
+			bool first = true;
+			foreach(ImageBrowserItem item in visibleitems)
+			{
+				if(first || (item.ListGroup != currentgroup))
+				{
+					while((array.Count % cols) != 0) array.Add(NewMonoFiller(null));
+					array.Add(NewMonoFiller((item.ListGroup != null) ? item.ListGroup.Header : null));
+					currentgroup = item.ListGroup;
+					first = false;
+				}
+				array.Add(item);
+			}
+
+			// Replace the items, keeping the selection
+			ListViewItem selected = (list.SelectedItems.Count > 0) ? list.SelectedItems[0] : null;
+			monorebuilding = true;
+			updating = true;
+			list.BeginUpdate();
+			list.Items.Clear();
+			list.Items.AddRange(array.ToArray());
+			if(selected != null) selected.Selected = true;
+			list.EndUpdate();
+			updating = false;
+			monorebuilding = false;
+			if(selected != null) selected.EnsureVisible();
+			list.Invalidate();
+		}
+
+		private ListViewItem NewMonoFiller(string header)
+		{
+			ImageBrowserItem filler = new ImageBrowserItem(header);
+			filler.ImageIndex = 0;
+			return filler;
 		}
 
 		protected override void OnLoad(EventArgs e)
@@ -261,6 +341,14 @@ namespace CodeImp.DoomBuilder.Controls
 		// Selection changed
 		private void list_ItemSelectionChanged(object sender, ListViewItemSelectionChangedEventArgs e)
 		{
+			// Headers and empty tiles (Mono) cannot be selected
+			ImageBrowserItem changed = e.Item as ImageBrowserItem;
+			if(monorebuilding || ((changed != null) && changed.IsFiller))
+			{
+				if((changed != null) && e.IsSelected) changed.Selected = false;
+				return;
+			}
+
 			// Prevent selecting?
 			if(preventselection)
 			{
@@ -405,7 +493,7 @@ namespace CodeImp.DoomBuilder.Controls
 					
 					// Test position
 					lvi = list.GetItemAt(spos.X, spos.Y);
-					if(lvi != null)
+					if((lvi != null) && !((ImageBrowserItem)lvi).IsFiller)
 					{
 						// Select item
 						list.SelectedItems.Clear();
@@ -434,6 +522,13 @@ namespace CodeImp.DoomBuilder.Controls
 			{
 				list.SelectedItems.Clear();
 				lvi = list.GetItemAt(list.TileSize.Width / 2, list.TileSize.Height / 2);
+				if((lvi != null) && ((ImageBrowserItem)lvi).IsFiller)
+				{
+					// Skip headers (Mono)
+					lvi = null;
+					foreach(ListViewItem item in list.Items)
+						if(!((ImageBrowserItem)item).IsFiller) { lvi = item; break; }
+				}
 				if(lvi != null)
 				{
 					lvi.Selected = true;
@@ -524,7 +619,19 @@ namespace CodeImp.DoomBuilder.Controls
 			}
 			
 			// Fill list
-			visibleitems.Sort();
+			if(monoimages != null)
+			{
+				// Groups are not shown by Mono, they become sections (see MonoInsertSectionHeaders)
+				visibleitems.Sort(delegate(ImageBrowserItem a, ImageBrowserItem b)
+				{
+					int ga = list.Groups.IndexOf(a.ListGroup), gb = list.Groups.IndexOf(b.ListGroup);
+					return (ga != gb) ? ga.CompareTo(gb) : a.CompareTo(b);
+				});
+			}
+			else
+			{
+				visibleitems.Sort();
+			}
 			ListViewItem[] array = new ListViewItem[visibleitems.Count];
 			for(int i = 0; i < visibleitems.Count; i++) array[i] = visibleitems[i];
 			list.Items.AddRange(array);
@@ -541,8 +648,11 @@ namespace CodeImp.DoomBuilder.Controls
 				// Select specific item?
 				if(keepselected > -1)
 				{
-					list.Items[keepselected].Selected = true;
-					list.Items[keepselected].EnsureVisible();
+					if(keepselected < list.Items.Count)
+					{
+						list.Items[keepselected].Selected = true;
+						list.Items[keepselected].EnsureVisible();
+					}
 				}
 				// Select first item?
 				else if(selectfirst)
@@ -551,6 +661,9 @@ namespace CodeImp.DoomBuilder.Controls
 				}
 			}
 			
+			// Mono: add the section headers
+			if(monoimages != null) MonoInsertSectionHeaders();
+
 			// Raise event
 			if((SelectedItemChanged != null) && !preventselection) SelectedItemChanged();
 			UpdateTextureSizeLabel();
@@ -559,10 +672,6 @@ namespace CodeImp.DoomBuilder.Controls
 		// This validates an item
 		private bool ValidateItem(ImageBrowserItem i)
 		{
-			// Mono does not show the group headers, so the "Used" copies would just look like duplicates
-			// next to the real ones. Everything is listed once, in the "Available" group.
-			if((monoimages != null) && (i.ListGroup != null) && (i.ListGroup.Header == "Used Textures")) return false;
-
 			return i.Text.Contains(objectname.Text);
 		}
 		
