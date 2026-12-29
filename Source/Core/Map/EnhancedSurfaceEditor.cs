@@ -1,7 +1,8 @@
-// Creation of ordinary authoring geometry and direct ENHANCED FS2 links.
+// Creation of authoring controls and direct ENHANCED FS2 links.
 // No generated BSP geometry is edited here.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using CodeImp.DoomBuilder.Geometry;
 using CodeImp.DoomBuilder.IO;
 
@@ -474,17 +475,78 @@ namespace CodeImp.DoomBuilder.Map
             int top = (int)Math.Ceiling(maxy / Size) * Size;
             Vector2D[] choices = { new Vector2D(right + Size, top - width), new Vector2D(left - Size - width, top - width),
                 new Vector2D(right - width, top + Size), new Vector2D(right - width, bottom - Size - width) };
-            foreach(Vector2D p in choices)
-            {
-                double x0 = Math.Min(minx, p.x), x1 = Math.Max(maxx, p.x + width);
-                double y0 = Math.Min(miny, p.y), y1 = Math.Max(maxy, p.y + width);
-                if(p.x >= General.Map.Config.LeftBoundary && p.x + width <= General.Map.Config.RightBoundary &&
-                    p.y >= General.Map.Config.BottomBoundary && p.y + width <= General.Map.Config.TopBoundary &&
-                    x0 >= -32640 && x1 <= 32639 && y0 >= -32752 && y1 <= 32751 &&
-                    x1 - x0 + 128 < 32768 && y1 - y0 < 32768) return p;
-            }
+            Vector2D? fallback = null;
+            List<Rectangle> virtualBoxes = new List<Rectangle>();
+            foreach(Sector sector in General.Map.Map.Sectors)
+                if(sector.HasVirtualFlat) virtualBoxes.Add(sector.VirtualFlatBounds);
+            for(int attempt = 0; attempt <= 64; attempt++)
+                for(int j = 0; j < choices.Length; j++)
+                {
+                    // Slide parallel to the map edge if a virtual outline
+                    // occupies the preferred native donor position.
+                    int offset = ((attempt + 1) / 2) * Size * (attempt % 2 == 0 ? 1 : -1);
+                    Vector2D p = choices[j] + (j < 2 ? new Vector2D(0, offset) : new Vector2D(offset, 0));
+                    double x0 = Math.Min(minx, p.x), x1 = Math.Max(maxx, p.x + width);
+                    double y0 = Math.Min(miny, p.y), y1 = Math.Max(maxy, p.y + width);
+                    if(p.x < General.Map.Config.LeftBoundary || p.x + width > General.Map.Config.RightBoundary ||
+                        p.y < General.Map.Config.BottomBoundary || p.y + width > General.Map.Config.TopBoundary ||
+                        x0 < -32640 || x1 > 32639 || y0 < -32752 || y1 > 32751 ||
+                        x1 - x0 + 128 >= 32768 || y1 - y0 >= 32768) continue;
+                    if(!fallback.HasValue) fallback = p;
+                    RectangleF outline = new RectangleF(p.x, p.y, width, width);
+                    if(!virtualBoxes.Exists(r => outline.IntersectsWith(r))) return p;
+                }
+            // Editor overlays may overlap native geometry. Never reject a
+            // previously valid wall/volume control just because of one.
+            if(fallback.HasValue) return fallback.Value;
             throw new InvalidOperationException("Not enough safe off-map space for another Surface Sector.");
         }
+        internal static Rectangle FindVirtualFlatBounds(MapSet map)
+        {
+            // Use both actual and virtual geometry to keep newly created controls apart.
+            // Indexed getters also work while the map's arrays are frozen during loading.
+            int minx = short.MaxValue, miny = short.MaxValue, maxx = short.MinValue, maxy = short.MinValue;
+            for(int i = 0; i < map.Vertices.Count; i++)
+            {
+                Vector2D p = map.GetVertexByIndex(i).Position;
+                minx = Math.Min(minx, (int)Math.Floor(p.x)); maxx = Math.Max(maxx, (int)Math.Ceiling(p.x));
+                miny = Math.Min(miny, (int)Math.Floor(p.y)); maxy = Math.Max(maxy, (int)Math.Ceiling(p.y));
+            }
+            List<Rectangle> occupied = new List<Rectangle>();
+            for(int i = 0; i < map.Sectors.Count; i++)
+            {
+                Sector s = map.GetSectorByIndex(i);
+                if(!s.HasVirtualFlat) continue;
+                Rectangle r = s.VirtualFlatBounds; occupied.Add(r);
+                minx = Math.Min(minx, r.Left); maxx = Math.Max(maxx, r.Right);
+                miny = Math.Min(miny, r.Top); maxy = Math.Max(maxy, r.Bottom);
+            }
+            if(minx > maxx) minx = miny = maxx = maxy = 0;
+            int left = (int)Math.Floor(minx / (double)Size) * Size;
+            int right = (int)Math.Ceiling(maxx / (double)Size) * Size;
+            int bottom = (int)Math.Floor(miny / (double)Size) * Size;
+            int top = (int)Math.Ceiling(maxy / (double)Size) * Size;
+            Rectangle[] choices = {
+                new Rectangle(right + Size, top - Size, Size, Size),
+                new Rectangle(left - 2 * Size, top - Size, Size, Size),
+                new Rectangle(right - Size, top + Size, Size, Size),
+                new Rectangle(right - Size, bottom - 2 * Size, Size, Size)
+            };
+            foreach(Rectangle r in choices)
+                if(EnhancedMapData.ValidFlatBox(r.X, r.Y, r.Width, r.Height)) return r;
+
+            // The map can fill the signed coordinate range. A virtual
+            // control may overlap physical geometry without changing it.
+            // Choose an unused display slot rather than refuse compilation.
+            for(int y = short.MaxValue - Size; y >= short.MinValue; y -= Size)
+                for(int x = short.MaxValue - Size; x >= short.MinValue; x -= Size)
+                {
+                    Rectangle box = new Rectangle(x, y, Size, Size);
+                    if(!occupied.Exists(r => r.IntersectsWith(box))) return box;
+                }
+            throw new InvalidOperationException("No unused false-flat display position remains.");
+        }
+
         private static void Capacity(int edges, bool pair, bool closed)
         {
             MapSet map = General.Map.Map;
@@ -786,11 +848,11 @@ namespace CodeImp.DoomBuilder.Map
             // Count the entire exterior perimeter, not just the exposed
             // two-sided walls. A one-sided native wall does not get a wall
             // link, but its corresponding donor edge keeps the outline closed.
-            // A closed cap control requires at least three edges.
-            int edges = volume ? Math.Max(3, boundary.Count) : 3;
-            int width = ControlWidth(edges);
+            // Only floating sectors need an actual closed donor outline.
+            int edges = volume ? Math.Max(3, boundary.Count) : 0;
             Capacity(edges, volume, true);
-            Vector2D position = ControlPosition(width);
+            Vector2D position = volume ? ControlPosition(ControlWidth(edges)) : new Vector2D();
+            Rectangle flatBox = volume ? Rectangle.Empty : FindVirtualFlatBounds(General.Map.Map);
             General.Settings.FindDefaultDrawSettings();
             string wallTexture = DonorTexture(General.Settings.DefaultTexture);
             Controls controls = null;
@@ -798,8 +860,14 @@ namespace CodeImp.DoomBuilder.Map
             int controlHigh = volume ? high : kind == EnhancedKind.Ceiling ? low : Math.Min(short.MaxValue, low + 8);
             Commit(volume ? "Create floating sector" : "Create false flat", delegate
             {
-                controls = MakeControls(template, position, controlLow, controlHigh, edges, volume, true,
-                    volume ? boundary : null, wallTexture);
+                if(volume)
+                    controls = MakeControls(template, position, controlLow, controlHigh, edges, true, true, boundary, wallTexture);
+                else
+                {
+                    controls = new Controls();
+                    controls.Primary = NewSector(template, controlLow, controlHigh);
+                    controls.Primary.SetVirtualFlatBounds(flatBox);
+                }
                 foreach(Sector sector in sectors) sector.AddEnhancedReference(kind, controls.Primary);
                 if(volume)
                     for(int i = 0; i < boundary.Count; i++)

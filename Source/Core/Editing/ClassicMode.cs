@@ -324,7 +324,17 @@ namespace CodeImp.DoomBuilder.Editing
 				}
 			}
 
-			// Not already found something to center in view?
+            if(EnhancedSurfaceEditor.Active)
+                foreach(Sector sector in General.Map.Map.Sectors)
+                    if(sector.HasVirtualFlat)
+                    {
+                        Rectangle r = sector.VirtualFlatBounds;
+                        left = Math.Min(left, r.Left); right = Math.Max(right, r.Right);
+                        top = Math.Min(top, r.Top); bottom = Math.Max(bottom, r.Bottom);
+                        anything = true;
+                    }
+
+            // Not already found something to center in view?
 			if(!anything)
 			{
 				// Go for all things

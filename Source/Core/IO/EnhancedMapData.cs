@@ -8,7 +8,7 @@ using System.Text;
 
 namespace CodeImp.DoomBuilder.IO
 {
-    public enum EnhancedKind { Floor, Ceiling, Volume, Wall, Clip, Blind, NoBlockmap, MergeSides, SectorLabel, LineLabel, ThingLabel, NoFlats, NoBsp }
+    public enum EnhancedKind { Floor, Ceiling, Volume, Wall, Clip, Blind, NoBlockmap, MergeSides, SectorLabel, LineLabel, ThingLabel, NoFlats, NoBsp, FlatBox }
 
     internal sealed class EnhancedRecord
     {
@@ -16,9 +16,12 @@ namespace CodeImp.DoomBuilder.IO
         internal readonly int Receptor, Donor;
         internal readonly int BottomDensity;
         internal readonly string Label;
-        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor, string label = null, int bottomDensity = -1)
+        internal readonly int X, Y, Width, Height;
+        internal EnhancedRecord(EnhancedKind kind, int receptor, int donor, string label = null, int bottomDensity = -1,
+            int x = 0, int y = 0, int width = 0, int height = 0)
         {
             Kind = kind; Receptor = receptor; Donor = donor; Label = label;
+            X = x; Y = y; Width = width; Height = height;
             BottomDensity = kind == EnhancedKind.Clip && bottomDensity == -1 ? donor : bottomDensity;
         }
     }
@@ -228,6 +231,21 @@ namespace CodeImp.DoomBuilder.IO
                 kind == EnhancedKind.Volume || kind == EnhancedKind.Wall;
         }
 
+        // Editor placement only. Coordinates use integer map units, never native vertices.
+        internal static bool ValidFlatBox(int x, int y, int width, int height)
+        {
+            return width > 0 && height > 0 && x >= short.MinValue && y >= short.MinValue &&
+                (long)x + width <= short.MaxValue && (long)y + height <= short.MaxValue;
+        }
+
+        private static int ParseCoordinate(string word)
+        {
+            int value;
+            Require(int.TryParse(word, NumberStyles.Integer, CultureInfo.InvariantCulture, out value),
+                "invalid false-flat box coordinate.");
+            return value;
+        }
+
         private static int ParseIndex(string word)
         {
             int index;
@@ -245,6 +263,23 @@ namespace CodeImp.DoomBuilder.IO
             bool header = false;
             foreach(string raw in Encoding.ASCII.GetString(data).Split('\n'))
             {
+                // A reserved FS2 comment is deliberately invisible to older node
+                // builders. BAKED 2 preserves the entire original author payload.
+                string trimmed = raw.Trim();
+                if(trimmed.StartsWith("# flatbox ", StringComparison.Ordinal) ||
+                    trimmed == "# flatbox" || trimmed.StartsWith("# flatbox\t", StringComparison.Ordinal))
+                {
+                    string[] box = trimmed.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    Require(header && box.Length == 7, "invalid false-flat box directive.");
+                    int sector = ParseIndex(box[2]);
+                    int x = ParseCoordinate(box[3]), y = ParseCoordinate(box[4]);
+                    int width = ParseCoordinate(box[5]), height = ParseCoordinate(box[6]);
+                    Require(ValidFlatBox(x, y, width, height), "invalid false-flat box bounds.");
+                    Require(seen.Add(((int)EnhancedKind.FlatBox).ToString(CultureInfo.InvariantCulture) + ":" +
+                        sector.ToString(CultureInfo.InvariantCulture)), "duplicate false-flat box.");
+                    records.Add(new EnhancedRecord(EnhancedKind.FlatBox, sector, 0, null, -1, x, y, width, height));
+                    continue;
+                }
                 string line = raw;
                 int comment = line.IndexOf('#');
                 if(comment >= 0) line = line.Substring(0, comment);
@@ -333,6 +368,13 @@ namespace CodeImp.DoomBuilder.IO
                     string index = record.Receptor.ToString(CultureInfo.InvariantCulture);
                     switch(record.Kind)
                     {
+                        case EnhancedKind.FlatBox:
+                            Require(ValidFlatBox(record.X, record.Y, record.Width, record.Height), "invalid false-flat box bounds.");
+                            text.Append("# flatbox ").Append(index).Append(' ')
+                                .Append(record.X.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                                .Append(record.Y.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                                .Append(record.Width.ToString(CultureInfo.InvariantCulture)).Append(' ')
+                                .Append(record.Height.ToString(CultureInfo.InvariantCulture)); break;
                         case EnhancedKind.Clip:
                             Require(record.Donor >= 0 && record.Donor <= 7 && record.BottomDensity >= 0 && record.BottomDensity <= 7,
                                 "clip density must be 0–7.");

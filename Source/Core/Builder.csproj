@@ -227,7 +227,7 @@
       <DependentUpon>CheckboxArrayControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Controls\ButtonsNumericTextbox.cs">
-      <SubType>UserControl</SubType>
+      <SubType>Component</SubType>
     </Compile>
     <Compile Include="Controls\ButtonsNumericTextbox.Designer.cs">
       <DependentUpon>ButtonsNumericTextbox.cs</DependentUpon>
@@ -279,13 +279,15 @@
     </Compile>
     <Compile Include="Controls\ImageBrowserItem.cs" />
     <Compile Include="Controls\ImageSelectorControl.cs">
-      <SubType>UserControl</SubType>
+      <SubType>Component</SubType>
     </Compile>
     <Compile Include="Controls\ImageSelectorControl.Designer.cs">
       <DependentUpon>ImageSelectorControl.cs</DependentUpon>
     </Compile>
     <Compile Include="Windows\IMainForm.cs" />
-    <Compile Include="Windows\EnhancedPropertiesPanel.cs" />
+    <Compile Include="Windows\EnhancedPropertiesPanel.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Windows\LinedefEditForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -638,7 +640,9 @@
     <Compile Include="Config\PasteOptions.cs" />
     <Compile Include="Controls\ButtonsNumericTextboxDesigner.cs" />
     <Compile Include="Controls\Docker.cs" />
-    <Compile Include="Controls\ToolStripNumericUpDown.cs" />
+    <Compile Include="Controls\ToolStripNumericUpDown.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="Controls\DockersControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -684,9 +688,9 @@
     <Compile Include="Map\MapElementCollection.cs" />
     <Compile Include="Rendering\SurfaceBufferSet.cs" />
     <Compile Include="Rendering\SurfaceEntry.cs" />
-	<Compile Include="Rendering\SurfaceEntryCollection.cs" />
+    <Compile Include="Rendering\SurfaceEntryCollection.cs" />
     <Compile Include="Rendering\SurfaceManager.cs" />
-	<Compile Include="Rendering\SurfaceUpdate.cs" />
+    <Compile Include="Rendering\SurfaceUpdate.cs" />
     <Compile Include="Windows\DelayedForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -697,14 +701,14 @@
       <DependentUpon>ErrorsForm.cs</DependentUpon>
     </Compile>
     <Compile Include="Windows\FindReplaceOptions.cs" />
-	<Compile Include="Windows\MenuSection.cs" />
+    <Compile Include="Windows\MenuSection.cs" />
     <Compile Include="Windows\PasteOptionsForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Windows\PasteOptionsForm.Designer.cs">
       <DependentUpon>PasteOptionsForm.cs</DependentUpon>
     </Compile>
-	<Compile Include="Windows\PluginToolbarButton.cs" />
+    <Compile Include="Windows\PluginToolbarButton.cs" />
     <Compile Include="Windows\ScriptFindReplaceForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -719,7 +723,7 @@
     <Compile Include="Windows\ThingBrowserForm.Designer.cs">
       <DependentUpon>ThingBrowserForm.cs</DependentUpon>
     </Compile>
-	<Compile Include="Windows\ToolbarSection.cs" />
+    <Compile Include="Windows\ToolbarSection.cs" />
     <Compile Include="Windows\VertexEditForm.cs">
       <SubType>Form</SubType>
     </Compile>

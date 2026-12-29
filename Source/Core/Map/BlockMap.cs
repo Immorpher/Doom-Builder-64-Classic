@@ -356,6 +356,7 @@ namespace CodeImp.DoomBuilder.Map
 		// This puts a sector in the blockmap
 		public virtual void AddSector(Sector s)
 		{
+            if(s.HasVirtualFlat) return; // Editor-only outline, no physical spatial entry.
 			Point p1 = GetBlockCoordinates(new Vector2D(s.BBox.Left, s.BBox.Top));
 			Point p2 = GetBlockCoordinates(new Vector2D(s.BBox.Right, s.BBox.Bottom));
 			p1 = CropToRange(p1);

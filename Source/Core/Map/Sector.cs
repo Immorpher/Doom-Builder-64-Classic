@@ -80,6 +80,8 @@ namespace CodeImp.DoomBuilder.Map
 		private bool updateneeded;
 		private bool triangulationneeded;
 		private RectangleF bbox;
+        // This rectangle is an editor control, not sector topology.
+        private Rectangle virtualflatbounds;
 		private Triangulation triangles;
 		private FlatVertex[] flatvertices;
 		private ReadOnlyCollection<LabelPositionInfo> labels;
@@ -111,7 +113,25 @@ namespace CodeImp.DoomBuilder.Map
 		public int Tag { get { return tag; } set { BeforePropsChange(); tag = value; if((tag < General.Map.FormatInterface.MinTag) || (tag > General.Map.FormatInterface.MaxTag)) throw new ArgumentOutOfRangeException("Tag", "Invalid tag number"); } }
 		public int Brightness { get { return brightness; } set { BeforePropsChange(); brightness = value; updateneeded = true; } }
 		public bool UpdateNeeded { get { return updateneeded; } set { updateneeded |= value; triangulationneeded |= value; } }
-		public RectangleF BBox { get { return bbox; } }
+		public RectangleF BBox { get { return HasVirtualFlat ? (RectangleF)virtualflatbounds : bbox; } }
+        public bool HasVirtualFlat { get { return virtualflatbounds.Width > 0 && virtualflatbounds.Height > 0; } }
+        public Rectangle VirtualFlatBounds { get { return virtualflatbounds; } }
+
+        public void SetVirtualFlatBounds(Rectangle bounds)
+        {
+            if(sidedefs.Count != 0 || !EnhancedMapData.ValidFlatBox(bounds.X, bounds.Y, bounds.Width, bounds.Height))
+                throw new ArgumentException("A false-flat control requires valid bounds and no sidedefs.");
+            if(virtualflatbounds == bounds) return;
+            BeforePropsChange();
+            virtualflatbounds = bounds;
+            UpdateNeeded = true;
+        }
+
+        // Only full map snapshots copy placement, never a sector properties paste.
+        internal void CopyVirtualFlatTo(Sector target)
+        {
+            target.virtualflatbounds = virtualflatbounds;
+        }
 		internal Sector Clone { get { return clone; } set { clone = value; } }
 		internal int SerializedIndex { get { return serializedindex; } set { serializedindex = value; } }
 		public Triangulation Triangles { get { return triangles; } }
@@ -240,7 +260,16 @@ namespace CodeImp.DoomBuilder.Map
                 }
             }
 
-			s.rwInt(ref fixedindex);
+			int vx = virtualflatbounds.X, vy = virtualflatbounds.Y;
+            int vw = virtualflatbounds.Width, vh = virtualflatbounds.Height;
+            s.rwInt(ref vx); s.rwInt(ref vy); s.rwInt(ref vw); s.rwInt(ref vh);
+            if(!s.IsWriting)
+            {
+                virtualflatbounds = new Rectangle(vx, vy, vw, vh);
+                triangulationneeded = true;
+            }
+
+            s.rwInt(ref fixedindex);
 			s.rwInt(ref floorheight);
 			s.rwInt(ref ceilheight);
 			s.rwString(ref floortexname);
@@ -314,7 +343,7 @@ namespace CodeImp.DoomBuilder.Map
 				sidedefs.Remove(l);
 
 				// No more sidedefs left?
-				if((sidedefs.Count == 0) && map.AutoRemove)
+				if((sidedefs.Count == 0) && map.AutoRemove && !HasVirtualFlat)
 				{
 					// This sector is now useless, dispose it
 					this.Dispose();
@@ -334,8 +363,16 @@ namespace CodeImp.DoomBuilder.Map
 		internal PreparedTriangulation PrepareTriangulation()
 		{
 			PreparedTriangulation result = new PreparedTriangulation();
-			result.Triangles = Triangulation.Create(this);
-			result.Labels = Array.AsReadOnly<LabelPositionInfo>(Tools.FindLabelPositions(result.Triangles).ToArray());
+			result.Triangles = HasVirtualFlat ? new Triangulation() : Triangulation.Create(this);
+			if(HasVirtualFlat)
+            {
+                Rectangle r = virtualflatbounds;
+                result.Labels = Array.AsReadOnly(new LabelPositionInfo[] {
+                    new LabelPositionInfo(new Vector2D(r.X + r.Width * 0.5f, r.Y + r.Height * 0.5f),
+                        Math.Min(r.Width, r.Height) * 0.5f)
+                });
+            }
+            else result.Labels = Array.AsReadOnly<LabelPositionInfo>(Tools.FindLabelPositions(result.Triangles).ToArray());
 			return result;
 		}
 
@@ -598,7 +635,8 @@ namespace CodeImp.DoomBuilder.Map
 		// This creates a bounding box rectangle
 		// This requires the sector triangulation to be up-to-date!
 		private RectangleF CreateBBox()
-		{
+        {
+            if(HasVirtualFlat) return virtualflatbounds;
 			// Setup
 			float left = float.MaxValue;
 			float top = float.MaxValue;

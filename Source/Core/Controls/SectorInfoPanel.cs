@@ -64,7 +64,7 @@ namespace CodeImp.DoomBuilder.Controls
 				effectinfo = s.Effect.ToString() + " - Unknown";
 
 			// Sector info
-			sectorinfo.Text = " Sector " + s.Index + " ";
+			sectorinfo.Text = s.HasVirtualFlat ? " False Flat Donor " + s.Index + " " : " Sector " + s.Index + " ";
 			effect.Text = effectinfo;
 			ceiling.Text = s.CeilHeight.ToString();
 			floor.Text = s.FloorHeight.ToString();

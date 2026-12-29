@@ -370,6 +370,7 @@ namespace CodeImp.DoomBuilder.Map
 				s.Clone = newset.CreateSector();
 				s.CopyPropertiesTo(s.Clone);
                 s.CopyEnhancedTo(s.Clone);
+                s.CopyVirtualFlatTo(s.Clone);
 			}
 
 			// Go for all linedefs
@@ -591,7 +592,9 @@ namespace CodeImp.DoomBuilder.Map
 
 		/// <summary>This creates a new sidedef and returns it.</summary>
 		public Sidedef CreateSidedef(Linedef l, bool front, Sector s)
-		{
+        {
+            if(s != null && s.HasVirtualFlat)
+                throw new InvalidOperationException("A virtual false-flat donor cannot own a sidedef.");
 			if(numsidedefs == int.MaxValue)
 			{
 				General.Interface.DisplayStatus(StatusType.Warning, "Failed to complete operation: maximum number of sidedefs reached.");
@@ -606,7 +609,9 @@ namespace CodeImp.DoomBuilder.Map
 
 		/// <summary>This creates a new sidedef and returns it.</summary>
 		public Sidedef CreateSidedef(int index, Linedef l, bool front, Sector s)
-		{
+        {
+            if(s != null && s.HasVirtualFlat)
+                throw new InvalidOperationException("A virtual false-flat donor cannot own a sidedef.");
 			if(numsidedefs == int.MaxValue)
 			{
 				General.Interface.DisplayStatus(StatusType.Warning, "Failed to complete operation: maximum number of sidedefs reached.");
@@ -1183,7 +1188,8 @@ namespace CodeImp.DoomBuilder.Map
 					lines = LinedefsFromMarkedVertices(false, true, false);
 					foreach(Linedef l in lines) l.Selected = true;
 					ClearMarkedSectors(true);
-					foreach(Linedef l in linedefs)
+                    foreach(Sector s in sectors) if(s.HasVirtualFlat) s.Marked = false;
+                    foreach(Linedef l in linedefs)
 					{
 						if(!l.Selected)
 						{
@@ -1700,7 +1706,8 @@ namespace CodeImp.DoomBuilder.Map
 			if(sectorsfromlinedefs)
 			{
 				General.Map.Map.ClearMarkedSectors(mark);
-				foreach(Linedef l in General.Map.Map.Linedefs)
+                foreach(Sector s in General.Map.Map.Sectors) if(s.HasVirtualFlat) s.Marked = !mark;
+                foreach(Linedef l in General.Map.Map.Linedefs)
 				{
 					if(!l.Selected)
 					{
@@ -2064,7 +2071,7 @@ namespace CodeImp.DoomBuilder.Map
 			while(index >= 0)
 			{
 				// Remove when unused
-				if(sectors[index].Sidedefs.Count == 0)
+				if(sectors[index].Sidedefs.Count == 0 && !sectors[index].HasVirtualFlat)
 				{
 					if(reportwarnings)
 						General.ErrorLogger.Add(ErrorType.Warning, "Sector " + index + " was unused and has been removed.");

@@ -1765,7 +1765,8 @@ namespace CodeImp.DoomBuilder.Rendering
 
 		// This renders the linedefs of a sector with special color
 		public void PlotSector(Sector s, PixelColor c)
-		{
+        {
+            if(s.HasVirtualFlat) { PlotVirtualFlat(s.VirtualFlatBounds, c); return; }
 			// Go for all sides in the sector
 			foreach(Sidedef sd in s.Sidedefs)
 			{
@@ -1780,7 +1781,12 @@ namespace CodeImp.DoomBuilder.Rendering
 
 		// This renders the linedefs of a sector
 		public void PlotSector(Sector s)
-		{
+        {
+            if(s.HasVirtualFlat)
+            {
+                PlotVirtualFlat(s.VirtualFlatBounds, s.Selected ? General.Colors.Selection : new PixelColor(255, 0, 210, 255));
+                return;
+            }
 			// Go for all sides in the sector
 			foreach(Sidedef sd in s.Sidedefs)
 			{
@@ -1793,7 +1799,22 @@ namespace CodeImp.DoomBuilder.Rendering
 			}
 		}	
 
-		// This renders a simple line
+        // A dashed outline is deliberately distinguishable from native lines.
+        // Limit the dash count so zoomed-out maps and very large boxes are cheap.
+        private void PlotVirtualFlat(Rectangle r, PixelColor color)
+        {
+            Vector2D[] corners = { new Vector2D(r.Left, r.Top), new Vector2D(r.Right, r.Top),
+                new Vector2D(r.Right, r.Bottom), new Vector2D(r.Left, r.Bottom) };
+            for(int i = 0; i < 4; i++)
+            {
+                Vector2D a = corners[i], d = corners[(i + 1) % 4] - a;
+                int count = Math.Max(1, Math.Min(64, (int)(d.GetLength() * scale / 9f)));
+                for(int j = 0; j < count; j++)
+                    PlotLine(a + d * ((float)j / count), a + d * ((j + 0.65f) / count), color);
+            }
+        }
+
+        // This renders a simple line
 		public void PlotLine(Vector2D start, Vector2D end, PixelColor c)
 		{
 			// Transform coordinates
@@ -1829,6 +1850,11 @@ namespace CodeImp.DoomBuilder.Rendering
 		{
 			// Go for all linedefs
 			foreach(Linedef l in linedefs) PlotLinedef(l, DetermineLinedefColor(l));
+            // Draw only once, on full-map plot passes. Do not treat these
+            // footprints as real lines in blockmap, vertex or hit-test code.
+            if(EnhancedSurfaceEditor.Active && ReferenceEquals(linedefs, General.Map.Map.Linedefs))
+                foreach(Sector s in General.Map.Map.Sectors)
+                    if(s.HasVirtualFlat) PlotSector(s);
 		}
 
 		// This renders a single vertex

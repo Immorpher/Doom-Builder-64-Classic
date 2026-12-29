@@ -65,6 +65,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Labels
 		private Dictionary<Sector, TextLabel[]> labels;
 		private EnhancedSurfaceTools surfaceTools;
+        private Sector draggingFlat;
+        private Rectangle draggingFlatStart;
+        private bool flatDragUndo;
 		
 		#endregion
 
@@ -399,8 +402,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		// Cancel mode
 		public override void OnCancel()
-		{
-			base.OnCancel();
+        {
+            if(draggingFlat != null && flatDragUndo)
+            {
+                draggingFlat = null;
+                flatDragUndo = false;
+                General.Map.UndoRedo.WithdrawUndo();
+            }
+            draggingFlat = null;
+            base.OnCancel();
 
 			// Return to this mode
 			General.Editing.ChangeMode(new SectorsMode());
@@ -471,10 +481,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
 					if((General.Map.Map.GetSelectedSectors(true).Count == 0) && (highlighted != null))
 					{
 						// Make the highlight the selection
-						SelectSector(highlighted, true, false);
-					}
-				}
-			}
+                        SelectSector(highlighted, true, false);
+                    }
+                    bool removed = false;
+                    foreach(Sector s in new List<Sector>(General.Map.Map.GetSelectedSectors(true)))
+                        if(s.HasVirtualFlat) { s.Selected = false; removed = true; }
+                    if(removed) General.Interface.DisplayStatus(StatusType.Warning,
+                        "Use False Flat Layout or drag a virtual donor to move or resize it.");
+                }
+            }
 			
 			// Hide highlight info
 			General.Interface.HideInfo();
@@ -658,10 +673,58 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			base.OnMouseMove(e);
 
-			// Not holding any buttons?
-			if(e.Button == MouseButtons.None)
+            if(draggingFlat != null)
+            {
+                if(e.Button != MouseButtons.None && !draggingFlat.IsDisposed)
+                {
+                    Vector2D delta = mousemappos - mousedownmappos;
+                    int grid = (General.Interface.ShiftState ^ General.Interface.SnapToGrid) ? Math.Max(1, General.Map.Grid.GridSize) : 1;
+                    int x = draggingFlatStart.X + (int)Math.Round(delta.x / grid) * grid;
+                    int y = draggingFlatStart.Y + (int)Math.Round(delta.y / grid) * grid;
+                    x = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Width, x));
+                    y = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Height, y));
+                    Rectangle box = new Rectangle(x, y, draggingFlatStart.Width, draggingFlatStart.Height);
+                    if(box != draggingFlat.VirtualFlatBounds)
+                    {
+                        if(!flatDragUndo)
+                        {
+                            General.Map.UndoRedo.CreateUndo("Move false-flat donor");
+                            flatDragUndo = true;
+                        }
+                        draggingFlat.SetVirtualFlatBounds(box);
+                        General.Map.Map.Update();
+                        General.Map.IsChanged = true;
+                        SetupLabels();
+                        UpdateSelectedLabels();
+                        General.Interface.RedrawDisplay();
+                    }
+                }
+                return;
+            }
+            // Not holding any buttons?
+            if(e.Button == MouseButtons.None)
 			{
-				// Find the nearest linedef within highlight range
+                if(EnhancedSurfaceEditor.Active)
+                {
+                    Sector target = null;
+                    // Prefer the smallest control if the mapper has overlapping footprints.
+                    foreach(Sector sector in General.Map.Map.Sectors)
+                        if(sector.HasVirtualFlat)
+                        {
+                            Rectangle box = sector.VirtualFlatBounds;
+                            if(mousemappos.x >= box.Left && mousemappos.x <= box.Right &&
+                                mousemappos.y >= box.Top && mousemappos.y <= box.Bottom &&
+                                (target == null || (long)box.Width * box.Height <
+                                    (long)target.VirtualFlatBounds.Width * target.VirtualFlatBounds.Height))
+                                target = sector;
+                        }
+                    if(target != null)
+                    {
+                        if(highlighted != target) Highlight(target);
+                        return;
+                    }
+                }
+                // Find the nearest linedef within highlight range
 				Linedef l = General.Map.Map.NearestLinedef(mousemappos);
 				if(l != null)
 				{
@@ -752,13 +815,35 @@ namespace CodeImp.DoomBuilder.BuilderModes
 						SelectSector(highlighted, true, true);
 					}
 
-					// Start dragging the selection
-					General.Editing.ChangeMode(new DragSectorsMode(mousedownmappos));
+                    if(highlighted.HasVirtualFlat)
+                    {
+                        draggingFlat = highlighted;
+                        draggingFlatStart = highlighted.VirtualFlatBounds;
+                        flatDragUndo = false;
+                        editpressed = false;
+                        return;
+                    }
+                    foreach(Sector sector in General.Map.Map.GetSelectedSectors(true))
+                        if(sector.HasVirtualFlat)
+                        {
+                            General.Interface.DisplayStatus(StatusType.Warning, "Move virtual false-flat donors separately.");
+                            editpressed = false;
+                            return;
+                        }
+                    // Start dragging the selection
+                    General.Editing.ChangeMode(new DragSectorsMode(mousedownmappos));
 				}
 			}
 		}
 
-		// This is called wheh selection ends
+        protected override void OnDragStop(MouseEventArgs e)
+        {
+            draggingFlat = null;
+            flatDragUndo = false;
+            base.OnDragStop(e);
+        }
+
+        // This is called wheh selection ends
 		protected override void OnEndMultiSelection()
 		{
 			bool selectionvolume = ((Math.Abs(base.selectionrect.Width) > 0.1f) && (Math.Abs(base.selectionrect.Height) > 0.1f));
@@ -805,8 +890,16 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				// Go for all sectors
 				foreach(Sector s in General.Map.Map.Sectors)
 				{
-					// Go for all sidedefs
-					bool allselected = true;
+                    if(s.HasVirtualFlat)
+                    {
+                        Rectangle r = s.VirtualFlatBounds;
+                        bool contained = r.Left >= selectionrect.Left && r.Right <= selectionrect.Right &&
+                            r.Top >= selectionrect.Top && r.Bottom <= selectionrect.Bottom;
+                        SelectSector(s, contained || ((General.Interface.ShiftState ^ BuilderPlug.Me.AdditiveSelect) && s.Selected), false);
+                        continue;
+                    }
+                    // Go for all sidedefs
+                    bool allselected = true;
 					foreach(Sidedef sd in s.Sidedefs)
 					{
 						if(!sd.Line.Selected)
@@ -855,7 +948,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				SelectSector(highlighted, true, true);
 			}
 
-			return base.OnCopyBegin();
+            foreach(Sector s in General.Map.Map.GetSelectedSectors(true))
+                if(s.HasVirtualFlat)
+                {
+                    General.Interface.DisplayStatus(StatusType.Warning,
+                        "Virtual false-flat donors are not supported by geometry clipboard or prefabs.");
+                    return false;
+                }
+            return base.OnCopyBegin();
 		}
 
 		// When undo is used
@@ -1142,6 +1242,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		[BeginAction("joinsectors")]
 		public void JoinSectors()
 		{
+            foreach(Sector sector in General.Map.Map.GetSelectedSectors(true))
+                if(sector.HasVirtualFlat)
+                {
+                    General.Interface.DisplayStatus(StatusType.Warning, "Virtual false-flat donors cannot be joined or merged.");
+                    return;
+                }
+
 			// Worth our money?
 			int count = General.Map.Map.GetSelectedSectors(true).Count;
 			if(count > 1)
@@ -1167,6 +1274,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		[BeginAction("mergesectors")]
 		public void MergeSectors()
 		{
+            foreach(Sector sector in General.Map.Map.GetSelectedSectors(true))
+                if(sector.HasVirtualFlat)
+                {
+                    General.Interface.DisplayStatus(StatusType.Warning, "Virtual false-flat donors cannot be joined or merged.");
+                    return;
+                }
+
 			// Worth our money?
 			int count = General.Map.Map.GetSelectedSectors(true).Count;
 			if(count > 1)

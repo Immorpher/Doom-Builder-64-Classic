@@ -217,7 +217,9 @@ namespace CodeImp.DoomBuilder.Map
 		}
 
 		internal void SetSectorP(Sector newsector)
-		{
+        {
+            if(newsector != null && newsector.HasVirtualFlat)
+                throw new InvalidOperationException("A virtual false-flat donor cannot own a sidedef.");
 			// Detach from sector
 			if(sector != null) sector.DetachSidedefP(sectorlistitem);
 

@@ -522,6 +522,20 @@ namespace CodeImp.DoomBuilder.Windows
 				return;
 			}
 			
+            foreach(Linedef l in lines)
+            {
+                int front = frontsector.GetResult(l.Front == null ? -1 : l.Front.Sector.Index);
+                int back = backsector.GetResult(l.Back == null ? -1 : l.Back.Sector.Index);
+                Sector fs = front >= 0 ? General.Map.Map.GetSectorByIndex(front) : null;
+                Sector bs = back >= 0 ? General.Map.Map.GetSectorByIndex(back) : null;
+                if((frontside.CheckState == CheckState.Checked && fs != null && fs.HasVirtualFlat) ||
+                    (backside.CheckState == CheckState.Checked && bs != null && bs.HasVirtualFlat))
+                {
+                    General.ShowWarningMessage("A virtual false-flat donor cannot be assigned to a linedef.", MessageBoxButtons.OK);
+                    return;
+                }
+            }
+
 			// Make undo
 			if(lines.Count > 1) undodesc = lines.Count + " linedefs";
 			General.Map.UndoRedo.CreateUndo("Edit " + undodesc);

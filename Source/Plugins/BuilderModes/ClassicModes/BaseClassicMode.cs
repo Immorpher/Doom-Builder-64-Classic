@@ -84,6 +84,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		public override bool OnCopyBegin()
 		{
 			General.Map.Map.MarkAllSelectedGeometry(true, false, true, true, false);
+            foreach(Sector sector in General.Map.Map.GetMarkedSectors(true))
+                if(sector.HasVirtualFlat)
+                {
+                    General.Interface.DisplayStatus(StatusType.Warning,
+                        "Virtual false-flat donors are not supported by geometry clipboard or prefabs.");
+                    return false;
+                }
 
 			// Return true when anything is selected so that the copy continues
 			// We only have to check vertices for the geometry, because without selected

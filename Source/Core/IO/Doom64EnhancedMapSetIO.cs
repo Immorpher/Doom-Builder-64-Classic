@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Drawing;
 using CodeImp.DoomBuilder.Map;
 
 namespace CodeImp.DoomBuilder.IO
@@ -59,6 +60,24 @@ namespace CodeImp.DoomBuilder.IO
             byte[] metadata = ReadLump(wad, "ENHANCED");
             if(metadata == null) return;
             List<EnhancedRecord> records = EnhancedMapData.Parse(metadata);
+            // Restore the editor controls before resolving any surface links.
+            foreach(EnhancedRecord record in records)
+            {
+                if(record.Kind != EnhancedKind.FlatBox) continue;
+                Sector sector;
+                if(!sectors.TryGetValue(record.Receptor, out sector) || sector.Sidedefs.Count != 0)
+                    throw new InvalidDataException("ENHANCED: a false-flat box must name a sector without sidedefs.");
+                sector.SetVirtualFlatBounds(new Rectangle(record.X, record.Y, record.Width, record.Height));
+            }
+            // Legacy sector-only experimental maps lacked display metadata.
+            // Permit them only as flat donors, never as receptors or volumes.
+            foreach(EnhancedRecord record in records)
+            {
+                if(record.Kind != EnhancedKind.Floor && record.Kind != EnhancedKind.Ceiling) continue;
+                Sector donor;
+                if(sectors.TryGetValue(record.Donor, out donor) && donor.Sidedefs.Count == 0 && !donor.HasVirtualFlat)
+                    donor.SetVirtualFlatBounds(EnhancedSurfaceEditor.FindVirtualFlatBounds(donor.Map));
+            }
             // Relationships first, so a missing legacy density can default to the
             // old 8-unit grid. Explicit clip records (including zero) win.
             foreach(EnhancedRecord record in records)
@@ -76,7 +95,8 @@ namespace CodeImp.DoomBuilder.IO
                 {
                     Sector r, d;
                     if(!sectors.TryGetValue(record.Receptor, out r) || !sectors.TryGetValue(record.Donor, out d) ||
-                        r.Sidedefs.Count == 0 || d.Sidedefs.Count == 0)
+                        r.Sidedefs.Count == 0 || r.HasVirtualFlat ||
+                        (d.Sidedefs.Count == 0 && (!d.HasVirtualFlat || record.Kind == EnhancedKind.Volume)))
                         throw new InvalidDataException("ENHANCED: a referenced source sector is missing or unused.");
                     receptor = r; donor = d;
                 }
@@ -178,6 +198,13 @@ namespace CodeImp.DoomBuilder.IO
                 if(sector.EnhancedNoFlats) records.Add(new EnhancedRecord(EnhancedKind.NoFlats, index, 0));
                 if(sector.EnhancedLabel.Length != 0)
                     records.Add(new EnhancedRecord(EnhancedKind.SectorLabel, index, 0, sector.EnhancedLabel));
+                if(sector.HasVirtualFlat)
+                {
+                    if(sector.Sidedefs.Count != 0)
+                        throw new InvalidDataException("ENHANCED: virtual flat donor has sidedefs.");
+                    Rectangle r = sector.VirtualFlatBounds;
+                    records.Add(new EnhancedRecord(EnhancedKind.FlatBox, index, 0, null, -1, r.X, r.Y, r.Width, r.Height));
+                }
                 index++;
             }
             index = 0;
@@ -196,6 +223,13 @@ namespace CodeImp.DoomBuilder.IO
                 if(thing.EnhancedLabel.Length != 0)
                     records.Add(new EnhancedRecord(EnhancedKind.ThingLabel, index, 0, thing.EnhancedLabel));
                 index++;
+            }
+            foreach(EnhancedRecord record in records)
+            {
+                if(!EnhancedMapData.IsRelationship(record.Kind) || record.Kind == EnhancedKind.Wall) continue;
+                Sector receptor = map.GetSectorByIndex(record.Receptor), donor = map.GetSectorByIndex(record.Donor);
+                if(receptor.HasVirtualFlat || (donor.HasVirtualFlat && record.Kind == EnhancedKind.Volume))
+                    throw new InvalidDataException("ENHANCED: virtual sectors are false-flat donors only.");
             }
             byte[] metadata = EnhancedMapData.Encode(records);
             // Validate before writing any geometry, including duplicate/self references.
