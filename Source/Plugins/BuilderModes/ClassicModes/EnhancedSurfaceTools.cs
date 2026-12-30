@@ -26,7 +26,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
             {
                 Add("Create False Flat", "FalseSurface", delegate { Create(General.Interface.ShiftState ? EnhancedKind.Ceiling : EnhancedKind.Floor); });
                 Add("Create Floating Sector", "FloatingSector", delegate { Create(EnhancedKind.Volume); });
-                Add("False Flat Layout...", null, EditFlatLayout);
             }
             else Add("Create Wall Surface", "WallSurface", delegate { Create(EnhancedKind.Wall); });
             Add("Link Existing Surface...", null, LinkExisting);
@@ -574,64 +573,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
             map.Update();
             General.Map.Data.UpdateUsedTextures();
             refresh();
-        }
-
-        // Exact move/resize is independent of the normal geometry transform
-        // tools; the rectangle never acquires vertices even at tiny sizes.
-        private void EditFlatLayout()
-        {
-            ICollection<Sector> selected = General.Map.Map.GetSelectedSectors(true);
-            Sector donor = null;
-            foreach(Sector s in selected)
-            {
-                if(!s.HasVirtualFlat || donor != null)
-                    throw new InvalidOperationException("Select one virtual false-flat donor in Sectors Mode.");
-                donor = s;
-            }
-            if(donor == null)
-                donor = General.Editing.Mode.HighlightedObject as Sector;
-            if(donor == null || donor.IsDisposed || !donor.HasVirtualFlat)
-                throw new InvalidOperationException("Select one virtual false-flat donor in Sectors Mode.");
-
-            Rectangle original = donor.VirtualFlatBounds;
-            using(Form form = Dialog("False Flat Layout"))
-            {
-                FlowLayoutPanel content = Content(form);
-                content.Controls.Add(new Label { Text = "Editor-only position and size (map units)", AutoSize = true });
-                TableLayoutPanel table = new TableLayoutPanel { AutoSize = true, ColumnCount = 2 };
-                string[] names = { "X", "Y", "Width", "Height" };
-                int[] values = { original.X, original.Y, original.Width, original.Height };
-                NumericUpDown[] numbers = new NumericUpDown[4];
-                for(int i = 0; i < 4; i++)
-                {
-                    table.Controls.Add(new Label { Text = names[i], AutoSize = true, Anchor = AnchorStyles.Left }, 0, i);
-                    numbers[i] = new NumericUpDown { Minimum = i < 2 ? short.MinValue : 1,
-                        Maximum = i < 2 ? short.MaxValue : 65535, Value = values[i], Width = 100 };
-                    table.Controls.Add(numbers[i], 1, i);
-                }
-                content.Controls.Add(table);
-                Buttons(form, content, "OK", "Cancel");
-                while(form.ShowDialog(General.Interface) == DialogResult.OK)
-                {
-                    Rectangle box = new Rectangle((int)numbers[0].Value, (int)numbers[1].Value,
-                        (int)numbers[2].Value, (int)numbers[3].Value);
-                    if((long)box.X + box.Width > short.MaxValue || (long)box.Y + box.Height > short.MaxValue)
-                    {
-                        CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(General.Interface, "The outline must fit within signed map coordinates.",
-                            "False Flat Layout", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        continue;
-                    }
-                    if(box != original)
-                    {
-                        General.Map.UndoRedo.CreateUndo("Resize or move false-flat donor");
-                        donor.SetVirtualFlatBounds(box);
-                        General.Map.Map.Update();
-                        General.Map.IsChanged = true;
-                        refresh();
-                    }
-                    break;
-                }
-            }
         }
 
         private sealed class DonorChoice

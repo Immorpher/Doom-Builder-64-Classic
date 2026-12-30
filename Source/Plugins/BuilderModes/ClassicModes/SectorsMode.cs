@@ -518,7 +518,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     foreach(Sector s in new List<Sector>(General.Map.Map.GetSelectedSectors(true)))
                         if(s.HasVirtualFlat) { s.Selected = false; removed = true; }
                     if(removed) General.Interface.DisplayStatus(StatusType.Warning,
-                        "Use False Flat Layout or drag a virtual donor to move or resize it.");
+                        "Drag a virtual donor to move it, or drag its edges or corners to resize it.");
                 }
             }
 			
