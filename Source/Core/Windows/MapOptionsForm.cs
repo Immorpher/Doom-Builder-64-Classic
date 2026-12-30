@@ -86,7 +86,7 @@ namespace CodeImp.DoomBuilder.Windows
 			if(config.SelectedIndex == -1)
 			{
 				// Select a configuration!
-				MessageBox.Show(this, "Please select a game configuration to use for editing your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Please select a game configuration to use for editing your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				config.Focus();
 				return;
 			}
@@ -95,7 +95,7 @@ namespace CodeImp.DoomBuilder.Windows
 			if(levelname.Text.Length == 0)
 			{
 				// Enter a level name!
-				MessageBox.Show(this, "Please enter a level name for your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Please enter a level name for your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				levelname.Focus();
 				return;
 			}
@@ -107,7 +107,7 @@ namespace CodeImp.DoomBuilder.Windows
 			// When making a new map, check if we should warn the user for missing resources
 			if(newmap && (locations.Count == 0) && (configinfo.Resources.Count == 0))
 			{
-				if(MessageBox.Show(this, "You are about to make a map without selecting any resources. Textures, flats and " +
+				if(CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "You are about to make a map without selecting any resources. Textures, flats and " +
 										 "sprites may not be shown correctly or may not show up at all. Do you want to continue?", Application.ProductName,
 										 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.No)
 				{

@@ -1515,7 +1515,7 @@ namespace CodeImp.DoomBuilder
 			// Show message
 			IWin32Window window = null;
 			if((Form.ActiveForm != null) && Form.ActiveForm.Visible) window = Form.ActiveForm;
-			result = MessageBox.Show(window, message, Application.ProductName, buttons, MessageBoxIcon.Error);
+			result = InterfaceTheme.Message(window, message, Application.ProductName, buttons, MessageBoxIcon.Error, MessageBoxDefaultButton.Button1);
 
 			// Restore old cursor
 			Cursor.Current = oldcursor;
@@ -1546,7 +1546,7 @@ namespace CodeImp.DoomBuilder
 			// Show message
 			IWin32Window window = null;
 			if((Form.ActiveForm != null) && Form.ActiveForm.Visible) window = Form.ActiveForm;
-			result = MessageBox.Show(window, message, Application.ProductName, buttons, MessageBoxIcon.Warning, defaultbutton);
+			result = InterfaceTheme.Message(window, message, Application.ProductName, buttons, MessageBoxIcon.Warning, defaultbutton);
 
 			// Restore old cursor
 			Cursor.Current = oldcursor;

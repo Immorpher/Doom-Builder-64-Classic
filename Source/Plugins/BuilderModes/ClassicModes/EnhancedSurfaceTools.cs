@@ -55,7 +55,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             try { action(); }
             catch(InvalidOperationException ex)
             {
-                MessageBox.Show(General.Interface, ex.Message, "Doom 64 Enhanced", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(General.Interface, ex.Message, "Doom 64 Enhanced", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -617,7 +617,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                         (int)numbers[2].Value, (int)numbers[3].Value);
                     if((long)box.X + box.Width > short.MaxValue || (long)box.Y + box.Height > short.MaxValue)
                     {
-                        MessageBox.Show(General.Interface, "The outline must fit within signed map coordinates.",
+                        CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(General.Interface, "The outline must fit within signed map coordinates.",
                             "False Flat Layout", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         continue;
                     }

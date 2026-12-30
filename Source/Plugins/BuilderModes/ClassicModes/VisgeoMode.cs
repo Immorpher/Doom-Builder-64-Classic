@@ -177,7 +177,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 samples.AddRange(result);
                 General.Interface.DisplayStatus(StatusType.Info, "Visible Geometry: R rebuild, +/- threshold; yellow = " + threshold.ToString("F0"));
             }
-            catch(Exception e) { samples.Clear(); General.Interface.DisplayStatus(StatusType.Info, "Visible Geometry failed: " + e.Message); MessageBox.Show(e.Message, "Visible Geometry"); }
+            catch(Exception e) { samples.Clear(); General.Interface.DisplayStatus(StatusType.Info, "Visible Geometry failed: " + e.Message); CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(e.Message, "Visible Geometry"); }
             OnRedrawDisplay();
         }
         public override void OnKeyDown(KeyEventArgs e)

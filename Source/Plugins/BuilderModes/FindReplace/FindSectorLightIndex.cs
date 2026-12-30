@@ -125,7 +125,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int searchindex;
 			if(!int.TryParse(value, out searchindex) || (searchindex < 0))
 			{
-				MessageBox.Show("Invalid search value for this search type! Enter the same index shown in Edit Sector > Lights (0-255 for a direct gray value, 256+ for a LIGHTS entry).", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid search value for this search type! Enter the same index shown in Edit Sector > Lights (0-255 for a direct gray value, 256+ for a LIGHTS entry).", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return objs.ToArray();
 			}
 			string searchstr = searchindex.ToString();
@@ -143,7 +143,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				}
 				else
 				{
-					MessageBox.Show("Invalid replace value for this search type! The target index must already exist somewhere in the map (create it first via Edit Sector > Lights), then try again.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid replace value for this search type! The target index must already exist somewhere in the map (create it first via Edit Sector > Lights), then try again.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
 					replacewith = null;
 				}
 			}

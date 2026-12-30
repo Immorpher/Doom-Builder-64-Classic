@@ -163,7 +163,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			PixelColor searchcolor;
 			if(!TryParseHexColor(value, out searchcolor))
 			{
-				MessageBox.Show("Invalid search value for this search type! Enter a 6-digit hex color (e.g. FF8000), or use the browse button to pick one.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid search value for this search type! Enter a 6-digit hex color (e.g. FF8000), or use the browse button to pick one.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
 				return objs.ToArray();
 			}
 
@@ -180,7 +180,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				}
 				else
 				{
-					MessageBox.Show("Invalid replace value for this search type! Enter a 6-digit hex color (e.g. FF8000), or use the browse button to pick one.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid replace value for this search type! Enter a 6-digit hex color (e.g. FF8000), or use the browse button to pick one.", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
 					replacewith = null;
 				}
 			}

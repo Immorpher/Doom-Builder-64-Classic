@@ -76,7 +76,7 @@ namespace CodeImp.DoomBuilder.Controls
                 }
                 catch
                 {
-                    MessageBox.Show("Invalid Hexadecimal", "Doom Builder", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid Hexadecimal", "Doom Builder", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     //reset to default
                     Hexbox.Text = "808080";
                 }

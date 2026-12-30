@@ -714,7 +714,7 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			string name = prefabname.Text.Trim();
 
 			if (name == "[Previous]")
-				MessageBox.Show(Owner, "The prefab name \"[Previous]\" is reserved and can not be overwritten.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(Owner, "The prefab name \"[Previous]\" is reserved and can not be overwritten.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			else
 				SavePrefab(prefabname.Text.Trim(), false, -1);
 		}
@@ -726,7 +726,7 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
             // Prefab name may not be empty
             if (name == "")
             {
-                MessageBox.Show(this.Owner, "Please enter a name for the prefab", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this.Owner, "Please enter a name for the prefab", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -737,7 +737,7 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 
 				if (p.name == name)
 				{
-					if (forceoverwrite == false && MessageBox.Show(this.Owner, "A prefab with that name already exists. Overwrite?", "", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
+					if (forceoverwrite == false && CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this.Owner, "A prefab with that name already exists. Overwrite?", "", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.No)
 						return;
 					else
 						overwrite = i;

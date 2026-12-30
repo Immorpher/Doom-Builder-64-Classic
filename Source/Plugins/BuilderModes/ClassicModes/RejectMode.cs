@@ -72,7 +72,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             catch(Exception e)
             {
                 dirty=true;
-                MessageBox.Show(e.Message,"Reject Mode",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(e.Message,"Reject Mode",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             }
             finally { building=false; rebuild.Enabled=true; }
             UpdateStatus(); OnRedrawDisplay();

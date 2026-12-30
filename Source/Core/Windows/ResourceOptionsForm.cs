@@ -68,7 +68,7 @@ namespace CodeImp.DoomBuilder.Windows
 			   (!File.Exists(wadlocation.Text)))
 			{
 				// No valid wad file specified
-				MessageBox.Show(this, "Please select a valid WAD File resource.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Please select a valid WAD File resource.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			}
 			else
 			{

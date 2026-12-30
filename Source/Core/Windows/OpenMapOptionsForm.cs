@@ -80,7 +80,7 @@ namespace CodeImp.DoomBuilder.Windows
 			if(!File.Exists(filepathname))
 			{
 				// WAD file does not exist
-				MessageBox.Show(this, "Could not open the WAD file: The file does not exist.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Could not open the WAD file: The file does not exist.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
 				this.DialogResult = DialogResult.Cancel;
 				this.Close();
 				return;
@@ -94,7 +94,7 @@ namespace CodeImp.DoomBuilder.Windows
 			catch(Exception)
 			{
 				// Unable to open WAD file (or its config)
-				MessageBox.Show(this, "Could not open the WAD file for reading. Please make sure the file you selected is valid and is not in use by any other application.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Could not open the WAD file for reading. Please make sure the file you selected is valid and is not in use by any other application.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
 				if(wadfile != null) wadfile.Dispose();
 				this.DialogResult = DialogResult.Cancel;
 				this.Close();
@@ -345,7 +345,7 @@ namespace CodeImp.DoomBuilder.Windows
 			if(config.SelectedIndex == -1)
 			{
 				// Select a configuration!
-				MessageBox.Show(this, "Please select a game configuration to use for editing your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Please select a game configuration to use for editing your map.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				config.Focus();
 				return;
 			}
@@ -358,7 +358,7 @@ namespace CodeImp.DoomBuilder.Windows
 			if(mapslist.SelectedItems.Count == 0)
 			{
 				// Choose a map!
-				MessageBox.Show(this, "Please select a map to load for editing.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "Please select a map to load for editing.", Application.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 				mapslist.Focus();
 				return;
 			}
@@ -366,7 +366,7 @@ namespace CodeImp.DoomBuilder.Windows
 			// Check if we should warn the user for missing resources
 			if((wadfile.Type != WAD.TYPE_IWAD) && (locations.Count == 0) && (configinfo.Resources.Count == 0))
 			{
-				if(MessageBox.Show(this, "You are about to load a map without selecting any resources. Textures, flats and " +
+				if(CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "You are about to load a map without selecting any resources. Textures, flats and " +
 										 "sprites may not be shown correctly or may not show up at all. Do you want to continue?", Application.ProductName,
 										 MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.No)
 				{

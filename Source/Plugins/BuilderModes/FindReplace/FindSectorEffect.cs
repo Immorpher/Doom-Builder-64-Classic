@@ -99,7 +99,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				if(replaceeffect > Int16.MaxValue) replacewith = null;
 				if(replacewith == null)
 				{
-					MessageBox.Show("Invalid replace value for this search type!", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
+					CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show("Invalid replace value for this search type!", "Find and Replace", MessageBoxButtons.OK, MessageBoxIcon.Error);
 					return objs.ToArray();
 				}
 			}

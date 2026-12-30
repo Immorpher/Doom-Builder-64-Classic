@@ -504,7 +504,7 @@ namespace CodeImp.DoomBuilder.Windows
 		private void restoretexturesets_Click(object sender, EventArgs e)
 		{
 			// Ask nicely first
-			if(MessageBox.Show(this, "This will add the default Texture Sets from the Game Configuration. Do you want to continue?",
+			if(CodeImp.DoomBuilder.Windows.ThemedMessageBox.Show(this, "This will add the default Texture Sets from the Game Configuration. Do you want to continue?",
 				"Add Default Sets", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				// Add copies

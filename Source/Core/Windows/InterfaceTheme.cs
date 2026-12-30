@@ -417,6 +417,73 @@ namespace CodeImp.DoomBuilder.Windows
             if (resources != null) resources.RefreshThemeColors();
             foreach (Control child in new List<Control>(GetChildren(c))) Apply(child);
         }
+        // Message box that follows the interface theme. Light mode keeps the standard Windows message box.
+        public static DialogResult Message(IWin32Window owner, string message, string caption, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton defaultbutton)
+        {
+            if (!Dark || !OnUIThread) return MessageBox.Show(owner, message, caption, buttons, icon, defaultbutton);
+            string[] captions; DialogResult[] results;
+            switch (buttons)
+            {
+                case MessageBoxButtons.OKCancel: captions = new[] { "OK", "Cancel" }; results = new[] { DialogResult.OK, DialogResult.Cancel }; break;
+                case MessageBoxButtons.YesNo: captions = new[] { "Yes", "No" }; results = new[] { DialogResult.Yes, DialogResult.No }; break;
+                case MessageBoxButtons.YesNoCancel: captions = new[] { "Yes", "No", "Cancel" }; results = new[] { DialogResult.Yes, DialogResult.No, DialogResult.Cancel }; break;
+                case MessageBoxButtons.RetryCancel: captions = new[] { "Retry", "Cancel" }; results = new[] { DialogResult.Retry, DialogResult.Cancel }; break;
+                case MessageBoxButtons.AbortRetryIgnore: captions = new[] { "Abort", "Retry", "Ignore" }; results = new[] { DialogResult.Abort, DialogResult.Retry, DialogResult.Ignore }; break;
+                default: captions = new[] { "OK" }; results = new[] { DialogResult.OK }; break;
+            }
+            Icon symbol = null;
+            switch (icon)
+            {
+                case MessageBoxIcon.Error: symbol = SystemIcons.Error; break;
+                case MessageBoxIcon.Warning: symbol = SystemIcons.Warning; break;
+                case MessageBoxIcon.Information: symbol = SystemIcons.Information; break;
+                case MessageBoxIcon.Question: symbol = SystemIcons.Question; break;
+            }
+            using (Form dialog = new Form())
+            {
+                dialog.Text = caption;
+                dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dialog.StartPosition = FormStartPosition.CenterParent;
+                dialog.ShowInTaskbar = false;
+                dialog.MaximizeBox = false; dialog.MinimizeBox = false;
+                dialog.AutoScaleMode = AutoScaleMode.Font;
+                int textleft = symbol != null ? 64 : 20;
+                Label label = new Label();
+                label.AutoSize = false;
+                label.Text = message;
+                label.Location = new Point(textleft, 20);
+                label.MaximumSize = new Size(420, 0);
+                Size measured = TextRenderer.MeasureText(message, dialog.Font, new Size(420, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+                label.Size = new Size(420, Math.Max(measured.Height + 4, 32));
+                label.UseMnemonic = false;
+                dialog.Controls.Add(label);
+                if (symbol != null)
+                {
+                    PictureBox picture = new PictureBox();
+                    picture.Image = symbol.ToBitmap();
+                    picture.SizeMode = PictureBoxSizeMode.AutoSize;
+                    picture.Location = new Point(20, 20);
+                    dialog.Controls.Add(picture);
+                }
+                int buttonsTop = Math.Max(label.Bottom, symbol != null ? 20 + 32 : 0) + 24;
+                int width = textleft + 420 + 20;
+                dialog.ClientSize = new Size(width, buttonsTop + 27 + 16);
+                int defaultindex = defaultbutton == MessageBoxDefaultButton.Button2 ? 1 : defaultbutton == MessageBoxDefaultButton.Button3 ? 2 : 0;
+                if (defaultindex >= captions.Length) defaultindex = 0;
+                for (int i = 0; i < captions.Length; i++)
+                {
+                    Button button = new Button(); button.Text = captions[i]; button.DialogResult = results[i];
+                    button.SetBounds(width - 16 - (captions.Length - i) * 90 + 6, buttonsTop, 84, 27);
+                    dialog.Controls.Add(button);
+                    if (i == defaultindex) { dialog.AcceptButton = button; dialog.ActiveControl = button; }
+                    if (results[i] == DialogResult.Cancel || (captions.Length == 1)) dialog.CancelButton = button;
+                }
+                // Like the standard message box, a Yes/No box cannot be dismissed with the window's close button.
+                if (buttons == MessageBoxButtons.YesNo || buttons == MessageBoxButtons.AbortRetryIgnore) dialog.ControlBox = false;
+                ApplyWindow(dialog);
+                return dialog.ShowDialog(owner);
+            }
+        }
         internal static DialogResult ConfirmSave(IWin32Window owner, string message, string caption)
         {
             if (!Dark) return MessageBox.Show(owner, message, caption, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
@@ -709,6 +776,21 @@ namespace CodeImp.DoomBuilder.Windows
                 using (Brush brush = new SolidBrush(BackColor)) e.Graphics.FillRectangle(brush, label);
                 TextRenderer.DrawText(e.Graphics, Text, Font, label, ink, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
             }
+        }
+    }
+
+    // Drop-in replacement for MessageBox.Show that follows the dark interface theme.
+    public static class ThemedMessageBox
+    {
+        public static DialogResult Show(string text) { return Show(null, text, "", MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(IWin32Window owner, string text) { return Show(owner, text, "", MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(string text, string caption) { return Show(null, text, caption, MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(IWin32Window owner, string text, string caption) { return Show(owner, text, caption, MessageBoxButtons.OK, MessageBoxIcon.None, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon) { return Show(null, text, caption, buttons, icon, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon) { return Show(owner, text, caption, buttons, icon, MessageBoxDefaultButton.Button1); }
+        public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton defaultbutton)
+        {
+            return InterfaceTheme.Message(owner, text, caption, buttons, icon, defaultbutton);
         }
     }
 
