@@ -116,19 +116,36 @@ namespace CodeImp.DoomBuilder.Data
         }
 
         // A color is three hex bytes ("0 40 40"). Some SKYDEFS write it as one packed RRGGBB value ("A0ADB1").
+        // A channel written with too many digits ("8 238 238") is cut down to its low byte, which is what a
+        // C-style parser does with the same text, instead of making the whole sky unreadable.
         private static int ReadColor(List<string> tokens, ref int i)
         {
             int c = unchecked((int)0xff000000);
             string first = Take(tokens, ref i);
-            if(first.Length > 2)
+
+            // Packed form: a long value that is followed by the next property instead of two more channels
+            if(first.Length > 2 && (i >= tokens.Count || IsPropertyStart(tokens, i)))
             {
                 uint packed = uint.Parse(first, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 return c | (int)(packed & 0xffffff);
             }
-            c |= byte.Parse(first, NumberStyles.HexNumber, CultureInfo.InvariantCulture) << 16;
+            c |= Channel(first) << 16;
             for(int shift = 8; shift >= 0; shift -= 8)
-                c |= byte.Parse(Take(tokens, ref i), NumberStyles.HexNumber, CultureInfo.InvariantCulture) << shift;
+                c |= Channel(Take(tokens, ref i)) << shift;
             return c;
+        }
+
+        private static int Channel(string token)
+        {
+            return (int)(uint.Parse(token, NumberStyles.HexNumber, CultureInfo.InvariantCulture) & 0xff);
+        }
+
+        // True when the token starts a new "key =" property, a flag word or the end of the block
+        private static bool IsPropertyStart(List<string> tokens, int i)
+        {
+            string t = tokens[i].ToLowerInvariant();
+            if(t == "}" || t == "cloud" || t == "fire" || t == "thunder" || t == "void" || t == "fadeinbackground") return true;
+            return i + 1 < tokens.Count && tokens[i + 1] == "=";
         }
 
 		// Returns the names of the skies defined in SKYDEFS text

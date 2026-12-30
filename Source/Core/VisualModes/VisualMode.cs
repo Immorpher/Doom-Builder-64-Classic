@@ -45,7 +45,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 	{
 		#region ================== Constants
 
-		private const double MOVE_SPEED_MULTIPLIER = 0.001d;
+		private const double MOVE_SPEED_MULTIPLIER = 0.002d;
 		
 		#endregion
 
