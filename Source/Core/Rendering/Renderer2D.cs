@@ -1469,14 +1469,14 @@ namespace CodeImp.DoomBuilder.Rendering
                 {
                     if(sector.EnhancedLabel.Length == 0) continue;
                     foreach(var position in sector.Labels)
-                        DrawEnhancedLabel(ref label, sector.EnhancedLabel, position.position, 13f);
+                        DrawEnhancedLabel(ref label, sector.EnhancedLabel, position.position, 13f * TextLabel.DpiScale);
                 }
                 foreach(Linedef line in General.Map.Map.Linedefs)
                     if(line.EnhancedLabel.Length != 0)
                         DrawEnhancedLabel(ref label, line.EnhancedLabel, line.GetCenterPoint(), 0f);
                 foreach(Thing thing in General.Map.Map.Things)
                     if(thing.EnhancedLabel.Length != 0)
-                        DrawEnhancedLabel(ref label, thing.EnhancedLabel, (Vector2D)thing.Position, -13f);
+                        DrawEnhancedLabel(ref label, thing.EnhancedLabel, (Vector2D)thing.Position, -13f * TextLabel.DpiScale);
             }
             finally
             {
@@ -1498,7 +1498,7 @@ namespace CodeImp.DoomBuilder.Rendering
                 label.TransformCoords = false;
                 label.AlignX = TextAlignmentX.Center;
                 label.AlignY = TextAlignmentY.Middle;
-                label.Scale = 12f;
+                label.Scale = 12f * TextLabel.DpiScale;
                 label.Color = new PixelColor(255, 255, 235, 160);
                 label.Backcolor = General.Colors.Background.WithAlpha(255);
             }

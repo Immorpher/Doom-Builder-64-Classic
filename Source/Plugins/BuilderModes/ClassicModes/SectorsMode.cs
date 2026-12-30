@@ -68,6 +68,36 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private Sector draggingFlat;
         private Rectangle draggingFlatStart;
         private bool flatDragUndo;
+        private int flatDragEdges; // 0 = move; 1 = left, 2 = right, 4 = top, 8 = bottom (corners combine two)
+        private bool flatCursorSet;
+        private const float FLAT_EDGE_PIXELS = 7f;
+
+        // Which edges of a virtual false-flat box are near this map position (0 = inside / not near an edge).
+        private int FlatEdgesAt(Sector flat, Vector2D p)
+        {
+            Rectangle b = flat.VirtualFlatBounds;
+            float m = FLAT_EDGE_PIXELS / renderer.Scale;
+            // Small boxes keep a middle area so they can still be moved.
+            float mx = Math.Min(m, b.Width / 3f), my = Math.Min(m, b.Height / 3f);
+            if(p.x < b.Left - m || p.x > b.Right + m || p.y < b.Top - m || p.y > b.Bottom + m) return 0;
+            int edges = 0;
+            if(Math.Abs(p.x - b.Left) <= mx) edges |= 1; else if(Math.Abs(p.x - b.Right) <= mx) edges |= 2;
+            if(Math.Abs(p.y - b.Top) <= my) edges |= 4; else if(Math.Abs(p.y - b.Bottom) <= my) edges |= 8;
+            return edges;
+        }
+
+        private static Cursor FlatEdgeCursor(int edges)
+        {
+            if(edges == 0) return Cursors.Default;
+            bool h = (edges & 3) != 0, v = (edges & 12) != 0;
+            if(h && v) return (edges == 5 || edges == 10) ? Cursors.SizeNWSE : Cursors.SizeNESW;
+            return h ? Cursors.SizeWE : Cursors.SizeNS;
+        }
+
+        private void ResetFlatCursor()
+        {
+            if(flatCursorSet) { General.Interface.SetCursor(Cursors.Default); flatCursorSet = false; }
+        }
 		
 		#endregion
 
@@ -140,7 +170,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 					labelarray[i].Rectangle = new RectangleF(v.x, v.y, 0.0f, 0.0f);
 					labelarray[i].AlignX = TextAlignmentX.Center;
 					labelarray[i].AlignY = TextAlignmentY.Middle;
-					labelarray[i].Scale = 14f;
+					labelarray[i].Scale = 14f * TextLabel.DpiScale;
 					labelarray[i].Color = General.Colors.Highlight.WithAlpha(255);
 					labelarray[i].Backcolor = General.Colors.Background.WithAlpha(255);
 				}
@@ -454,6 +484,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Mode disengages
 		public override void OnDisengage()
 		{
+            ResetFlatCursor();
 			if(surfaceTools != null) { surfaceTools.Dispose(); surfaceTools = null; }
 			base.OnDisengage();
 
@@ -679,16 +710,32 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 {
                     Vector2D delta = mousemappos - mousedownmappos;
                     int grid = (General.Interface.ShiftState ^ General.Interface.SnapToGrid) ? Math.Max(1, General.Map.Grid.GridSize) : 1;
-                    int x = draggingFlatStart.X + (int)Math.Round(delta.x / grid) * grid;
-                    int y = draggingFlatStart.Y + (int)Math.Round(delta.y / grid) * grid;
-                    x = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Width, x));
-                    y = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Height, y));
-                    Rectangle box = new Rectangle(x, y, draggingFlatStart.Width, draggingFlatStart.Height);
+                    Rectangle box;
+                    if(flatDragEdges == 0)
+                    {
+                        int x = draggingFlatStart.X + (int)Math.Round(delta.x / grid) * grid;
+                        int y = draggingFlatStart.Y + (int)Math.Round(delta.y / grid) * grid;
+                        x = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Width, x));
+                        y = Math.Max(short.MinValue, Math.Min(short.MaxValue - draggingFlatStart.Height, y));
+                        box = new Rectangle(x, y, draggingFlatStart.Width, draggingFlatStart.Height);
+                    }
+                    else
+                    {
+                        // Resize: the grabbed edges follow the mouse (snapped), the others stay put,
+                        // and the box always stays a rectangle of at least 1x1 map unit.
+                        int left = draggingFlatStart.Left, right = draggingFlatStart.Right;
+                        int top = draggingFlatStart.Top, bottom = draggingFlatStart.Bottom;
+                        if((flatDragEdges & 1) != 0) left = Math.Max(short.MinValue, Math.Min(right - 1, (int)Math.Round((draggingFlatStart.Left + delta.x) / grid) * grid));
+                        if((flatDragEdges & 2) != 0) right = Math.Min(short.MaxValue, Math.Max(left + 1, (int)Math.Round((draggingFlatStart.Right + delta.x) / grid) * grid));
+                        if((flatDragEdges & 4) != 0) top = Math.Max(short.MinValue, Math.Min(bottom - 1, (int)Math.Round((draggingFlatStart.Top + delta.y) / grid) * grid));
+                        if((flatDragEdges & 8) != 0) bottom = Math.Min(short.MaxValue, Math.Max(top + 1, (int)Math.Round((draggingFlatStart.Bottom + delta.y) / grid) * grid));
+                        box = new Rectangle(left, top, right - left, bottom - top);
+                    }
                     if(box != draggingFlat.VirtualFlatBounds)
                     {
                         if(!flatDragUndo)
                         {
-                            General.Map.UndoRedo.CreateUndo("Move false-flat donor");
+                            General.Map.UndoRedo.CreateUndo(flatDragEdges == 0 ? "Move false-flat donor" : "Resize false-flat donor");
                             flatDragUndo = true;
                         }
                         draggingFlat.SetVirtualFlatBounds(box);
@@ -712,8 +759,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
                         if(sector.HasVirtualFlat)
                         {
                             Rectangle box = sector.VirtualFlatBounds;
-                            if(mousemappos.x >= box.Left && mousemappos.x <= box.Right &&
-                                mousemappos.y >= box.Top && mousemappos.y <= box.Bottom &&
+                            float margin = FLAT_EDGE_PIXELS / renderer.Scale;
+                            if(mousemappos.x >= box.Left - margin && mousemappos.x <= box.Right + margin &&
+                                mousemappos.y >= box.Top - margin && mousemappos.y <= box.Bottom + margin &&
                                 (target == null || (long)box.Width * box.Height <
                                     (long)target.VirtualFlatBounds.Width * target.VirtualFlatBounds.Height))
                                 target = sector;
@@ -721,8 +769,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     if(target != null)
                     {
                         if(highlighted != target) Highlight(target);
+                        int hoveredges = FlatEdgesAt(target, mousemappos);
+                        if(hoveredges != 0) { General.Interface.SetCursor(FlatEdgeCursor(hoveredges)); flatCursorSet = true; }
+                        else ResetFlatCursor();
                         return;
                     }
+                    ResetFlatCursor();
                 }
                 // Find the nearest linedef within highlight range
 				Linedef l = General.Map.Map.NearestLinedef(mousemappos);
@@ -791,6 +843,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		public override void OnMouseLeave(EventArgs e)
 		{
 			base.OnMouseLeave(e);
+            ResetFlatCursor();
 
 			// Highlight nothing
 			Highlight(null);
@@ -819,6 +872,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     {
                         draggingFlat = highlighted;
                         draggingFlatStart = highlighted.VirtualFlatBounds;
+                        flatDragEdges = FlatEdgesAt(highlighted, mousedownmappos);
                         flatDragUndo = false;
                         editpressed = false;
                         return;

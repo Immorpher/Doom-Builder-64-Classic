@@ -46,6 +46,31 @@ namespace CodeImp.DoomBuilder.Rendering
 
 		#region ================== Variables
 
+		// Display scaling for labels: 1.0 on a 1080p screen at 100%, about 2.0 on a 4K screen or at 200% scaling.
+		private static float dpiscale;
+		public static float DpiScale
+		{
+			get
+			{
+				if(dpiscale <= 0f)
+				{
+					dpiscale = 1f;
+					try
+					{
+						using(Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+							dpiscale = g.DpiX / 96f;
+						// A high-resolution screen left at 100% Windows scaling is also "high DPI" for this purpose
+						// (a 4K screen has twice the pixels of 1080p), so take the larger of the two measures.
+						Screen screen = Screen.PrimaryScreen;
+						if(screen != null) dpiscale = Math.Max(dpiscale, screen.Bounds.Height / 1080f);
+						dpiscale = Math.Max(1f, Math.Min(4f, dpiscale));
+					}
+					catch(Exception) { }
+				}
+				return dpiscale;
+			}
+		}
+
 		// The text is stored as a polygon in a vertex buffer
 		private VertexBuffer textbuffer;
 		private int numfaces;
