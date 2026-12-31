@@ -701,51 +701,6 @@ namespace CodeImp.DoomBuilder.IO
 								// Create front sidedef
 								if(sectorlink.ContainsKey(sc))
 								{
-                                    /*for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (thigh == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                hname = "-";
-                                                break;
-                                            }
-
-                                            hname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }
-
-                                    for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (tlow == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                lname = "-";
-                                                break;
-                                            }
-
-                                            lname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }
-
-                                    for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (tmid == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                mname = "-";
-                                                break;
-                                            }
-
-                                            mname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }*/
-
 									s = map.CreateSidedef(l, true, sectorlink[sc]);
 
                                     s.HashTexHigh = thigh;
@@ -753,9 +708,6 @@ namespace CodeImp.DoomBuilder.IO
                                     s.HashTexLow = tlow;
 
                                     s.Update(offsetx, offsety, hname, mname, lname);
-                                        //General.Map.Config.D64TextureIndex[thigh].Title,
-                                        //General.Map.Config.D64TextureIndex[tmid].Title,
-                                        //General.Map.Config.D64TextureIndex[tlow].Title);
 								}
 								else
 								{
@@ -785,51 +737,6 @@ namespace CodeImp.DoomBuilder.IO
 								// Create back sidedef
 								if(sectorlink.ContainsKey(sc))
 								{
-                                    /*for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (thigh == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                hname = "-";
-                                                break;
-                                            }
-
-                                            hname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }
-
-                                    for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (tlow == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                lname = "-";
-                                                break;
-                                            }
-
-                                            lname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }
-
-                                    for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                                    {
-                                        if (tmid == General.Map.TextureHashKey[j])
-                                        {
-                                            if (j == 0)
-                                            {
-                                                mname = "-";
-                                                break;
-                                            }
-
-                                            mname = General.Map.TextureHashName[j];
-                                            break;
-                                        }
-                                    }*/
-
 									s = map.CreateSidedef(l, false, sectorlink[sc]);
 
                                     s.HashTexHigh = thigh;
@@ -837,9 +744,6 @@ namespace CodeImp.DoomBuilder.IO
                                     s.HashTexLow = tlow;
 
                                     s.Update(offsetx, offsety, hname, mname, lname);
-                                        //General.Map.Config.D64TextureIndex[thigh].Title,
-                                        //General.Map.Config.D64TextureIndex[tmid].Title,
-                                        //General.Map.Config.D64TextureIndex[tlow].Title);
 								}
 								else
 								{

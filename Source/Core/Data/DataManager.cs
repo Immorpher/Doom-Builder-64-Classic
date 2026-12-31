@@ -817,6 +817,10 @@ namespace CodeImp.DoomBuilder.Data
 			int counter = 0;
 			long firsttexture = 0;
 
+			// Keep the public, ordered hash lists (including names from previous loads).
+			// A temporary set avoids scanning the name list for every texture.
+			HashSet<string> knownnames = new HashSet<string>(General.Map.TextureHashName, StringComparer.Ordinal);
+
 			// Go for all opened containers
 			foreach(DataReader dr in containers)
 			{
@@ -827,6 +831,16 @@ namespace CodeImp.DoomBuilder.Data
 					// Go for all textures
 					foreach(ImageData img in images)
 					{
+						// Compute the hash once for both the resource's collision check
+						// and the map's ordered name table.
+						uint hash = WADReader.GetTextureNameHash(img.Name);
+						dr.TextureSet.AddTexture(img, hash);
+						if(knownnames.Add(img.Name))
+						{
+							General.Map.TextureHashKey.Add(hash);
+							General.Map.TextureHashName.Add(img.Name);
+						}
+
 						// Add or replace in textures list
 						textures.Remove(img.LongName);
 						textures.Add(img.LongName, img);
@@ -839,6 +853,10 @@ namespace CodeImp.DoomBuilder.Data
 				}
 			}
 			
+			// Resolve map surfaces once, after collecting all the resource texture names.
+			// Reloading resources must not overwrite edits with the original map hashes.
+			if(General.Map.ResolveTextureHashes) ResolveMapTextureHashes();
+
 			// The first texture cannot be used, because in the game engine it
 			// has index 0 which means "no texture", so remove it from the list.
 			textures.Remove(firsttexture);
@@ -847,6 +865,31 @@ namespace CodeImp.DoomBuilder.Data
 			return counter;
 		}
 		
+		// Resolve the first registered name for a hash, retaining the special wall
+		// treatment of entry zero and leaving unrecognized hashes untouched.
+		private void ResolveMapTextureHashes()
+		{
+			List<uint> hashes = General.Map.TextureHashKey;
+			List<string> names = General.Map.TextureHashName;
+			Dictionary<uint, int> firstindices = new Dictionary<uint, int>(hashes.Count);
+			for(int i = 0; i < hashes.Count; i++)
+				if(!firstindices.ContainsKey(hashes[i])) firstindices.Add(hashes[i], i);
+
+			int index;
+			foreach(Sector s in General.Map.Map.Sectors)
+			{
+				if(firstindices.TryGetValue(s.HashFloor, out index)) s.SetFloorTexture(names[index]);
+				if(firstindices.TryGetValue(s.HashCeiling, out index)) s.SetCeilTexture(names[index]);
+			}
+
+			foreach(Sidedef sd in General.Map.Map.Sidedefs)
+			{
+				if(firstindices.TryGetValue(sd.HashTexHigh, out index)) sd.SetTextureHigh(index == 0 ? "-" : names[index]);
+				if(firstindices.TryGetValue(sd.HashTexMid, out index)) sd.SetTextureMid(index == 0 ? "-" : names[index]);
+				if(firstindices.TryGetValue(sd.HashTexLow, out index)) sd.SetTextureLow(index == 0 ? "-" : names[index]);
+			}
+		}
+
 		// This returns a specific texture stream
 		internal Stream GetTextureData(string pname)
 		{

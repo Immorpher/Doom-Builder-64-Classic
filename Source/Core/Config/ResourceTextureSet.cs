@@ -76,18 +76,17 @@ namespace CodeImp.DoomBuilder.Config
 		#region ================== Methods
 		
 		// Add a texture
-		internal void AddTexture(ImageData image)
+		internal void AddTexture(ImageData image, uint hash)
 		{
-			CheckHashDuplicate(image);
+			CheckHashDuplicate(image, hash);
 			textures[image.LongName] = image;
 		}
 
 		// Doom 64 maps reference textures by a 16 bit name hash, so two images are
 		// duplicates when their hashes match (which includes identical names, but also
 		// different names that collide). Warn when this image's hash is already taken.
-		private void CheckHashDuplicate(ImageData image)
+		private void CheckHashDuplicate(ImageData image, uint hash)
 		{
-			uint hash = WADReader.GetTextureNameHash(image.Name);
 			string existing;
 			if(texturehashes.TryGetValue(hash, out existing))
 			{

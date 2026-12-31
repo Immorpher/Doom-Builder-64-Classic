@@ -55,6 +55,11 @@ namespace CodeImp.DoomBuilder.IO
 		
 		// Lumps
 		private List<Lump> lumps;
+
+		// Read-only WAD directories never change during their lifetime. Store the
+		// first occurrence and chain duplicates in directory order (including markers).
+		private Dictionary<long, int> firstlumpindices;
+		private int[] nextlumpindices;
 		
 		// Status
 		private bool isreadonly = false;
@@ -220,6 +225,21 @@ namespace CodeImp.DoomBuilder.IO
 				// Create the lump
 				lumps.Add(new Lump(file, this, fixedname, offset, length));
 			}
+
+			// Build before any background readers can access this WAD. Writable WADs
+			// use the original scan so editing/renaming lumps needs no cache maintenance.
+			if(isreadonly)
+			{
+				firstlumpindices = new Dictionary<long, int>(lumps.Count);
+				nextlumpindices = new int[lumps.Count];
+				for(int i = lumps.Count - 1; i >= 0; i--)
+				{
+					long name = lumps[i].LongName;
+					int next;
+					nextlumpindices[i] = firstlumpindices.TryGetValue(name, out next) ? next : -1;
+					firstlumpindices[name] = i;
+				}
+			}
 		}
 
 		// This reads the WAD header and lumps table
@@ -365,43 +385,27 @@ namespace CodeImp.DoomBuilder.IO
 		// This finds a lump by name, returns -1 when not found
 		public int FindLumpIndex(string name, int start, int end)
 		{
-			byte[] fixedname;
 			long longname = Lump.MakeLongName(name);
-			
+
 			// Fix end when it exceeds length
 			if(end > (lumps.Count - 1)) end = lumps.Count - 1;
 
-			// Make sure name is in uppercase
-			name = name.ToUpperInvariant();
+			if(start > end) return -1;
+			if(start < 0) throw new ArgumentOutOfRangeException("start");
 
-			// Make fixed name
-			fixedname = Lump.MakeFixedName(name, ENCODING);
-
-			// Loop through the lumps
-			for(int i = start; i <= end; i++)
+			// Preserve the first match within the inclusive search range.
+			if(firstlumpindices != null)
 			{
-				/*
-				// Check if first byte matches
-				if(lumps[i].FixedName[0] == fixedname[0])
-				{
-					// Check if the lump name matches
-					if(lumps[i].Name.StartsWith(name, false, CultureInfo.InvariantCulture))
-					{
-						// Found the lump!
-						return i;
-					}
-				}
-				*/
-				
-				// Check if the lump name matches
-				if(lumps[i].LongName == longname)
-				{
-					// Found the lump!
-					return i;
-				}
+				int index;
+				if(!firstlumpindices.TryGetValue(longname, out index)) return -1;
+				while(index >= 0 && index < start) index = nextlumpindices[index];
+				return index >= 0 && index <= end ? index : -1;
 			}
 
-			// Nothing found
+			// Writable WAD: scan the current directory.
+			for(int i = start; i <= end; i++)
+				if(lumps[i].LongName == longname) return i;
+
 			return -1;
 		}
 

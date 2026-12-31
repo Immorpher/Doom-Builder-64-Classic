@@ -113,6 +113,25 @@ namespace CodeImp.DoomBuilder.IO
 		public static unsafe long MakeLongName(string name)
 		{
 			long value = 0;
+
+			// Common case: a short, already-normalized WAD name. Pack its bytes
+			// directly, avoiding the temporary ASCII array and native memory copy.
+			// Keep the old normalization for unusual names and other byte orders.
+			if(name.Length == 0) return 0;
+			if(BitConverter.IsLittleEndian && name.Length <= 8 &&
+			   !char.IsWhiteSpace(name[0]) && !char.IsWhiteSpace(name[name.Length - 1]))
+			{
+				int i;
+				for(i = 0; i < name.Length; i++)
+				{
+					char c = name[i];
+					if(c > 127 || (c >= 'a' && c <= 'z')) break;
+					value |= (long)c << (i * 8);
+				}
+				if(i == name.Length) return value;
+			}
+
+			value = 0;
 			byte[] namebytes = Encoding.ASCII.GetBytes(name.Trim().ToUpper());
 			uint bytes = (uint)namebytes.Length;
 			if(bytes > 8) bytes = 8;

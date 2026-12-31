@@ -204,22 +204,20 @@ namespace CodeImp.DoomBuilder.Data
 
 		#region ================== Textures
 
-        // villsa
-        private uint HashTextureName(string name)
-        {
-            return GetTextureNameHash(name);
-        }
-
         // Doom 64 texture name hash (16 bit). Maps only store this hash, not the name.
         internal static uint GetTextureNameHash(string name)
         {
             uint hash = 1315423911;
-            int j = 0;
 
-            for (uint i = 0; i < name.Length && name[j] != '\0'; j++, i++)
+            for (int i = 0; i < name.Length && name[i] != '\0'; i++)
             {
-                string c = (name[j].ToString()).ToUpper();
-                hash ^= ((hash << 5) + c[0] + (hash >> 2));
+                char c = name[i];
+                // The usual WAD names are already uppercase ASCII. Preserve the previous
+                // culture-sensitive single-character conversion for all other letters.
+                if (c > 127 || (c >= 'a' && c <= 'z'))
+                    c = c.ToString().ToUpper()[0];
+
+                hash ^= ((hash << 5) + c + (hash >> 2));
             }
 
             return hash % 65536;
@@ -259,83 +257,6 @@ namespace CodeImp.DoomBuilder.Data
 				LoadTexturesRange(range.start, range.end, images);
 			}
 			
-            // Resolve the texture hashes read from the map file to texture names. This must only happen
-            // while loading the map; on a resources reload the hashes are stale and would undo texture edits.
-            if (General.Map.ResolveTextureHashes)
-            foreach (Sector s in General.Map.Map.Sectors)
-            {
-                for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                {
-                    if (s.HashFloor == General.Map.TextureHashKey[j])
-                    {
-                        s.SetFloorTexture(General.Map.TextureHashName[j]);
-                        break;
-                    }
-                }
-
-                for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                {
-                    if (s.HashCeiling == General.Map.TextureHashKey[j])
-                    {
-                        s.SetCeilTexture(General.Map.TextureHashName[j]);
-                        break;
-                    }
-                }
-            }
-
-            if (General.Map.ResolveTextureHashes)
-            foreach (Sidedef sd in General.Map.Map.Sidedefs)
-            {
-                for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                {
-                    if (sd.HashTexHigh == General.Map.TextureHashKey[j])
-                    {
-                        if (j == 0)
-                        {
-                            sd.SetTextureHigh("-");
-                            break;
-                        }
-
-                        sd.SetTextureHigh(General.Map.TextureHashName[j]);
-                        break;
-                    }
-                }
-
-                for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                {
-                    if (sd.HashTexMid == General.Map.TextureHashKey[j])
-                    {
-                        if (j == 0)
-                        {
-                            sd.SetTextureMid("-");
-                            break;
-                        }
-
-                        sd.SetTextureMid(General.Map.TextureHashName[j]);
-                        break;
-                    }
-                }
-
-                for (int j = 0; j < General.Map.TextureHashKey.Count; j++)
-                {
-                    if (sd.HashTexLow == General.Map.TextureHashKey[j])
-                    {
-                        if (j == 0)
-                        {
-                            sd.SetTextureLow("-");
-                            break;
-                        }
-
-                        sd.SetTextureLow(General.Map.TextureHashName[j]);
-                        break;
-                    }
-                }
-            }
-
-			// Add images to the container-specific texture set
-			foreach(ImageData img in images)
-				textureset.AddTexture(img);
-
 			// Return result
 			return images;
 		}
@@ -352,21 +273,11 @@ namespace CodeImp.DoomBuilder.Data
 				// Lump not zero length?
 				if(file.Lumps[i].Length > 0)
 				{
-                    uint hash;
-
 					// Make the image
 					SimpleTextureImage image = new SimpleTextureImage(file.Lumps[i].Name, file.Lumps[i].Name, defaultscale, defaultscale);
 					
 					// Add image to collection
 					images.Add(image);
-
-                    // villsa
-                    hash = HashTextureName(file.Lumps[i].Name);
-                    if (!General.Map.TextureHashName.Contains(file.Lumps[i].Name))
-                    {
-                        General.Map.TextureHashKey.Add(hash);
-                        General.Map.TextureHashName.Add(file.Lumps[i].Name);
-                    }
 				}
 				else
 				{
