@@ -351,7 +351,7 @@ namespace CodeImp.DoomBuilder.Data
 		// This returns true when the animations can be shown (Doom 64 map format only)
 		private static bool CanAnimate()
 		{
-			return (General.Map != null) && (General.Map.FormatInterface != null) && General.Map.FormatInterface.InDoom64Mode;
+			return (General.Map != null) && (General.Map.FormatInterface != null);
 		}
 
 		// This returns true when the image is animated by the ANIMDEFS

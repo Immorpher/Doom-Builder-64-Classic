@@ -2770,14 +2770,7 @@ namespace CodeImp.DoomBuilder.Windows
                 labelcollapsedinfo.Text = l.Action.ToString() + " - None";
             else
             {
-                // villsa
-                /*if (General.Map.FormatInterface.InDoom64Mode &&
-                    (l.Action >= 256 && l.Action <= 511))
-                {
-                    labelcollapsedinfo.Text = (l.Action - 255).ToString() + " - Macro";
-                }
-                else
-                    */labelcollapsedinfo.Text = l.Action.ToString() + " - Unknown";
+                labelcollapsedinfo.Text = l.Action.ToString() + " - Unknown";
             }
 			
 			labelcollapsedinfo.Refresh();

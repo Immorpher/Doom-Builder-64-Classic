@@ -280,14 +280,11 @@ namespace CodeImp.DoomBuilder.Map
 			s.rwInt(ref tag);
 			s.rwInt(ref brightness);
             // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                s.rwLight(ref ceilColor);
-                s.rwLight(ref flrColor);
-                s.rwLight(ref thingColor);
-                s.rwLight(ref topColor);
-                s.rwLight(ref lwrColor);
-            }
+            s.rwLight(ref ceilColor);
+            s.rwLight(ref flrColor);
+            s.rwLight(ref thingColor);
+            s.rwLight(ref topColor);
+            s.rwLight(ref lwrColor);
 		}
 		
 		// After deserialization

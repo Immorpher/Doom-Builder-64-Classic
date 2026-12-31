@@ -227,7 +227,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			Sector s = FindSectorAt(newxy);
 			float zoffset = t.Position.z;
 
-			if((s != null) && General.Map.FormatInterface.HasThingHeight)
+			if(s != null)
 			{
 				ThingTypeInfo info = General.Map.Data.GetThingInfo(t.Type);
 				if(info.AbsoluteZ)

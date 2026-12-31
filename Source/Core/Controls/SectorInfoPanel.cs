@@ -47,13 +47,8 @@ namespace CodeImp.DoomBuilder.Controls
 			int sheight = s.CeilHeight - s.FloorHeight;
 
             // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                brightness.Hide();
-                brightLabel.Hide();
-            }
-            else
-                lightInfo.Hide();
+            brightness.Hide();
+            brightLabel.Hide();
 
 			// Lookup effect description in config
 			if(General.Map.Config.SectorEffects.ContainsKey(s.Effect))

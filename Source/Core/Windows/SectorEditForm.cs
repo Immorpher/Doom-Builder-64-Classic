@@ -73,16 +73,13 @@ namespace CodeImp.DoomBuilder.Windows
             effect.AddInfo(General.Map.Config.SortedSectorEffects.ToArray());
 
             // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                // Fill flags list
-                foreach (KeyValuePair<string, string> lf in General.Map.Config.SectorFlags)
-                    flags.Add(lf.Value, lf.Key);
+            // Fill flags list
+            foreach (KeyValuePair<string, string> lf in General.Map.Config.SectorFlags)
+                flags.Add(lf.Value, lf.Key);
 
-                brightness.Hide();
-                label9.Hide();
-                groupeffect.Height = Math.Max(effect.Bottom, browseeffect.Bottom) + browseeffect.Margin.Bottom + browseeffect.Height / 2;
-            }
+            brightness.Hide();
+            label9.Hide();
+            groupeffect.Height = Math.Max(effect.Bottom, browseeffect.Bottom) + browseeffect.Margin.Bottom + browseeffect.Height / 2;
 			
 			// Initialize image selectors
 			floortex.Initialize();
@@ -92,19 +89,15 @@ namespace CodeImp.DoomBuilder.Windows
 			brightness.StepValues = General.Map.Config.BrightnessLevels;
 
             // villsa
-            bool hascolors = General.Map.FormatInterface.InDoom64Mode;
-            groupBox1.Visible = hascolors;
-            groupBox3.Visible = hascolors;
+            groupBox1.Visible = true;
+            groupBox3.Visible = true;
 
 			// Arrange the single-screen layout.
 			int gap = 6;
 			groupeffect.Top = groupfloorceiling.Bottom + gap;
 			int rightbottom = groupeffect.Bottom;
-			if(hascolors)
-			{
-				groupBox1.Top = groupBox3.Top = rightbottom + gap;
-				rightbottom = groupBox1.Bottom;
-			}
+			groupBox1.Top = groupBox3.Top = rightbottom + gap;
+			rightbottom = groupBox1.Bottom;
 			groupaction.Top = rightbottom - groupaction.Height;
 			settingsgroup.Height = Math.Max(groupaction.Top - gap - settingsgroup.Top, 100);
 			flags.Height = settingsgroup.Height - flags.Top - 8;
@@ -144,38 +137,35 @@ namespace CodeImp.DoomBuilder.Windows
 			// Get first sector
 			sc = General.GetByIndex(sectors, 0);
 
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                // villsa - Flags
-                foreach (CheckBox c in flags.Checkboxes)
-                    if (sc.Flags.ContainsKey(c.Tag.ToString())) c.Checked = sc.Flags[c.Tag.ToString()];
+            // villsa - Flags
+            foreach (CheckBox c in flags.Checkboxes)
+                if (sc.Flags.ContainsKey(c.Tag.ToString())) c.Checked = sc.Flags[c.Tag.ToString()];
 
-                ceilingcolor.Color = initialcolor[0] = sc.CeilColor.color;
-                topcolor.Color = initialcolor[1] = sc.TopColor.color;
-                thingcolor.Color = initialcolor[2] = sc.ThingColor.color;
-                lowercolor.Color = initialcolor[3] = sc.LowerColor.color;
-                floorcolor.Color = initialcolor[4] = sc.FloorColor.color;
+            ceilingcolor.Color = initialcolor[0] = sc.CeilColor.color;
+            topcolor.Color = initialcolor[1] = sc.TopColor.color;
+            thingcolor.Color = initialcolor[2] = sc.ThingColor.color;
+            lowercolor.Color = initialcolor[3] = sc.LowerColor.color;
+            floorcolor.Color = initialcolor[4] = sc.FloorColor.color;
 
-                // styd: load tags by color
-                ceilingcolortag.Text = (initialtags[0] = sc.CeilColor.tag).ToString();
-                topcolortag.Text = (initialtags[1] = sc.TopColor.tag).ToString();
-                thingcolortag.Text = (initialtags[2] = sc.ThingColor.tag).ToString();
-                lowercolortag.Text = (initialtags[3] = sc.LowerColor.tag).ToString();
-                floorcolortag.Text = (initialtags[4] = sc.FloorColor.tag).ToString();
+            // styd: load tags by color
+            ceilingcolortag.Text = (initialtags[0] = sc.CeilColor.tag).ToString();
+            topcolortag.Text = (initialtags[1] = sc.TopColor.tag).ToString();
+            thingcolortag.Text = (initialtags[2] = sc.ThingColor.tag).ToString();
+            lowercolortag.Text = (initialtags[3] = sc.LowerColor.tag).ToString();
+            floorcolortag.Text = (initialtags[4] = sc.FloorColor.tag).ToString();
 
-                // styd: load the physical LIGHTS index by color, matching DEX Editor's
-                // "Light NNN" field
-                ceilingcolor.IndexText = initialindex[0] = Lights.GetDisplayIndex(sc.CeilColor);
-                topcolor.IndexText = initialindex[1] = Lights.GetDisplayIndex(sc.TopColor);
-                thingcolor.IndexText = initialindex[2] = Lights.GetDisplayIndex(sc.ThingColor);
-                lowercolor.IndexText = initialindex[3] = Lights.GetDisplayIndex(sc.LowerColor);
-                floorcolor.IndexText = initialindex[4] = Lights.GetDisplayIndex(sc.FloorColor);
+            // styd: load the physical LIGHTS index by color, matching DEX Editor's
+            // "Light NNN" field
+            ceilingcolor.IndexText = initialindex[0] = Lights.GetDisplayIndex(sc.CeilColor);
+            topcolor.IndexText = initialindex[1] = Lights.GetDisplayIndex(sc.TopColor);
+            thingcolor.IndexText = initialindex[2] = Lights.GetDisplayIndex(sc.ThingColor);
+            lowercolor.IndexText = initialindex[3] = Lights.GetDisplayIndex(sc.LowerColor);
+            floorcolor.IndexText = initialindex[4] = Lights.GetDisplayIndex(sc.FloorColor);
 
-                // styd: start from scratch each time the window is opened
-                foreach (List<float> l in intensitysteps) l.Clear();
-                for (int i = 0; i < Sector.NUM_COLORS; i++)
-                    expectedcolor[i] = initialcolor[i];   // styd
-            }
+            // styd: start from scratch each time the window is opened
+            foreach (List<float> l in intensitysteps) l.Clear();
+            for (int i = 0; i < Sector.NUM_COLORS; i++)
+                expectedcolor[i] = initialcolor[i];   // styd
 
 			// Effects
 			effect.Value = sc.Effect;
@@ -384,25 +374,22 @@ namespace CodeImp.DoomBuilder.Windows
 			foreach(Sector s in sectors)
 			{
                 // villsa - Apply all flags
-                if (General.Map.FormatInterface.InDoom64Mode)
+                // flags
+                foreach (CheckBox c in flags.Checkboxes)
                 {
-                    // flags
-                    foreach (CheckBox c in flags.Checkboxes)
-                    {
-                        if (c.CheckState == CheckState.Checked) s.SetFlag(c.Tag.ToString(), true);
-                        else if (c.CheckState == CheckState.Unchecked) s.SetFlag(c.Tag.ToString(), false);
-                    }
-
-                    //
-                    // color lights + tags
-                    //
-
-                    ApplyColorSlot(s.CeilColor, ceilingcolor, ceilingcolortag, initialcolor[0], initialtags[0], initialindex[0], intensitysteps[0], expectedcolor[0], v => s.CeilColor = v);
-                    ApplyColorSlot(s.TopColor, topcolor, topcolortag, initialcolor[1], initialtags[1], initialindex[1], intensitysteps[1], expectedcolor[1], v => s.TopColor = v);
-                    ApplyColorSlot(s.ThingColor, thingcolor, thingcolortag, initialcolor[2], initialtags[2], initialindex[2], intensitysteps[2], expectedcolor[2], v => s.ThingColor = v);
-                    ApplyColorSlot(s.LowerColor, lowercolor, lowercolortag, initialcolor[3], initialtags[3], initialindex[3], intensitysteps[3], expectedcolor[3], v => s.LowerColor = v);
-                    ApplyColorSlot(s.FloorColor, floorcolor, floorcolortag, initialcolor[4], initialtags[4], initialindex[4], intensitysteps[4], expectedcolor[4], v => s.FloorColor = v);
+                    if (c.CheckState == CheckState.Checked) s.SetFlag(c.Tag.ToString(), true);
+                    else if (c.CheckState == CheckState.Unchecked) s.SetFlag(c.Tag.ToString(), false);
                 }
+
+                //
+                // color lights + tags
+                //
+
+                ApplyColorSlot(s.CeilColor, ceilingcolor, ceilingcolortag, initialcolor[0], initialtags[0], initialindex[0], intensitysteps[0], expectedcolor[0], v => s.CeilColor = v);
+                ApplyColorSlot(s.TopColor, topcolor, topcolortag, initialcolor[1], initialtags[1], initialindex[1], intensitysteps[1], expectedcolor[1], v => s.TopColor = v);
+                ApplyColorSlot(s.ThingColor, thingcolor, thingcolortag, initialcolor[2], initialtags[2], initialindex[2], intensitysteps[2], expectedcolor[2], v => s.ThingColor = v);
+                ApplyColorSlot(s.LowerColor, lowercolor, lowercolortag, initialcolor[3], initialtags[3], initialindex[3], intensitysteps[3], expectedcolor[3], v => s.LowerColor = v);
+                ApplyColorSlot(s.FloorColor, floorcolor, floorcolortag, initialcolor[4], initialtags[4], initialindex[4], intensitysteps[4], expectedcolor[4], v => s.FloorColor = v);
 
 				// Effects
 				if(!effect.Empty) s.Effect = effect.Value;

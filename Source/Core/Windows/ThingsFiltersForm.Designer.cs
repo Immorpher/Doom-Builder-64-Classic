@@ -49,10 +49,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.tabflags = new System.Windows.Forms.TabPage();
 			this.filterfields = new CodeImp.DoomBuilder.Controls.CheckboxArrayControl();
 			this.label3 = new System.Windows.Forms.Label();
-			this.tabaction = new System.Windows.Forms.TabPage();
-			this.filteraction = new CodeImp.DoomBuilder.Controls.ActionSelectorControl();
-			this.browseaction = new System.Windows.Forms.Button();
-			this.label7 = new System.Windows.Forms.Label();
+			this.tabtag = new System.Windows.Forms.TabPage();
 			this.filtertag = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
 			this.labeltag = new System.Windows.Forms.Label();
 			this.filtername = new System.Windows.Forms.TextBox();
@@ -63,7 +60,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.tabs.SuspendLayout();
 			this.tabbasic.SuspendLayout();
 			this.tabflags.SuspendLayout();
-			this.tabaction.SuspendLayout();
+			this.tabtag.SuspendLayout();
 			this.SuspendLayout();
 			// 
 			// listfilters
@@ -137,7 +134,7 @@ namespace CodeImp.DoomBuilder.Windows
 						| System.Windows.Forms.AnchorStyles.Right)));
 			this.tabs.Controls.Add(this.tabbasic);
 			this.tabs.Controls.Add(this.tabflags);
-			this.tabs.Controls.Add(this.tabaction);
+			this.tabs.Controls.Add(this.tabtag);
 			this.tabs.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
 			this.tabs.Location = new System.Drawing.Point(6, 63);
 			this.tabs.Name = "tabs";
@@ -327,58 +324,18 @@ namespace CodeImp.DoomBuilder.Windows
 			this.label3.TabIndex = 6;
 			this.label3.Text = "Filter by settings:";
 			// 
-			// tabaction
-			// 
-			this.tabaction.Controls.Add(this.filteraction);
-			this.tabaction.Controls.Add(this.browseaction);
-			this.tabaction.Controls.Add(this.label7);
-			this.tabaction.Controls.Add(this.filtertag);
-			this.tabaction.Controls.Add(this.labeltag);
-			this.tabaction.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.tabaction.Location = new System.Drawing.Point(4, 23);
-			this.tabaction.Name = "tabaction";
-			this.tabaction.Padding = new System.Windows.Forms.Padding(3);
-			this.tabaction.Size = new System.Drawing.Size(445, 289);
-			this.tabaction.TabIndex = 2;
-			this.tabaction.Text = "Action";
-			this.tabaction.UseVisualStyleBackColor = true;
-			// 
-			// filteraction
-			// 
-			this.filteraction.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
-						| System.Windows.Forms.AnchorStyles.Right)));
-			this.filteraction.BackColor = System.Drawing.Color.Transparent;
-			this.filteraction.Cursor = System.Windows.Forms.Cursors.Default;
-			this.filteraction.Empty = false;
-			this.filteraction.Location = new System.Drawing.Point(122, 30);
-			this.filteraction.Name = "filteraction";
-			this.filteraction.Size = new System.Drawing.Size(268, 21);
-			this.filteraction.TabIndex = 16;
-			this.filteraction.Value = 402;
-			this.filteraction.ValueChanges += new System.EventHandler(this.filteraction_ValueChanges);
-			// 
-			// browseaction
-			// 
-			this.browseaction.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.browseaction.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-			this.browseaction.Image = global::CodeImp.DoomBuilder.Properties.Resources.List;
-			this.browseaction.ImageAlign = System.Drawing.ContentAlignment.TopCenter;
-			this.browseaction.Location = new System.Drawing.Point(396, 28);
-			this.browseaction.Name = "browseaction";
-			this.browseaction.Padding = new System.Windows.Forms.Padding(0, 0, 1, 3);
-			this.browseaction.Size = new System.Drawing.Size(28, 25);
-			this.browseaction.TabIndex = 15;
-			this.browseaction.UseVisualStyleBackColor = true;
-			this.browseaction.Click += new System.EventHandler(this.browseaction_Click);
-			// 
-			// label7
-			// 
-			this.label7.AutoSize = true;
-			this.label7.Location = new System.Drawing.Point(28, 33);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(80, 14);
-			this.label7.TabIndex = 14;
-			this.label7.Text = "Filter by action:";
+			// tabtag
+			//
+			this.tabtag.Controls.Add(this.filtertag);
+			this.tabtag.Controls.Add(this.labeltag);
+			this.tabtag.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+			this.tabtag.Location = new System.Drawing.Point(4, 23);
+			this.tabtag.Name = "tabtag";
+			this.tabtag.Padding = new System.Windows.Forms.Padding(3);
+			this.tabtag.Size = new System.Drawing.Size(445, 289);
+			this.tabtag.TabIndex = 2;
+			this.tabtag.Text = "Tag";
+			this.tabtag.UseVisualStyleBackColor = true;
 			// 
 			// filtertag
 			// 
@@ -386,7 +343,7 @@ namespace CodeImp.DoomBuilder.Windows
 			this.filtertag.AllowNegative = true;
 			this.filtertag.AllowRelative = false;
 			this.filtertag.ButtonStep = 1;
-			this.filtertag.Location = new System.Drawing.Point(122, 244);
+			this.filtertag.Location = new System.Drawing.Point(122, 30);
 			this.filtertag.Name = "filtertag";
 			this.filtertag.Size = new System.Drawing.Size(72, 24);
 			this.filtertag.StepValues = null;
@@ -396,7 +353,7 @@ namespace CodeImp.DoomBuilder.Windows
 			// labeltag
 			// 
 			this.labeltag.AutoSize = true;
-			this.labeltag.Location = new System.Drawing.Point(42, 249);
+			this.labeltag.Location = new System.Drawing.Point(42, 35);
 			this.labeltag.Name = "labeltag";
 			this.labeltag.Size = new System.Drawing.Size(66, 14);
 			this.labeltag.TabIndex = 12;
@@ -473,8 +430,8 @@ namespace CodeImp.DoomBuilder.Windows
 			this.tabbasic.PerformLayout();
 			this.tabflags.ResumeLayout(false);
 			this.tabflags.PerformLayout();
-			this.tabaction.ResumeLayout(false);
-			this.tabaction.PerformLayout();
+			this.tabtag.ResumeLayout(false);
+			this.tabtag.PerformLayout();
 			this.ResumeLayout(false);
 
 		}
@@ -499,7 +456,7 @@ namespace CodeImp.DoomBuilder.Windows
 		private CodeImp.DoomBuilder.Controls.CheckboxArrayControl filterfields;
 		private System.Windows.Forms.Label label3;
 		private System.Windows.Forms.Button browsetype;
-		private System.Windows.Forms.TabPage tabaction;
+		private System.Windows.Forms.TabPage tabtag;
 		private System.Windows.Forms.Label label5;
 		private CodeImp.DoomBuilder.Controls.ActionSelectorControl filtertype;
 		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox filterangle;
@@ -508,9 +465,6 @@ namespace CodeImp.DoomBuilder.Windows
 		private System.Windows.Forms.Label labelzheight;
 		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox filtertag;
 		private System.Windows.Forms.Label labeltag;
-		private CodeImp.DoomBuilder.Controls.ActionSelectorControl filteraction;
-		private System.Windows.Forms.Button browseaction;
-		private System.Windows.Forms.Label label7;
 		private System.Windows.Forms.Label label6;
 	}
 }

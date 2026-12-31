@@ -694,26 +694,23 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			if(s == null) return false;
 
 			float zoffset = Thing.Position.z;
-			if(General.Map.FormatInterface.HasThingHeight)
+			if(info.AbsoluteZ)
 			{
-				if(info.AbsoluteZ)
-				{
-					zoffset = world.z;
-				}
-				else
-				{
-					// Keep the thing between the floor and the ceiling
-					float maxoffset = Math.Max(0.0f, (float)(s.CeilHeight - s.FloorHeight) - info.Height);
-					if(info.Hangs)
-						zoffset = (s.CeilHeight - info.Height) - world.z;
-					else
-						zoffset = world.z - s.FloorHeight;
-
-					zoffset = Math.Max(0.0f, Math.Min(zoffset, maxoffset));
-				}
-
-				zoffset = (float)Math.Round(zoffset);
+				zoffset = world.z;
 			}
+			else
+			{
+				// Keep the thing between the floor and the ceiling
+				float maxoffset = Math.Max(0.0f, (float)(s.CeilHeight - s.FloorHeight) - info.Height);
+				if(info.Hangs)
+					zoffset = (s.CeilHeight - info.Height) - world.z;
+				else
+					zoffset = world.z - s.FloorHeight;
+
+				zoffset = Math.Max(0.0f, Math.Min(zoffset, maxoffset));
+			}
+
+			zoffset = (float)Math.Round(zoffset);
 
 			// Nothing changed?
 			if((newxy.x == Thing.Position.x) && (newxy.y == Thing.Position.y) && (zoffset == Thing.Position.z))
@@ -800,17 +797,14 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Raise/lower thing
 		public virtual void OnChangeTargetHeight(int amount)
 		{
-			if(General.Map.FormatInterface.HasThingHeight)
-			{
-				if((General.Map.UndoRedo.NextUndo == null) || (General.Map.UndoRedo.NextUndo.TicketID != undoticket))
-					undoticket = mode.CreateUndo("Change thing height");
+			if((General.Map.UndoRedo.NextUndo == null) || (General.Map.UndoRedo.NextUndo.TicketID != undoticket))
+				undoticket = mode.CreateUndo("Change thing height");
 
-				Thing.Move(Thing.Position + new Vector3D(0.0f, 0.0f, (float)amount));
+			Thing.Move(Thing.Position + new Vector3D(0.0f, 0.0f, (float)amount));
 
-				mode.SetActionResult("Changed thing height to " + Thing.Position.z + ".");
+			mode.SetActionResult("Changed thing height to " + Thing.Position.z + ".");
 
-				this.Changed = true;
-			}
+			this.Changed = true;
 		}
 		
 		#endregion

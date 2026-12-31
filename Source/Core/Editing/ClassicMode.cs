@@ -648,7 +648,7 @@ namespace CodeImp.DoomBuilder.Editing
 		private void ScrollAnimationTick(object sender, EventArgs e)
 		{
 			if((General.Map == null) || (General.Editing.Mode != this)) return;
-			if(!TextureScroll.Enabled || !General.Map.FormatInterface.InDoom64Mode) return;
+			if(!TextureScroll.Enabled) return;
 			if(renderer2d.ViewMode == ViewMode.Normal) return;
 			if(!renderer2d.Surfaces.HasAnimatedSurfaces) return;
 
@@ -803,17 +803,7 @@ namespace CodeImp.DoomBuilder.Editing
 		[BeginAction("viewmodebrightness", BaseAction = true)]
 		protected virtual void ViewModeBrightness()
 		{
-			/*SetViewMode(ViewMode.Brightness);
-
-            // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                foreach (Sector s in General.Map.Map.Sectors)
-                    s.UpdateNeeded = true;
-
-                General.Map.Map.Update();
-                General.MainWindow.RedrawDisplay();
-            }*/
+			// Scalar sector brightness is not a Doom 64 view mode.
 		}
 
         // villsa
@@ -860,15 +850,11 @@ namespace CodeImp.DoomBuilder.Editing
 		{
 			SetViewMode(ViewMode.FloorTextures);
 
-            // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                foreach (Sector s in General.Map.Map.Sectors)
-                    s.UpdateNeeded = true;
+			foreach(Sector s in General.Map.Map.Sectors)
+				s.UpdateNeeded = true;
 
-                General.Map.Map.Update();
-                General.MainWindow.RedrawDisplay();
-            }
+			General.Map.Map.Update();
+			General.MainWindow.RedrawDisplay();
 		}
 
 		[BeginAction("viewmodeceilings", BaseAction = true)]
@@ -876,15 +862,11 @@ namespace CodeImp.DoomBuilder.Editing
 		{
 			SetViewMode(ViewMode.CeilingTextures);
 
-            // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                foreach (Sector s in General.Map.Map.Sectors)
-                    s.UpdateNeeded = true;
+			foreach(Sector s in General.Map.Map.Sectors)
+				s.UpdateNeeded = true;
 
-                General.Map.Map.Update();
-				General.MainWindow.RedrawDisplay();
-            }
+			General.Map.Map.Update();
+			General.MainWindow.RedrawDisplay();
 		}
 
 		#endregion

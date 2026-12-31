@@ -985,7 +985,7 @@ namespace CodeImp.DoomBuilder.Rendering
         {
             Vector4 parameters = new Vector4(0f, 0f, 0f, 0f);
             int color = unchecked((int)0xff000000);
-            if(enabled && useworldfog && General.Map.FormatInterface.InDoom64Mode && !Renderer.FullBrightness)
+            if(enabled && useworldfog && !Renderer.FullBrightness)
             {
                 SkyDefs.Definition sky = General.Map.GetVisualSky();
                 int near = Math.Max(0, Math.Min(999, sky == null ? 985 : sky.FogFactor));
@@ -1335,19 +1335,15 @@ namespace CodeImp.DoomBuilder.Rendering
 			// Get geometry for this pass
 			Dictionary<ImageData, BinaryHeap<VisualGeometry>> geopass = geometry[pass];
 			
-			// Texture mirroring is only used by Doom 64 maps. The sampler state is only changed when
+			// The sampler state for Doom 64 texture mirroring is only changed when
 			// it actually differs from what is currently set, instead of for every single draw call.
-			bool doom64mode = General.Map.FormatInterface.InDoom64Mode;
 			bool mirroru = false;
 			bool mirrorv = false;
 			Linedef lastflagsline = null;
 			bool lastlinemirroru = false;
 			bool lastlinemirrorv = false;
-			if(doom64mode)
-			{
-				graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
-				graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
-			}
+			graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
+			graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
 			
 			// The effect settings only need to be committed when something changed since the last draw
 			bool settingsdirty = true;
@@ -1384,7 +1380,7 @@ namespace CodeImp.DoomBuilder.Rendering
 
 				// Doom 64 animated textures (ANIMDEFS) show the current frame instead
 				ImageData grouptexture = group.Key;
-				if(doom64mode && (grouptexture != null) && (General.Map.Data.Animations != null))
+				if((grouptexture != null) && (General.Map.Data.Animations != null))
 					grouptexture = General.Map.Data.Animations.Translate(grouptexture);
 
 				// What texture to use?
@@ -1463,28 +1459,25 @@ namespace CodeImp.DoomBuilder.Rendering
 						}
 
                         // villsa - mirror UVs if special flags are set
-                        if (doom64mode)
+                        // Find out what is wanted for this line (the flags are only looked up when the line changes)
+                        Linedef gline = g.TextureFlagsLine;
+                        if (!object.ReferenceEquals(gline, lastflagsline))
                         {
-                            // Find out what is wanted for this line (the flags are only looked up when the line changes)
-                            Linedef gline = g.TextureFlagsLine;
-                            if (!object.ReferenceEquals(gline, lastflagsline))
-                            {
-                                lastflagsline = gline;
-                                lastlinemirroru = (gline != null) && gline.IsFlagSet("1073741824");
-                                lastlinemirrorv = (gline != null) && gline.IsFlagSet("2147483648");
-                            }
+                            lastflagsline = gline;
+                            lastlinemirroru = (gline != null) && gline.IsFlagSet("1073741824");
+                            lastlinemirrorv = (gline != null) && gline.IsFlagSet("2147483648");
+                        }
 
-                            // Only change the sampler state when it differs from the current state
-                            if (lastlinemirroru != mirroru)
-                            {
-                                mirroru = lastlinemirroru;
-                                graphics.Device.SetSamplerState(0, SamplerState.AddressU, mirroru ? TextureAddress.Mirror : TextureAddress.Wrap);
-                            }
-                            if (lastlinemirrorv != mirrorv)
-                            {
-                                mirrorv = lastlinemirrorv;
-                                graphics.Device.SetSamplerState(0, SamplerState.AddressV, mirrorv ? TextureAddress.Mirror : TextureAddress.Wrap);
-                            }
+                        // Only change the sampler state when it differs from the current state
+                        if (lastlinemirroru != mirroru)
+                        {
+                            mirroru = lastlinemirroru;
+                            graphics.Device.SetSamplerState(0, SamplerState.AddressU, mirroru ? TextureAddress.Mirror : TextureAddress.Wrap);
+                        }
+                        if (lastlinemirrorv != mirrorv)
+                        {
+                            mirrorv = lastlinemirrorv;
+                            graphics.Device.SetSamplerState(0, SamplerState.AddressV, mirrorv ? TextureAddress.Mirror : TextureAddress.Wrap);
                         }
 						
 						// Set the colors to use
@@ -1556,7 +1549,7 @@ namespace CodeImp.DoomBuilder.Rendering
 			if(slopedepthbias != 0.0f) graphics.Device.SetRenderState(RenderState.SlopeScaleDepthBias, 0.0f);
 
 			// villsa - reset samplers to default wrappings
-			if(doom64mode && (mirroru || mirrorv))
+			if(mirroru || mirrorv)
 			{
 				graphics.Device.SetSamplerState(0, SamplerState.AddressU, TextureAddress.Wrap);
 				graphics.Device.SetSamplerState(0, SamplerState.AddressV, TextureAddress.Wrap);
@@ -1808,7 +1801,7 @@ namespace CodeImp.DoomBuilder.Rendering
             useworldfog = usefog;
             // Avoid applying legacy view-distance fog on top of Doom 64 shader fog.
             graphics.Device.SetRenderState(RenderState.FogEnable, usefog &&
-                (!General.Map.FormatInterface.InDoom64Mode || !graphics.Shaders.Enabled));
+                !graphics.Shaders.Enabled);
 		}
 
 		// This siwtches crosshair busy icon on and off

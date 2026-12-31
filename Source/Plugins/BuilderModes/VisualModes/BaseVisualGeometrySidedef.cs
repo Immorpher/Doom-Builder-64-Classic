@@ -107,8 +107,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
         protected static bool IsBlankTexture(string texturename)
 		{
-			return General.Map.FormatInterface.InDoom64Mode &&
-				   !string.IsNullOrEmpty(texturename) &&
+			return !string.IsNullOrEmpty(texturename) &&
 				   string.Equals(texturename, "BLANK", StringComparison.OrdinalIgnoreCase);
 		}
 
@@ -464,7 +463,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		private void AlignTextures(bool horizontal)
 		{
 			// These origins describe the Doom 64 renderer, not the classic Doom masked-wall renderer.
-			if(!General.Map.FormatInterface.InDoom64Mode || PickOnly || Sidedef == null) return;
+			if(PickOnly || Sidedef == null) return;
 			if(!(this is VisualUpper || this is VisualLower || this is VisualMiddleSingle || this is VisualMiddleDouble)) return;
 			if(!Texture.IsImageLoaded) Texture.LoadImage();
 			if(!Texture.IsImageLoaded || Texture.Width <= 0 || Texture.Height <= 0) return;

@@ -95,7 +95,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// the generic Sector class, but are meaningless outside Doom64MapSetIO)
 		public override bool DetermineVisiblity()
 		{
-			return General.Map.FormatInterface.InDoom64Mode;
+			return true;
 		}
 
 		// styd: same "RRGGBB" hex convention as ColorHandler.GetStringValue() elsewhere

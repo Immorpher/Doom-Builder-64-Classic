@@ -129,7 +129,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			{
                 // styd: The double middle wall should ONLY be displayed if the "Render Mid-Texture" flag (512) is checked,
                 // exactly like ML_DRAWMASKED in the original engine's R_WallPrep
-                bool hasmidflag = General.Map.FormatInterface.InDoom64Mode ? (Sidedef.Line.IsFlagSet("512") && !IsBlankTexture(Sidedef.MiddleTexture)) : true;
+                bool hasmidflag = Sidedef.Line.IsFlagSet("512") && !IsBlankTexture(Sidedef.MiddleTexture);
 
                 // Texture given?
                 if(hasmidflag && (Sidedef.MiddleTexture.Length > 0) && (Sidedef.MiddleTexture[0] != '-'))
@@ -137,8 +137,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     Vector2D t1 = new Vector2D();
                     Vector2D t2 = new Vector2D();
                     float textop, texbottom;
-                    float cliptop = 0.0f;
-                    float clipbottom = 0.0f;
 
                     // Load texture
                     base.Texture = General.Map.Data.GetTextureImage(Sidedef.LongMiddleTexture);
@@ -159,55 +157,18 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     // Get texture scaled size
                     Vector2D tsz = new Vector2D(base.Texture.ScaledWidth, base.Texture.ScaledHeight);
 
-                    // villsa
-                    if (General.Map.FormatInterface.InDoom64Mode)
-                    {
-                        textop = geotop;
-                    }
-                    else
-                    {
-                        // Because the middle texture on a double sided line does not repeat vertically,
-                        // we first determine the visible portion of the texture
-                        if (Sidedef.Line.IsFlagSet(General.Map.Config.LowerUnpeggedFlag))
-                            textop = geobottom + tsz.y;
-                        else
-                            textop = geotop;
-
-                        // Apply texture offset
-                        textop += Sidedef.OffsetY;
-                    }
-
-                    // villsa
-                    if (General.Map.FormatInterface.InDoom64Mode)
-                    {
-                        texbottom = geobottom;
-                    }
-                    else
-                    {
-                        // Calculate texture portion bottom
-                        texbottom = textop - tsz.y;
-                    }
-
-                    // Clip texture portion by geometry
-                    if (geotop < textop) { cliptop = textop - geotop; textop = geotop; }
-                    if (geobottom > texbottom) { clipbottom = geobottom - texbottom; texbottom = geobottom; }
+                    // Doom 64 repeats middle textures over the full wall opening.
+                    textop = geotop;
+                    texbottom = geobottom;
 
                     // Check if anything is still visible
                     if ((textop - texbottom) > 0.001f)
                     {
-                        // Determine texture coordinatess
+                        // Determine texture coordinates
 
                         // villsa
-                        if (General.Map.FormatInterface.InDoom64Mode)
-                        {
-                            t1.y = geobottom + Sidedef.OffsetY - geotop;
-                            t2.y = geotop + Sidedef.OffsetY - geotop;
-                        }
-                        else
-                        {
-                            t1.y = cliptop;
-                            t2.y = tsz.y - clipbottom;
-                        }
+                        t1.y = geobottom + Sidedef.OffsetY - geotop;
+                        t2.y = geotop + Sidedef.OffsetY - geotop;
                         t1.x = Sidedef.OffsetX;
                         t2.x = t1.x + Sidedef.Line.Length;
 

@@ -17,14 +17,7 @@
 #region ================== Namespaces
 
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
-using System.IO;
 using CodeImp.DoomBuilder.Map;
-using System.Reflection;
-using System.Diagnostics;
 
 #endregion
 
@@ -58,10 +51,11 @@ namespace CodeImp.DoomBuilder.IO
 		public abstract int VertexDecimals { get; }
 		public abstract int ThingDecimals { get; }
 		public abstract string DecimalsFormat { get; }
-		public abstract bool HasLinedefTag { get; }
-		public abstract bool HasThingTag { get; }
-		public abstract bool HasCustomFields { get; }
-		public abstract bool HasThingHeight { get; }
+		// Compatibility properties for plugins. Both supported formats share these capabilities.
+		public bool HasLinedefTag { get { return true; } }
+		public bool HasThingTag { get { return true; } }
+		public bool HasCustomFields { get { return false; } }
+		public bool HasThingHeight { get { return true; } }
 		public abstract int MaxTag { get; }
 		public abstract int MinTag { get; }
 		public abstract int MaxAction { get; }
@@ -74,7 +68,7 @@ namespace CodeImp.DoomBuilder.IO
 		public abstract int MinThingType { get; }
 		public abstract double MaxCoordinate { get; }
 		public abstract double MinCoordinate { get; }
-        public abstract bool InDoom64Mode { get; }  // villsa
+		public bool InDoom64Mode { get { return true; } }
 		
 		#endregion
 
@@ -101,45 +95,12 @@ namespace CodeImp.DoomBuilder.IO
 		// This returns and instance of the specified IO class
 		public static MapSetIO Create(string classname, WAD wadfile, MapManager manager)
 		{
-			object[] args;
-			MapSetIO result;
-			string fullname;
-			
-			try
+			// The only supported map formats are native Doom 64 and Doom 64 Enhanced.
+			switch(classname)
 			{
-				// Create arguments
-				args = new object[2];
-				args[0] = wadfile;
-				args[1] = manager;
-				
-				// Make the full class name
-				fullname = "CodeImp.DoomBuilder.IO." + classname;
-				
-				// Create IO class
-				result = (MapSetIO)General.ThisAssembly.CreateInstance(fullname, false,
-					BindingFlags.Default, null, args, CultureInfo.CurrentCulture, new object[0]);
-				
-				// Check result
-				if(result != null)
-				{
-					// Success
-					return result;
-				}
-				else
-				{
-					// No such class
-					throw new ArgumentException("No such map format interface found: \"" + classname + "\"");
-				}
-			}
-			// Catch errors
-			catch(TargetInvocationException e)
-			{
-				// Throw the actual exception
-				Debug.WriteLine(DateTime.Now.ToShortDateString() + " " + DateTime.Now.ToShortTimeString());
-				Debug.WriteLine(e.InnerException.Source + " throws " + e.InnerException.GetType().Name + ":");
-				Debug.WriteLine(e.InnerException.Message);
-				Debug.WriteLine(e.InnerException.StackTrace);
-				throw e.InnerException;
+				case "Doom64MapSetIO": return new Doom64MapSetIO(wadfile, manager);
+				case "Doom64EnhancedMapSetIO": return new Doom64EnhancedMapSetIO(wadfile, manager);
+				default: throw new ArgumentException("No such map format interface found: \"" + classname + "\"");
 			}
 		}
 		

@@ -472,7 +472,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			if(processgeometry)
 			{
 				// Doom 64 occlusion: drop the sidedefs that the engine would have culled
-				if(General.Map.FormatInterface.InDoom64Mode && occlusionenabled)
+				if(occlusionenabled)
 					ApplyDoom64Occlusion(cullingsidedefs);
 
 				PrepareVisualSectors(cullingsidedefs);

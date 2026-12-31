@@ -550,7 +550,7 @@ namespace CodeImp.DoomBuilder.Config
                 sectorflagstranslation.Add(new FlagTranslation(de));
 
             // Sort flags?
-            MapSetIO io = MapSetIO.Create(formatinterface);
+            MapSetIO.Create(formatinterface);
 
             // Make list for integers that we can sort
             List<int> sortlist = new List<int>(sectorflags.Count);
@@ -806,13 +806,6 @@ namespace CodeImp.DoomBuilder.Config
 			}
 			else
 			{
-                // villsa
-                /*if (General.Map.FormatInterface.InDoom64Mode &&
-                    (action >= 256 && action <= 511))
-                {
-                    return new LinedefActionInfo(action - 255, "Macro", false);
-                }*/
-                
                 return new LinedefActionInfo(action, "Unknown", false);
 			}
 		}

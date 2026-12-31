@@ -296,7 +296,6 @@ namespace CodeImp.DoomBuilder.Data
                     // replace it with the alternate palette's (e.g. PALTROO1) color at that same index.
                     // Skipped when the palette was already swapped exactly at decode time (SpriteImage).
                     if (palindex > 0 && !palettebaked && General.Map != null && General.Map.FormatInterface != null &&
-                        General.Map.FormatInterface.InDoom64Mode &&
                         bitmap.PixelFormat == PixelFormat.Format32bppArgb && name.Length >= 4)
                     {
                         Playpal altpal = General.Map.Data.GetThingPaletteByIndex(palindex);

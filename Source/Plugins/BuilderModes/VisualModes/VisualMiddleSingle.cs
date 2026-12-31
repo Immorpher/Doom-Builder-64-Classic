@@ -139,7 +139,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     }
                 }
                 // villsa
-                else if (General.Map.FormatInterface.InDoom64Mode && Sidedef.Line.IsFlagSet(General.Map.Config.UpperUnpeggedFlag))
+                else if (Sidedef.Line.IsFlagSet(General.Map.Config.UpperUnpeggedFlag))
                 {
                     // villsa - when upper unpegged is set, snap the offset by the texture height
                     t1.y = -geobottom - geoheight;

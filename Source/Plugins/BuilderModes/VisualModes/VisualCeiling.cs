@@ -97,10 +97,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.PickOnly = IsSkyFlat(s.CeilTexture) || IsBlankFlat(s.CeilTexture) || IsHiddenEnhancedFlat(s, s.CeilTexture);
 			if(base.PickOnly) brightness = (brightness & 0x00FFFFFF) | (PICKONLY_ALPHA << 24);
 
-            bool scaled = base.Texture.IsImageLoaded && !General.Map.FormatInterface.InDoom64Mode;
             bool built = BuildPlaneVertices(s, brightness, s.CeilHeight,
-                scaled ? base.Texture.ScaledWidth : 64f,
-                scaled ? base.Texture.ScaledHeight : 64f, true);
+                64f,
+                64f, true);
             return built;
 		}
 		

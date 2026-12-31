@@ -2699,28 +2699,22 @@ namespace CodeImp.DoomBuilder.Map
 				}
 			
 			// Remove tags from things
-			if(General.Map.FormatInterface.HasThingTag)
-			{
-				foreach(Thing t in things)
-					if(t.Marked == marked)
-					{
-						int tag = t.Tag;
-						handler(t, false, UniversalType.ThingTag, ref tag, obj);
-						if(tag != t.Tag) t.Tag = tag;
-					}
-			}
+			foreach(Thing t in things)
+				if(t.Marked == marked)
+				{
+					int tag = t.Tag;
+					handler(t, false, UniversalType.ThingTag, ref tag, obj);
+					if(tag != t.Tag) t.Tag = tag;
+				}
 
 			// Remove tags from linedefs
-			if(General.Map.FormatInterface.HasLinedefTag)
-			{
-				foreach(Linedef l in linedefs)
-					if(l.Marked == marked)
-					{
-						int tag = l.Tag;
-						handler(l, false, UniversalType.LinedefTag, ref tag, obj);
-						if(tag != l.Tag) l.Tag = tag;
-					}
-			}
+			foreach(Linedef l in linedefs)
+				if(l.Marked == marked)
+				{
+					int tag = l.Tag;
+					handler(l, false, UniversalType.LinedefTag, ref tag, obj);
+					if(tag != l.Tag) l.Tag = tag;
+				}
 		}
 		
 		/// <summary>This makes a list of lines related to marked vertices.

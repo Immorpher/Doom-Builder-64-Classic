@@ -199,8 +199,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			// In Doom 64 the tag of a linedef refers to things, so a tagged thing
 			// is associated with the linedefs that have the same tag
 			bool linetagmode = (t != null) && (t.Tag > 0) &&
-							   General.Map.Config.LineTagIndicatesSectors &&
-							   General.Map.FormatInterface.InDoom64Mode;
+							   General.Map.Config.LineTagIndicatesSectors;
 			
 			// Previous association highlights something?
 			if((association.type == UniversalType.SectorTag) ||

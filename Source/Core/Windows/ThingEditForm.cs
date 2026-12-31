@@ -64,13 +64,10 @@ namespace CodeImp.DoomBuilder.Windows
 			foreach(KeyValuePair<string, string> tf in General.Map.Config.ThingFlags)
 				flags.Add(tf.Value, tf.Key);
 
-            // villsa - hide thing tag if specified false
-            if (!General.Map.FormatInterface.HasThingTag)
-                groupBox3.Hide();
 			
 			// Thing height?
-			height.Visible = General.Map.FormatInterface.HasThingHeight;
-			heightlabel.Visible = General.Map.FormatInterface.HasThingHeight;
+			height.Visible = true;
+			heightlabel.Visible = true;
 			
 			// Setup types list
 			thingtype.Setup();
@@ -208,7 +205,7 @@ namespace CodeImp.DoomBuilder.Windows
 			string undodesc = "thing";
 
 			// Verify the tag
-			if(General.Map.FormatInterface.HasThingTag && ((tag.GetResult(0) < General.Map.FormatInterface.MinTag) || (tag.GetResult(0) > General.Map.FormatInterface.MaxTag)))
+			if(((tag.GetResult(0) < General.Map.FormatInterface.MinTag) || (tag.GetResult(0) > General.Map.FormatInterface.MaxTag)))
 			{
 				General.ShowWarningMessage("Thing tag must be between " + General.Map.FormatInterface.MinTag + " and " + General.Map.FormatInterface.MaxTag + ".", MessageBoxButtons.OK);
 				return;

@@ -72,10 +72,6 @@ namespace CodeImp.DoomBuilder.IO
 		// Things are stored as whole Int16 units
 		public override int ThingDecimals { get { return 0; } }
 		public override string DecimalsFormat { get { return "0.#####"; } }
-		public override bool HasLinedefTag { get { return true; } }
-		public override bool HasThingTag { get { return true; } }
-		public override bool HasCustomFields { get { return false; } }
-		public override bool HasThingHeight { get { return true; } }
 		public override int MaxTag { get { return short.MaxValue; } }
 		public override int MinTag { get { return short.MinValue; } }
         public override int MaxAction { get { return 511; } }
@@ -88,7 +84,6 @@ namespace CodeImp.DoomBuilder.IO
 		public override int MinThingType { get { return ushort.MinValue; } }
 		public override double MaxCoordinate { get { return (double)short.MaxValue; } }
 		public override double MinCoordinate { get { return (double)short.MinValue; } }
-        public override bool InDoom64Mode { get { return true; } } // villsa
 
         #endregion
 

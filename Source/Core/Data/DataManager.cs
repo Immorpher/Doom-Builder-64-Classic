@@ -497,7 +497,7 @@ namespace CodeImp.DoomBuilder.Data
 		{
 			try
 			{
-				if((General.Map == null) || (General.Map.FormatInterface == null) || !General.Map.FormatInterface.InDoom64Mode) return;
+				if((General.Map == null) || (General.Map.FormatInterface == null)) return;
 
 				List<string> stock;
 				List<List<string>> sources = GetKexTextureSources(out stock);

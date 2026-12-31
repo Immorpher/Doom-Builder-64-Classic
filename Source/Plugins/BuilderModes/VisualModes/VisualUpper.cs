@@ -134,16 +134,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				}
 
                 // villsa
-                if (General.Map.FormatInterface.InDoom64Mode)
+                // if V mirrored, offset Y offset by texture height
+                if (Sidedef.Line.IsFlagSet("2147483648") &&
+                    !Sidedef.Line.IsFlagSet(General.Map.Config.UpperUnpeggedFlag))
                 {
-                    // if V mirrored, offset Y offset by texture height
-                    if (Sidedef.Line.IsFlagSet("2147483648") &&
-                        !Sidedef.Line.IsFlagSet(General.Map.Config.UpperUnpeggedFlag))
-                    {
-                        t1.y += tsz.y;
-                    }
-
+                    t1.y += tsz.y;
                 }
+
 
 				t2.x = t1.x + Sidedef.Line.Length;
 				t2.y = t1.y + geoheight;

@@ -106,8 +106,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 if (l != null)
                 {
                     association[0].Set(l.GetCenterPoint(), l.Tag, UniversalType.SectorTag);
-                    if(General.Map.FormatInterface.InDoom64Mode)    // villsa
-                        association[1].Set(l.GetCenterPoint(), l.Tag, UniversalType.ThingTag);
+                    association[1].Set(l.GetCenterPoint(), l.Tag, UniversalType.ThingTag);
                 }
                 else
                 {

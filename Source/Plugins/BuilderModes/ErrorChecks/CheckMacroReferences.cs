@@ -50,11 +50,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 		public override void Run()
 		{
-			if(!General.Map.FormatInterface.InDoom64Mode)
-			{
-				if(TotalProgress > 0) AddProgress(TotalProgress);
-				return;
-			}
 
 			int[] slots;
 			using(MemoryStream macros = General.Map.GetLumpData("MACROS"))

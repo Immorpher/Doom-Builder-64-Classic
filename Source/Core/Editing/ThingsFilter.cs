@@ -202,10 +202,8 @@ namespace CodeImp.DoomBuilder.Editing
 			if((General.Map != null) && (General.Map.FormatInterface != null))
 			{
 				// Adjust as needed for map format
-				if(!General.Map.FormatInterface.HasThingHeight) thingzheight = int.MinValue;
 				thingaction = -1;
-				if(!General.Map.FormatInterface.HasThingTag) thingtag = -1;
-				if(!General.Map.FormatInterface.HasCustomFields) customfields.Clear();
+				customfields.Clear();
 			}
 		}
 		

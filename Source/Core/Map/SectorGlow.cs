@@ -398,7 +398,7 @@ namespace CodeImp.DoomBuilder.Map
 		// the 2D view has to keep redrawing it
 		public static bool IsAnimated(Sector s)
 		{
-			return enabled && (s != null) && (General.Map != null) && General.Map.FormatInterface.InDoom64Mode && (GetFamily(s.Effect) != Family.None);
+			return enabled && (s != null) && (General.Map != null) && (GetFamily(s.Effect) != Family.None);
 		}
 
 		// This returns the additive glow for a sector as a 0..1 value to add to the texture color.
@@ -492,13 +492,6 @@ namespace CodeImp.DoomBuilder.Map
 		public static void Update()
 		{
 			if(!enabled || (General.Map == null) || (General.Map.Map == null)) return;
-
-			// Only the Doom 64 map format has these effects
-			if(!General.Map.FormatInterface.InDoom64Mode)
-			{
-				if((levels.Count > 0) || (natives.Count > 0)) Reset();
-				return;
-			}
 
 			// Which tic are we at now?
 			long tic = (long)(General.stopwatch.Elapsed.TotalMilliseconds * TICS_PER_SECOND / 1000.0);

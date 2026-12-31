@@ -91,8 +91,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// it (the sky, for a ceiling) shows. The plane is kept for picking only.
 		protected static bool IsBlankFlat(string flatname)
 		{
-			return General.Map.FormatInterface.InDoom64Mode &&
-				   !string.IsNullOrEmpty(flatname) &&
+			return !string.IsNullOrEmpty(flatname) &&
 				   string.Equals(flatname, "BLANK", StringComparison.OrdinalIgnoreCase);
 		}
 

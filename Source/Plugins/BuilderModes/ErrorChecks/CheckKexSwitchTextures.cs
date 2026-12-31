@@ -58,7 +58,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int stepprogress = 0;
 
 			// Only for Doom 64 maps
-			if(!General.Map.FormatInterface.InDoom64Mode) { SkipProgress(); return; }
 
 			// The texture list as the game will build it
 			List<string> merged = General.Map.Data.GetKexTextureOrder();

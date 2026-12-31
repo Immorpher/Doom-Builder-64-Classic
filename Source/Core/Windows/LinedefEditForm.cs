@@ -58,16 +58,10 @@ namespace CodeImp.DoomBuilder.Windows
 			backmid.Initialize();
 			backlow.Initialize();
 
-			// (Note: Control.Visible reads as false for every control until the form is shown,
-			// so the layout below works from these flags instead of reading Visible back)
-			bool hasidgroup = General.Map.FormatInterface.HasLinedefTag;
 			
 			// Arrange panels
 			actiongroup.Height = Math.Max(action.Bottom, browseaction.Bottom) + 10 + (actiongroup.Width - actiongroup.ClientRectangle.Width);
 			
-			// Tag?
-			if(!hasidgroup)
-				idgroup.Visible = false;
 
 			// Settings group: the flags checkboxes are laid out column by column, so make the
 			// group just tall enough for them to be split evenly over the columns
@@ -88,21 +82,15 @@ namespace CodeImp.DoomBuilder.Windows
 			int leftbottom = switchsetupbox.Bottom;
 
 			// villsa
-			if(General.Map.FormatInterface.InDoom64Mode)
-			{
-				this.activationtype.Show();
-				activationtype.Top = leftbottom + gap;
-				leftbottom = activationtype.Bottom;
-			}
+			this.activationtype.Show();
+			activationtype.Top = leftbottom + gap;
+			leftbottom = activationtype.Bottom;
 
 			// Right column: sidedefs on top, then action and identification
 			actiongroup.Top = splitter.Bottom + gap;
 			int rightbottom = actiongroup.Bottom;
-			if(hasidgroup)
-			{
-				idgroup.Top = rightbottom + gap;
-				rightbottom = idgroup.Bottom;
-			}
+			idgroup.Top = rightbottom + gap;
+			rightbottom = idgroup.Bottom;
 
 			// Size the dialog to fit the taller column (first, since the buttons are
 			// anchored to the bottom) and then place the buttons below the columns
@@ -131,13 +119,6 @@ namespace CodeImp.DoomBuilder.Windows
         // P_ChangeSwitchTexture in p_switch.c and R_WallPrep in r_phase3.c)
         private void SetSwitchMask(Linedef l)
         {
-            // styd: this is called unconditionally from apply_Click() regardless of game
-            // mode. Switch Setup only exists for Doom 64, so bail out for other formats -
-            // otherwise SwitchMask (and the checkbox states left over from a Doom64 map)
-            // could get written into non-Doom64 maps (UDMF) every time this dialog
-            // is used, even though those formats have no use for it.
-            if (!General.Map.FormatInterface.InDoom64Mode)
-                return;
 
             // styd: if any of the 6 switch checkboxes is still in its "mixed / untouched"
             // indeterminate state (multi-selection differs and the user didn't touch this
@@ -309,10 +290,7 @@ namespace CodeImp.DoomBuilder.Windows
             // the "for all lines" loop below then compares each checkbox independently
             // (CheckSwitchCheckboxState) against this seeded state, same convention as
             // Activation Type.
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                SwitchTextureMask(fl);
-            }
+            SwitchTextureMask(fl);
 
             // Front side and back side checkboxes
             frontside.Checked = (fl.Front != null);
@@ -369,35 +347,32 @@ namespace CodeImp.DoomBuilder.Windows
 				// Activations
 
                 // villsa
-                if (General.Map.FormatInterface.InDoom64Mode)
+                if (l.Activate > 0)
                 {
-                    if (l.Activate > 0)
-                    {
-                        // 20120219 villsa
-                        PreSetActivationFlag(activationtypered, l.Activate, 512);
-                        PreSetActivationFlag(activationtypeblue, l.Activate, 1024);
-                        PreSetActivationFlag(activationtypeyellow, l.Activate, 2048);
-                        PreSetActivationFlag(activationtypecross, l.Activate, 4096);
-                        PreSetActivationFlag(activationtypeshoot, l.Activate, 8192);
-                        PreSetActivationFlag(activationtypeuse, l.Activate, 16384);
-                        PreSetActivationFlag(activationtyperepeat, l.Activate, 32768);
-                    }
-
-                    // styd: multi-selection support - compare each Switch Setup checkbox
-                    // independently against this linedef, same convention as Activation
-                    // Type (CheckActivationState) and the general Flags list: only the
-                    // checkboxes that actually differ across the selection turn
-                    // indeterminate (gray), the rest keep showing the first linedef's
-                    // value in plain white/unchecked.
-                    int ltexture, ldisplay;
-                    GetSwitchChoice(l, out ltexture, out ldisplay);
-                    CheckSwitchCheckboxState(chkSwitchTextureUpper, ltexture == 1);
-                    CheckSwitchCheckboxState(chkSwitchTextureLower, ltexture == 2);
-                    CheckSwitchCheckboxState(chkSwitchTextureMiddle, ltexture == 3);
-                    CheckSwitchCheckboxState(chkSwitchDisplayUpper, ldisplay == 1);
-                    CheckSwitchCheckboxState(chkSwitchDisplayLower, ldisplay == 2);
-                    CheckSwitchCheckboxState(chkSwitchDisplayMiddle, ldisplay == 3);
+                    // 20120219 villsa
+                    PreSetActivationFlag(activationtypered, l.Activate, 512);
+                    PreSetActivationFlag(activationtypeblue, l.Activate, 1024);
+                    PreSetActivationFlag(activationtypeyellow, l.Activate, 2048);
+                    PreSetActivationFlag(activationtypecross, l.Activate, 4096);
+                    PreSetActivationFlag(activationtypeshoot, l.Activate, 8192);
+                    PreSetActivationFlag(activationtypeuse, l.Activate, 16384);
+                    PreSetActivationFlag(activationtyperepeat, l.Activate, 32768);
                 }
+
+                // styd: multi-selection support - compare each Switch Setup checkbox
+                // independently against this linedef, same convention as Activation
+                // Type (CheckActivationState) and the general Flags list: only the
+                // checkboxes that actually differ across the selection turn
+                // indeterminate (gray), the rest keep showing the first linedef's
+                // value in plain white/unchecked.
+                int ltexture, ldisplay;
+                GetSwitchChoice(l, out ltexture, out ldisplay);
+                CheckSwitchCheckboxState(chkSwitchTextureUpper, ltexture == 1);
+                CheckSwitchCheckboxState(chkSwitchTextureLower, ltexture == 2);
+                CheckSwitchCheckboxState(chkSwitchTextureMiddle, ltexture == 3);
+                CheckSwitchCheckboxState(chkSwitchDisplayUpper, ldisplay == 1);
+                CheckSwitchCheckboxState(chkSwitchDisplayLower, ldisplay == 2);
+                CheckSwitchCheckboxState(chkSwitchDisplayMiddle, ldisplay == 3);
 
 				// Action/tags
 				if(l.Action != action.Value) action.Empty = true;
@@ -499,7 +474,7 @@ namespace CodeImp.DoomBuilder.Windows
 			int index;
 			
 			// Verify the tag
-			if(General.Map.FormatInterface.HasLinedefTag && ((tag.GetResult(0) < General.Map.FormatInterface.MinTag) || (tag.GetResult(0) > General.Map.FormatInterface.MaxTag)))
+			if(((tag.GetResult(0) < General.Map.FormatInterface.MinTag) || (tag.GetResult(0) > General.Map.FormatInterface.MaxTag)))
 			{
 				General.ShowWarningMessage("Linedef tag must be between " + General.Map.FormatInterface.MinTag + " and " + General.Map.FormatInterface.MaxTag + ".", MessageBoxButtons.OK);
 				return;
@@ -636,17 +611,6 @@ namespace CodeImp.DoomBuilder.Windows
 				}
 			}
 
-            // villsa
-            if (General.Map.FormatInterface.InDoom64Mode)
-            {
-                // 20120219 villsa - very ugly hack but it'll do for now...
-                /*if (action.Value >= 256 && tabs.SelectedTab.Text == "Macros")
-                {
-                    int id = action.Value - 256;
-
-                    General.Map.Map.Macros[id].SetDataFromTreeNode(mtree);
-                }*/
-            }
 
 			// Update the used textures
 			General.Map.Data.UpdateUsedTextures();
@@ -752,8 +716,6 @@ namespace CodeImp.DoomBuilder.Windows
 
         private void tabs_Selected(Object sender, TabControlEventArgs e)
         {
-            if (!General.Map.FormatInterface.InDoom64Mode)
-                return;
 
             /*if (e.TabPage.Text != "Macros")  // eek! hack
             {

@@ -63,8 +63,6 @@ namespace CodeImp.DoomBuilder.Windows
 			filtercategory.Items.Add("(any category)");
 			filtercategory.Items.AddRange(General.Map.Data.ThingCategories.ToArray());
 			
-			// Fill actions list
-			filteraction.AddInfo(General.Map.Config.SortedLinedefActions.ToArray());
 			
 			// Fill checkboxes list
 			foreach(KeyValuePair<string, string> flag in General.Map.Config.ThingFlags)
@@ -92,13 +90,6 @@ namespace CodeImp.DoomBuilder.Windows
 			// Sort the list
 			listfilters.Sort();
 			
-			// Map format specific fields
-			filterzheight.Visible = General.Map.FormatInterface.HasThingHeight;
-			labelzheight.Visible = General.Map.FormatInterface.HasThingHeight;
-			labeltag.Visible = General.Map.FormatInterface.HasThingTag;
-			filtertag.Visible = General.Map.FormatInterface.HasThingTag;
-			if(!General.Map.FormatInterface.HasThingTag)
-				tabs.TabPages.Remove(tabaction);
 			
 			// Done
 			settingup = false;
@@ -200,12 +191,7 @@ namespace CodeImp.DoomBuilder.Windows
 				else
 					filterzheight.Text = "";
 				
-				// Action
-				if(f.ThingAction > -1)
-					filteraction.Value = f.ThingAction;
-				else
-					filteraction.Empty = true;
-				
+				// Tag
 				if(f.ThingTag > -1)
 					filtertag.Text = f.ThingTag.ToString();
 				else
@@ -383,25 +369,6 @@ namespace CodeImp.DoomBuilder.Windows
 			}
 		}
 
-		private void filteraction_ValueChanges(object sender, EventArgs e)
-		{
-			// Anything selected?
-			if(listfilters.SelectedItems.Count > 0)
-			{
-				// Get selected filter
-				ThingsFilter f = listfilters.SelectedItems[0].Tag as ThingsFilter;
-				if(filteraction.Empty)
-					f.ThingAction = -1;
-				else
-					f.ThingAction = filteraction.GetValue();
-			}
-		}
-		
-		private void browseaction_Click(object sender, EventArgs e)
-		{
-			filteraction.Value = ActionBrowserForm.BrowseAction(this, filteraction.Value);
-		}
-		
 		private void filtertag_WhenTextChanged(object sender, EventArgs e)
 		{
 			// Anything selected?

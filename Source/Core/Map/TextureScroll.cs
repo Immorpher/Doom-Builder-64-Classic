@@ -111,7 +111,7 @@ namespace CodeImp.DoomBuilder.Map
 			dv = 0.0f;
 			dz = 0.0f;
 
-			if(!enabled || (g == null) || (General.Map == null) || !General.Map.FormatInterface.InDoom64Mode) return false;
+			if(!enabled || (g == null) || (General.Map == null)) return false;
 
 			// Layers of a liquid floor
 			ILiquidLayer liquid = g as ILiquidLayer;
@@ -190,7 +190,7 @@ namespace CodeImp.DoomBuilder.Map
 		// This returns true when the sector is a Doom 64 liquid floor (Liquid Effect flag)
 		public static bool IsLiquid(Sector s)
 		{
-			return (s != null) && (General.Map != null) && General.Map.FormatInterface.InDoom64Mode && s.IsFlagSet(FLAG_SECTOR_LIQUID);
+			return (s != null) && (General.Map != null) && s.IsFlagSet(FLAG_SECTOR_LIQUID);
 		}
 
 		// The game draws a liquid floor with the flat after the floor flat (floorpic + 1) as the opaque bottom layer.
@@ -240,7 +240,7 @@ namespace CodeImp.DoomBuilder.Map
 			du = 0.0f;
 			dv = 0.0f;
 
-			if(!enabled || (s == null) || (General.Map == null) || !General.Map.FormatInterface.InDoom64Mode) return false;
+			if(!enabled || (s == null) || (General.Map == null)) return false;
 
 			int xo = 0;
 			int yo = 0;
@@ -284,7 +284,7 @@ namespace CodeImp.DoomBuilder.Map
 			du = 0.0f;
 			dv = 0.0f;
 
-			if(!enabled || (s == null) || (General.Map == null) || !General.Map.FormatInterface.InDoom64Mode) return false;
+			if(!enabled || (s == null) || (General.Map == null)) return false;
 
 			// The sector must scroll this plane
 			if(!s.IsFlagSet(ceiling ? FLAG_SECTOR_SCROLL_CEILING : FLAG_SECTOR_SCROLL_FLOOR)) return false;

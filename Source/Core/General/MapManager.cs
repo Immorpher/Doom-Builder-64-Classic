@@ -1358,7 +1358,7 @@ namespace CodeImp.DoomBuilder
 
         internal SkyDefs.Definition GetVisualSky()
         {
-            if(FormatInterface == null || !FormatInterface.InDoom64Mode) return null;
+            if(FormatInterface == null) return null;
             if(skydefinitionsdirty)
             {
                 skydefinitionsdirty = false;
@@ -1386,7 +1386,7 @@ namespace CodeImp.DoomBuilder
 		public bool IsSkyFlat(string flatname)
 		{
 			if(string.IsNullOrEmpty(flatname) || (flatname[0] == '-')) return false;
-			if((FormatInterface == null) || !FormatInterface.InDoom64Mode) return false;
+			if((FormatInterface == null)) return false;
 			if(SkyDefs.IsStockSky(flatname)) return true;
 
 			if(skyflatnames == null)
@@ -1756,40 +1756,24 @@ namespace CodeImp.DoomBuilder
 			Cursor.Current = Cursors.WaitCursor;
 			
 			if(scriptwindow == null)
+				scriptwindow = new ScriptEditorForm();
+
+			// Window not yet visible?
+			if(!scriptwindow.Visible)
 			{
-				// Load the window
-
-                // DON'T USE
-                /*if (General.Map.FormatInterface.InDoom64Mode)   // villsa
-                {
-                    MapInfoForm mapinfowindow = new MapInfoForm();
-                    DialogResult result = mapinfowindow.ShowDialog(MainForm.ActiveForm);
-                    mapinfowindow.Dispose();
-                }
-                else*/
-                    scriptwindow = new ScriptEditorForm();
+				if(General.Settings.ScriptOnTop)
+				{
+					if(scriptwindow.Visible && (scriptwindow.Owner == null)) scriptwindow.Hide();
+					scriptwindow.Show(General.MainWindow);
+				}
+				else
+				{
+					if(scriptwindow.Visible && (scriptwindow.Owner != null)) scriptwindow.Hide();
+					scriptwindow.Show();
+				}
 			}
-
-            //if (!General.Map.FormatInterface.InDoom64Mode)  // villsa
-            //{
-                // Window not yet visible?
-                if (!scriptwindow.Visible)
-                {
-                    // Show the window
-                    if (General.Settings.ScriptOnTop)
-                    {
-                        if (scriptwindow.Visible && (scriptwindow.Owner == null)) scriptwindow.Hide();
-                        scriptwindow.Show(General.MainWindow);
-                    }
-                    else
-                    {
-                        if (scriptwindow.Visible && (scriptwindow.Owner != null)) scriptwindow.Hide();
-                        scriptwindow.Show();
-                    }
-                }
-                scriptwindow.Activate();
-                scriptwindow.Focus();
-            //}
+			scriptwindow.Activate();
+			scriptwindow.Focus();
 			Cursor.Current = Cursors.Default;
 			
 			// Scripts (like decompiled macros) may have been loaded as changed

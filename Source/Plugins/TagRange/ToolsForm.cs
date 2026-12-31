@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
-using CodeImp.DoomBuilder.IO;
 
 namespace CodeImp.DoomBuilder.TagRange
 {
@@ -40,10 +39,9 @@ namespace CodeImp.DoomBuilder.TagRange
 				return;
 			
 			string modename = General.Editing.Mode.GetType().Name;
-			IMapSetIO mapset = General.Map.FormatInterface;
 			if((modename == "SectorsMode") ||
-			   ((modename == "LinedefsMode") && mapset.HasLinedefTag) ||
-			   ((modename == "ThingsMode") && mapset.HasThingTag))
+			   (modename == "LinedefsMode") ||
+			   (modename == "ThingsMode"))
 			{
 				General.Interface.AddButton(seperator1);
 				General.Interface.AddButton(tagrangebutton);
