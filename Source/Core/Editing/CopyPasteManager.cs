@@ -95,6 +95,43 @@ namespace CodeImp.DoomBuilder.Editing
 		
 		#region ================== Methods
 		
+		// Both clipboard copies and prefabs use the same selected-map stream.
+		private static MemoryStream CreateCopyStream()
+		{
+			// Copy the marked geometry
+			// This links sidedefs that are not linked to a marked sector to a virtual sector
+			MapSet copyset = General.Map.Map.CloneMarked();
+
+			// Write data to stream
+			MemoryStream memstream = new MemoryStream();
+			UniversalStreamWriter writer = new UniversalStreamWriter();
+			writer.RememberCustomTypes = false;
+			writer.Write(copyset, memstream, null);
+			return memstream;
+		}
+
+		// Mark new elements and apply the same paste options for both input sources.
+		private static void ReadPastedGeometry(Stream memstream, PasteOptions options)
+		{
+			// Mark all current geometry
+			General.Map.Map.ClearAllMarks(true);
+
+			// Read data stream
+			UniversalStreamReader reader = new UniversalStreamReader();
+			reader.StrictChecking = false;
+			General.Map.Map.BeginAddRemove();
+			reader.Read(General.Map.Map, memstream);
+			General.Map.Map.EndAddRemove();
+
+			// The new geometry is not marked, so invert the marks to get it marked
+			General.Map.Map.InvertAllMarks();
+
+			// Modify tags and actions if preferred
+			if(options.ChangeTags == PasteOptions.TAGS_REMOVE) Tools.RemoveMarkedTags();
+			if(options.ChangeTags == PasteOptions.TAGS_RENUMBER) Tools.RenumberMarkedTags();
+			if(options.RemoveActions) Tools.RemoveMarkedActions();
+		}
+
 		// This makes a prefab of the selection. Returns null when cancelled.
 		internal MemoryStream MakePrefab()
 		{
@@ -106,15 +143,7 @@ namespace CodeImp.DoomBuilder.Editing
 				// that need to be copied.
 				if(General.Editing.Mode.OnCopyBegin())
 				{
-					// Copy the marked geometry
-					// This links sidedefs that are not linked to a marked sector to a virtual sector
-					MapSet copyset = General.Map.Map.CloneMarked();
-					
-					// Write data to stream
-					MemoryStream memstream = new MemoryStream();
-					UniversalStreamWriter writer = new UniversalStreamWriter();
-					writer.RememberCustomTypes = false;
-					writer.Write(copyset, memstream, null);
+					MemoryStream memstream = CreateCopyStream();
 
 					// Compress the stream
 					MemoryStream compressed = new MemoryStream((int)memstream.Length);
@@ -172,23 +201,7 @@ namespace CodeImp.DoomBuilder.Editing
 			MemoryStream memstream = new MemoryStream(decompressed.ToArray());
 			decompressed.Dispose();
 			
-			// Mark all current geometry
-			General.Map.Map.ClearAllMarks(true);
-			
-			// Read data stream
-			UniversalStreamReader reader = new UniversalStreamReader();
-			reader.StrictChecking = false;
-			General.Map.Map.BeginAddRemove();
-			reader.Read(General.Map.Map, memstream);
-			General.Map.Map.EndAddRemove();
-			
-			// The new geometry is not marked, so invert the marks to get it marked
-			General.Map.Map.InvertAllMarks();
-			
-			// Modify tags and actions if preferred
-			if(options.ChangeTags == PasteOptions.TAGS_REMOVE) Tools.RemoveMarkedTags();
-			if(options.ChangeTags == PasteOptions.TAGS_RENUMBER) Tools.RenumberMarkedTags();
-			if(options.RemoveActions) Tools.RemoveMarkedActions();
+			ReadPastedGeometry(memstream, options);
 			
 			// Done
 			memstream.Dispose();
@@ -211,15 +224,7 @@ namespace CodeImp.DoomBuilder.Editing
 				{
 					General.MainWindow.DisplayStatus(StatusType.Action, desc);
 					
-					// Copy the marked geometry
-					// This links sidedefs that are not linked to a marked sector to a virtual sector
-					MapSet copyset = General.Map.Map.CloneMarked();
-					
-					// Write data to stream
-					MemoryStream memstream = new MemoryStream();
-					UniversalStreamWriter writer = new UniversalStreamWriter();
-					writer.RememberCustomTypes = false;
-					writer.Write(copyset, memstream, null);
+					MemoryStream memstream = CreateCopyStream();
 
 					// Set on clipboard
 					Clipboard.SetData(CLIPBOARD_DATA_FORMAT, memstream);
@@ -259,34 +264,13 @@ namespace CodeImp.DoomBuilder.Editing
 						Stream memstream = (Stream)Clipboard.GetData(CLIPBOARD_DATA_FORMAT);
 						memstream.Seek(0, SeekOrigin.Begin);
 
-						// Mark all current geometry
-						General.Map.Map.ClearAllMarks(true);
-
-						// Read data stream
-						UniversalStreamReader reader = new UniversalStreamReader();
-						reader.StrictChecking = false;
-						General.Map.Map.BeginAddRemove();
-						reader.Read(General.Map.Map, memstream);
-						General.Map.Map.EndAddRemove();
-						
-						// The new geometry is not marked, so invert the marks to get it marked
-						General.Map.Map.InvertAllMarks();
-
-						// Modify tags and actions if preferred
-						if(options.ChangeTags == PasteOptions.TAGS_REMOVE) Tools.RemoveMarkedTags();
-						if(options.ChangeTags == PasteOptions.TAGS_RENUMBER) Tools.RenumberMarkedTags();
-						if(options.RemoveActions) Tools.RemoveMarkedActions();
+						ReadPastedGeometry(memstream, options);
 
 						// Clean up
 						memstream.Dispose();
 
 						// Check if anything was pasted
-						int totalpasted = General.Map.Map.GetMarkedThings(true).Count;
-						totalpasted += General.Map.Map.GetMarkedVertices(true).Count;
-						totalpasted += General.Map.Map.GetMarkedLinedefs(true).Count;
-						totalpasted += General.Map.Map.GetMarkedSidedefs(true).Count;
-						totalpasted += General.Map.Map.GetMarkedSectors(true).Count;
-						if(totalpasted > 0)
+						if(General.Map.Map.HasMarkedGeometry(true))
 						{
 							General.Map.Map.UpdateConfiguration();
 							General.Map.ThingsFilter.Update();

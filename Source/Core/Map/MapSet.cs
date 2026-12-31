@@ -347,189 +347,108 @@ namespace CodeImp.DoomBuilder.Map
 		/// </summary>
 		public MapSet Clone()
 		{
-			Linedef nl;
-			Sidedef nd;
-			
-			// Create the map set
-			MapSet newset = new MapSet();
-			newset.BeginAddRemove();
-			newset.SetCapacity(numvertices, numlinedefs, numsidedefs, numsectors, numthings);
-			
-			// Go for all vertices
-			foreach(Vertex v in vertices)
-			{
-				// Make new vertex
-				v.Clone = newset.CreateVertex(v.Position);
-				v.CopyPropertiesTo(v.Clone);
-			}
-
-			// Go for all sectors
-			foreach(Sector s in sectors)
-			{
-				// Make new sector
-				s.Clone = newset.CreateSector();
-				s.CopyPropertiesTo(s.Clone);
-                s.CopyEnhancedTo(s.Clone);
-                s.CopyVirtualFlatTo(s.Clone);
-			}
-
-			// Go for all linedefs
-			foreach(Linedef l in linedefs)
-			{
-				// Make new linedef
-				nl = newset.CreateLinedef(l.Start.Clone, l.End.Clone);
-				l.CopyPropertiesTo(nl);
-                l.CopyEnhancedTo(nl);
-
-				// Linedef has a front side?
-				if(l.Front != null)
-				{
-					// Make new sidedef
-					nd = newset.CreateSidedef(nl, true, l.Front.Sector.Clone);
-					l.Front.CopyPropertiesTo(nd);
-				}
-
-				// Linedef has a back side?
-				if(l.Back != null)
-				{
-					// Make new sidedef
-					nd = newset.CreateSidedef(nl, false, l.Back.Sector.Clone);
-					l.Back.CopyPropertiesTo(nd);
-				}
-			}
-			
-			// Go for all things
-			foreach(Thing t in things)
-			{
-				// Make new thing
-				Thing nt = newset.CreateThing();
-				t.CopyPropertiesTo(nt);
-			}
-			
-			// Remove clone references
-			foreach(Vertex v in vertices) v.Clone = null;
-			foreach(Sector s in sectors) s.Clone = null;
-			
-			// Return the new set
-			newset.EndAddRemove();
-			return newset;
+			return CloneGeometry(vertices, linedefs, sectors, things, false);
 		}
 
 		// This makes a deep copy of the marked geometry and binds missing sectors to a virtual sector
 		internal MapSet CloneMarked()
 		{
-			Sector virtualsector = null;
-			
-			// Create the map set
+			return CloneGeometry(GetMarkedVertices(true), GetMarkedLinedefs(true),
+				GetMarkedSectors(true), GetMarkedThings(true), true);
+		}
+
+		private MapSet CloneGeometry(ICollection<Vertex> copyvertices, ICollection<Linedef> copylines,
+			ICollection<Sector> copysectors, ICollection<Thing> copythings, bool markedonly)
+		{
+			// A selection needs only the sidedefs attached to its copied lines.
+			int sidecount = numsidedefs;
+			if(markedonly)
+			{
+				sidecount = 0;
+				foreach(Linedef l in copylines)
+				{
+					if(l.Front != null) sidecount++;
+					if(l.Back != null) sidecount++;
+				}
+			}
+
 			MapSet newset = new MapSet();
 			newset.BeginAddRemove();
+			newset.SetCapacity(copyvertices.Count, copylines.Count, sidecount, copysectors.Count, copythings.Count);
 
-			// Get marked geometry
-			ICollection<Vertex> mvertices = GetMarkedVertices(true);
-			ICollection<Linedef> mlinedefs = GetMarkedLinedefs(true);
-			ICollection<Sector> msectors = GetMarkedSectors(true);
-			ICollection<Thing> mthings = GetMarkedThings(true);
-			newset.SetCapacity(mvertices.Count, mlinedefs.Count, numsidedefs, msectors.Count, mthings.Count);
-			
-			// Go for all vertices
-			foreach(Vertex v in mvertices)
+			Sector virtualsector = null;
+			try
 			{
-				// Make new vertex
-				v.Clone = newset.CreateVertex(v.Position);
-				v.CopyPropertiesTo(v.Clone);
-			}
-
-			// Go for all sectors
-			foreach(Sector s in msectors)
-			{
-				// Make new sector
-				s.Clone = newset.CreateSector();
-				s.CopyPropertiesTo(s.Clone);
-			}
-
-			// Go for all linedefs
-			foreach(Linedef l in mlinedefs)
-			{
-				// Make new linedef
-				Linedef nl = newset.CreateLinedef(l.Start.Clone, l.End.Clone);
-				l.CopyPropertiesTo(nl);
-
-				// Linedef has a front side?
-				if(l.Front != null)
+				foreach(Vertex v in copyvertices)
 				{
-					Sidedef nd;
-					
-					// Sector on front side marked?
-					if(l.Front.Sector.Marked)
-					{
-						// Make new sidedef
-						nd = newset.CreateSidedef(nl, true, l.Front.Sector.Clone);
-					}
-					else
-					{
-						// Make virtual sector if needed
-						if(virtualsector == null)
-						{
-							virtualsector = newset.CreateSector();
-							l.Front.Sector.CopyPropertiesTo(virtualsector);
-							virtualsector.Fields.BeforeFieldsChange();
-							virtualsector.Fields[VIRTUAL_SECTOR_FIELD] = new UniValue(virtualsectorvalue);
-						}
-						
-						// Make new sidedef that links to the virtual sector
-						nd = newset.CreateSidedef(nl, true, virtualsector);
-					}
-					
-					l.Front.CopyPropertiesTo(nd);
+					v.Clone = newset.CreateVertex(v.Position);
+					v.CopyPropertiesTo(v.Clone);
 				}
 
-				// Linedef has a back side?
-				if(l.Back != null)
+				foreach(Sector s in copysectors)
 				{
-					Sidedef nd;
-
-					// Sector on front side marked?
-					if(l.Back.Sector.Marked)
+					s.Clone = newset.CreateSector();
+					s.CopyPropertiesTo(s.Clone);
+					// Only a full map snapshot retains donor identities, references and virtual flats.
+					if(!markedonly)
 					{
-						// Make new sidedef
-						nd = newset.CreateSidedef(nl, false, l.Back.Sector.Clone);
+						s.CopyEnhancedTo(s.Clone);
+						s.CopyVirtualFlatTo(s.Clone);
 					}
-					else
-					{
-						// Make virtual sector if needed
-						if(virtualsector == null)
-						{
-							virtualsector = newset.CreateSector();
-							l.Back.Sector.CopyPropertiesTo(virtualsector);
-							virtualsector.Fields.BeforeFieldsChange();
-							virtualsector.Fields[VIRTUAL_SECTOR_FIELD] = new UniValue(virtualsectorvalue);
-						}
+				}
 
-						// Make new sidedef that links to the virtual sector
-						nd = newset.CreateSidedef(nl, false, virtualsector);
-					}
-					
-					l.Back.CopyPropertiesTo(nd);
+				foreach(Linedef l in copylines)
+				{
+					Linedef nl = newset.CreateLinedef(l.Start.Clone, l.End.Clone);
+					l.CopyPropertiesTo(nl);
+					if(!markedonly) l.CopyEnhancedTo(nl);
+
+					CopyClonedSidedef(newset, nl, l.Front, true, markedonly, ref virtualsector);
+					CopyClonedSidedef(newset, nl, l.Back, false, markedonly, ref virtualsector);
+				}
+
+				foreach(Thing t in copythings)
+				{
+					Thing nt = newset.CreateThing();
+					t.CopyPropertiesTo(nt);
 				}
 			}
-
-			// Go for all things
-			foreach(Thing t in mthings)
+			finally
 			{
-				// Make new thing
-				Thing nt = newset.CreateThing();
-				t.CopyPropertiesTo(nt);
+				// Never leave temporary clone references on the source geometry.
+				foreach(Vertex v in copyvertices) v.Clone = null;
+				foreach(Sector s in copysectors) s.Clone = null;
 			}
 
-			// Remove clone references
-			foreach(Vertex v in vertices) v.Clone = null;
-			foreach(Sector s in sectors) s.Clone = null;
-
-			// Return the new set
 			newset.EndAddRemove();
 			return newset;
 		}
-		
+
+		private static void CopyClonedSidedef(MapSet newset, Linedef line, Sidedef source,
+			bool front, bool markedonly, ref Sector virtualsector)
+		{
+			if(source == null) return;
+
+			Sector target = source.Sector.Clone;
+			if(markedonly && !source.Sector.Marked)
+			{
+				// Clipboard boundary placeholder (not an Enhanced virtual flat donor).
+				// All missing sectors share the first placeholder, as before.
+				if(virtualsector == null)
+				{
+					virtualsector = newset.CreateSector();
+					source.Sector.CopyPropertiesTo(virtualsector);
+					virtualsector.Fields.BeforeFieldsChange();
+					virtualsector.Fields[VIRTUAL_SECTOR_FIELD] = new UniValue(virtualsectorvalue);
+				}
+
+				target = virtualsector;
+			}
+
+			Sidedef nd = newset.CreateSidedef(line, front, target);
+			source.CopyPropertiesTo(nd);
+		}
+
 		/// <summary>This creates a new vertex and returns it.</summary>
 		public Vertex CreateVertex(Vector2D pos)
 		{
@@ -1187,44 +1106,21 @@ namespace CodeImp.DoomBuilder.Map
 					if(!InSelectionType(source, SelectionType.Linedefs)) ClearSelectedLinedefs();
 					lines = LinedefsFromMarkedVertices(false, true, false);
 					foreach(Linedef l in lines) l.Selected = true;
-					ClearMarkedSectors(true);
-                    foreach(Sector s in sectors) if(s.HasVirtualFlat) s.Marked = false;
-                    foreach(Linedef l in linedefs)
-					{
-						if(!l.Selected)
-						{
-							if(l.Front != null) l.Front.Sector.Marked = false;
-							if(l.Back != null) l.Back.Sector.Marked = false;
-						}
-					}
+					MarkSectorsFromSelectedLinedefs(true);
 					ClearSelectedLinedefs();
 					ClearSelectedVertices();
-					if(InSelectionType(source, SelectionType.Sectors))
+					bool keepselected = InSelectionType(source, SelectionType.Sectors);
+					foreach(Sector s in General.Map.Map.Sectors)
 					{
-						foreach(Sector s in General.Map.Map.Sectors)
+						if(s.Marked || (keepselected && s.Selected))
 						{
-							if(s.Marked || s.Selected)
-							{
-								s.Selected = true;
-								foreach(Sidedef sd in s.Sidedefs)
-									sd.Line.Selected = true;
-							}
+							s.Selected = true;
+							foreach(Sidedef sd in s.Sidedefs)
+								sd.Line.Selected = true;
 						}
-					}
-					else
-					{
-						foreach(Sector s in General.Map.Map.Sectors)
+						else if(!keepselected)
 						{
-							if(s.Marked)
-							{
-								s.Selected = true;
-								foreach(Sidedef sd in s.Sidedefs)
-									sd.Line.Selected = true;
-							}
-							else
-							{
-								s.Selected = false;
-							}
+							s.Selected = false;
 						}
 					}
 					break;
@@ -1235,6 +1131,48 @@ namespace CodeImp.DoomBuilder.Map
 			
 			// New selection type
 			sel_type = target;
+		}
+
+		// The selected lists contain the same elements whose Selected property is
+		// true. Deselect only those elements, detaching each node before its callback.
+		private static void ClearSelectedElements<T>(LinkedList<T> selection) where T : SelectableElement
+		{
+			while(selection.First != null)
+			{
+				T element = selection.First.Value;
+				selection.RemoveFirst();
+				element.Selected = false;
+			}
+		}
+
+		// Selected results are snapshots in selection order; unselected results
+		// are snapshots in map order. Only traverse the live part of an array.
+		private static List<T> GetSelectedElements<T>(T[] elements, int count, LinkedList<T> selection, bool selected)
+			where T : SelectableElement
+		{
+			if(selected) return new List<T>(selection);
+
+			List<T> list = new List<T>(count - selection.Count);
+			for(int i = 0; i < count; i++)
+				if(!elements[i].Selected) list.Add(elements[i]);
+			return list;
+		}
+
+		private static void SelectMarkedElements(SelectableElement[] elements, int count, bool mark, bool select)
+		{
+			for(int i = 0; i < count; i++)
+				if(elements[i].Marked == mark) elements[i].Selected = select;
+		}
+
+		private static void SelectElementsByGroup(SelectableElement[] elements, int count, int groupmask)
+		{
+			for(int i = 0; i < count; i++)
+				elements[i].SelectByGroup(groupmask);
+		}
+
+		private static void AddSelectedToGroup<T>(LinkedList<T> selection, int groupmask) where T : SelectableElement
+		{
+			foreach(T element in selection) element.AddToGroup(groupmask);
 		}
 
 		/// <summary>This clears all selected items</summary>
@@ -1249,114 +1187,71 @@ namespace CodeImp.DoomBuilder.Map
 		/// <summary>This clears selected vertices.</summary>
 		public void ClearSelectedVertices()
 		{
-			sel_vertices.Clear();
-			foreach(Vertex v in vertices) v.Selected = false;
+			ClearSelectedElements(sel_vertices);
 		}
 
 		/// <summary>This clears selected things.</summary>
 		public void ClearSelectedThings()
 		{
-			sel_things.Clear();
-			foreach(Thing t in things) t.Selected = false;
+			ClearSelectedElements(sel_things);
 		}
 
 		/// <summary>This clears selected linedefs.</summary>
 		public void ClearSelectedLinedefs()
 		{
-			sel_linedefs.Clear();
-			foreach(Linedef l in linedefs) l.Selected = false;
+			ClearSelectedElements(sel_linedefs);
 		}
 
 		/// <summary>This clears selected sectors.</summary>
 		public void ClearSelectedSectors()
 		{
-			sel_sectors.Clear();
-			foreach(Sector s in sectors) s.Selected = false;
+			ClearSelectedElements(sel_sectors);
 		}
 
 		/// <summary>Returns a collection of vertices that match a selected state.</summary>
 		public ICollection<Vertex> GetSelectedVertices(bool selected)
 		{
-			if(selected)
-			{
-				return new List<Vertex>(sel_vertices);
-			}
-			else
-			{
-				List<Vertex> list = new List<Vertex>(numvertices - sel_vertices.Count);
-				foreach(Vertex v in vertices) if(!v.Selected) list.Add(v);
-				return list;
-			}
+			return GetSelectedElements(vertices, numvertices, sel_vertices, selected);
 		}
 
 		/// <summary>Returns a collection of things that match a selected state.</summary>
 		public ICollection<Thing> GetSelectedThings(bool selected)
 		{
-			if(selected)
-			{
-				return new List<Thing>(sel_things);
-			}
-			else
-			{
-				List<Thing> list = new List<Thing>(numthings - sel_things.Count);
-				foreach(Thing t in things) if(!t.Selected) list.Add(t);
-				return list;
-			}
+			return GetSelectedElements(things, numthings, sel_things, selected);
 		}
 
 		/// <summary>Returns a collection of linedefs that match a selected state.</summary>
 		public ICollection<Linedef> GetSelectedLinedefs(bool selected)
 		{
-			if(selected)
-			{
-				return new List<Linedef>(sel_linedefs);
-			}
-			else
-			{
-				List<Linedef> list = new List<Linedef>(numlinedefs - sel_linedefs.Count);
-				foreach(Linedef l in linedefs) if(!l.Selected) list.Add(l);
-				return list;
-			}
+			return GetSelectedElements(linedefs, numlinedefs, sel_linedefs, selected);
+		}
+
+		private static void AppendSidedefs(Linedef line, List<Sidedef> list)
+		{
+			if(line.Front != null) list.Add(line.Front);
+			if(line.Back != null) list.Add(line.Back);
 		}
 
 		/// <summary>Returns a collection of sidedefs that match a selected linedefs state.</summary>
 		public ICollection<Sidedef> GetSidedefsFromSelectedLinedefs(bool selected)
 		{
+			List<Sidedef> list = new List<Sidedef>(selected ? sel_linedefs.Count : numlinedefs - sel_linedefs.Count);
 			if(selected)
 			{
-				List<Sidedef> list = new List<Sidedef>(sel_linedefs.Count);
-				foreach(Linedef ld in sel_linedefs)
-				{
-					if(ld.Front != null) list.Add(ld.Front);
-					if(ld.Back != null) list.Add(ld.Back);
-				}
-				return list;
+				foreach(Linedef ld in sel_linedefs) AppendSidedefs(ld, list);
 			}
 			else
 			{
-				List<Sidedef> list = new List<Sidedef>(numlinedefs - sel_linedefs.Count);
-				foreach(Linedef ld in linedefs)
-				{
-					if(!ld.Selected && (ld.Front != null)) list.Add(ld.Front);
-					if(!ld.Selected && (ld.Back != null)) list.Add(ld.Back);
-				}
-				return list;
+				for(int i = 0; i < numlinedefs; i++)
+					if(!linedefs[i].Selected) AppendSidedefs(linedefs[i], list);
 			}
+			return list;
 		}
 
 		/// <summary>Returns a collection of sectors that match a selected state.</summary>
 		public ICollection<Sector> GetSelectedSectors(bool selected)
 		{
-			if(selected)
-			{
-				return new List<Sector>(sel_sectors);
-			}
-			else
-			{
-				List<Sector> list = new List<Sector>(numsectors - sel_sectors.Count);
-				foreach(Sector s in sectors) if(!s.Selected) list.Add(s);
-				return list;
-			}
+			return GetSelectedElements(sectors, numsectors, sel_sectors, selected);
 		}
 
 		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
@@ -1371,70 +1266,105 @@ namespace CodeImp.DoomBuilder.Map
 		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
 		public void SelectMarkedVertices(bool mark, bool select)
 		{
-			foreach(Vertex v in vertices) if(v.Marked == mark) v.Selected = select;
+			SelectMarkedElements(vertices, numvertices, mark, select);
 		}
 
 		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
 		public void SelectMarkedLinedefs(bool mark, bool select)
 		{
-			foreach(Linedef l in linedefs) if(l.Marked == mark) l.Selected = select;
+			SelectMarkedElements(linedefs, numlinedefs, mark, select);
 		}
 
 		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
 		public void SelectMarkedSectors(bool mark, bool select)
 		{
-			foreach(Sector s in sectors) if(s.Marked == mark) s.Selected = select;
+			SelectMarkedElements(sectors, numsectors, mark, select);
 		}
 
 		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
 		public void SelectMarkedThings(bool mark, bool select)
 		{
-			foreach(Thing t in things) if(t.Marked == mark) t.Selected = select;
+			SelectMarkedElements(things, numthings, mark, select);
 		}
 
 		/// <summary>This selects geometry by selection group index.</summary>
 		public void SelectVerticesByGroup(int groupmask)
 		{
-			foreach(SelectableElement e in vertices) e.SelectByGroup(groupmask);
+			SelectElementsByGroup(vertices, numvertices, groupmask);
 		}
 
 		/// <summary>This selects geometry by selection group index.</summary>
 		public void SelectLinedefsByGroup(int groupmask)
 		{
-			foreach(SelectableElement e in linedefs) e.SelectByGroup(groupmask);
+			SelectElementsByGroup(linedefs, numlinedefs, groupmask);
 		}
 
 		/// <summary>This selects geometry by selection group index.</summary>
 		public void SelectSectorsByGroup(int groupmask)
 		{
-			foreach(SelectableElement e in sectors) e.SelectByGroup(groupmask);
+			SelectElementsByGroup(sectors, numsectors, groupmask);
 		}
 
 		/// <summary>This selects geometry by selection group index.</summary>
 		public void SelectThingsByGroup(int groupmask)
 		{
-			foreach(SelectableElement e in things) e.SelectByGroup(groupmask);
+			SelectElementsByGroup(things, numthings, groupmask);
 		}
 
 		/// <summary>This adds the current selection to the specified selection group.</summary>
 		public void AddSelectionToGroup(int groupmask)
 		{
-			foreach(SelectableElement e in vertices)
-				if(e.Selected) e.AddToGroup(groupmask);
-			
-			foreach(SelectableElement e in linedefs)
-				if(e.Selected) e.AddToGroup(groupmask);
-			
-			foreach(SelectableElement e in sectors)
-				if(e.Selected) e.AddToGroup(groupmask);
-			
-			foreach(SelectableElement e in things)
-				if(e.Selected) e.AddToGroup(groupmask);
+			AddSelectedToGroup(sel_vertices, groupmask);
+			AddSelectedToGroup(sel_linedefs, groupmask);
+			AddSelectedToGroup(sel_sectors, groupmask);
+			AddSelectedToGroup(sel_things, groupmask);
 		}
 		
 		#endregion
 
 		#region ================== Marking
+
+		// Marking is independent of selection (sidedefs are markable but not selectable).
+		private static void SetMarks(MapElement[] elements, int count, bool mark)
+		{
+			for(int i = 0; i < count; i++) elements[i].Marked = mark;
+		}
+
+		private static void InvertMarks(MapElement[] elements, int count)
+		{
+			for(int i = 0; i < count; i++) elements[i].Marked = !elements[i].Marked;
+		}
+
+		private static List<T> GetMarkedElements<T>(T[] elements, int count, bool mark) where T : MapElement
+		{
+			List<T> list = new List<T>(count >> 1);
+			for(int i = 0; i < count; i++)
+				if(elements[i].Marked == mark) list.Add(elements[i]);
+			return list;
+		}
+
+		private static bool HasMarkedElements(MapElement[] elements, int count, bool mark)
+		{
+			for(int i = 0; i < count; i++)
+				if(elements[i].Marked == mark) return true;
+			return false;
+		}
+
+		internal bool HasMarkedGeometry(bool mark)
+		{
+			return HasMarkedElements(things, numthings, mark)
+				|| HasMarkedElements(vertices, numvertices, mark)
+				|| HasMarkedElements(linedefs, numlinedefs, mark)
+				|| HasMarkedElements(sidedefs, numsidedefs, mark)
+				|| HasMarkedElements(sectors, numsectors, mark);
+		}
+
+		// The public MarkSelected methods historically ignore their 'selected'
+		// argument and mark only the current selection. Keep that behavior.
+		private static void SetSelectedMarks<T>(LinkedList<T> selection, bool mark) where T : SelectableElement
+		{
+			foreach(T element in selection) element.Marked = mark;
+		}
 
 		/// <summary>This clears all marks on all elements.</summary>
 		public void ClearAllMarks(bool mark)
@@ -1449,31 +1379,31 @@ namespace CodeImp.DoomBuilder.Map
 		/// <summary>This clears all marks on all vertices.</summary>
 		public void ClearMarkedVertices(bool mark)
 		{
-			foreach(Vertex v in vertices) v.Marked = mark;
+			SetMarks(vertices, numvertices, mark);
 		}
 
 		/// <summary>This clears all marks on all things.</summary>
 		public void ClearMarkedThings(bool mark)
 		{
-			foreach(Thing t in things) t.Marked = mark;
+			SetMarks(things, numthings, mark);
 		}
 
 		/// <summary>This clears all marks on all linedefs.</summary>
 		public void ClearMarkedLinedefs(bool mark)
 		{
-			foreach(Linedef l in linedefs) l.Marked = mark;
+			SetMarks(linedefs, numlinedefs, mark);
 		}
 
 		/// <summary>This clears all marks on all sidedefs.</summary>
 		public void ClearMarkedSidedefs(bool mark)
 		{
-			foreach(Sidedef s in sidedefs) s.Marked = mark;
+			SetMarks(sidedefs, numsidedefs, mark);
 		}
 
 		/// <summary>This clears all marks on all sectors.</summary>
 		public void ClearMarkedSectors(bool mark)
 		{
-			foreach(Sector s in sectors) s.Marked = mark;
+			SetMarks(sectors, numsectors, mark);
 		}
 
 		/// <summary>This inverts all marks on all elements.</summary>
@@ -1489,95 +1419,85 @@ namespace CodeImp.DoomBuilder.Map
 		/// <summary>This inverts all marks on all vertices.</summary>
 		public void InvertMarkedVertices()
 		{
-			foreach(Vertex v in vertices) v.Marked = !v.Marked;
+			InvertMarks(vertices, numvertices);
 		}
 
 		/// <summary>This inverts all marks on all things.</summary>
 		public void InvertMarkedThings()
 		{
-			foreach(Thing t in things) t.Marked = !t.Marked;
+			InvertMarks(things, numthings);
 		}
 
 		/// <summary>This inverts all marks on all linedefs.</summary>
 		public void InvertMarkedLinedefs()
 		{
-			foreach(Linedef l in linedefs) l.Marked = !l.Marked;
+			InvertMarks(linedefs, numlinedefs);
 		}
 
 		/// <summary>This inverts all marks on all sidedefs.</summary>
 		public void InvertMarkedSidedefs()
 		{
-			foreach(Sidedef s in sidedefs) s.Marked = !s.Marked;
+			InvertMarks(sidedefs, numsidedefs);
 		}
 
 		/// <summary>This inverts all marks on all sectors.</summary>
 		public void InvertMarkedSectors()
 		{
-			foreach(Sector s in sectors) s.Marked = !s.Marked;
+			InvertMarks(sectors, numsectors);
 		}
 
 		/// <summary>Returns a collection of vertices that match a marked state.</summary>
 		public List<Vertex> GetMarkedVertices(bool mark)
 		{
-			List<Vertex> list = new List<Vertex>(numvertices >> 1);
-			foreach(Vertex v in vertices) if(v.Marked == mark) list.Add(v);
-			return list;
+			return GetMarkedElements(vertices, numvertices, mark);
 		}
 
 		/// <summary>Returns a collection of things that match a marked state.</summary>
 		public List<Thing> GetMarkedThings(bool mark)
 		{
-			List<Thing> list = new List<Thing>(numthings >> 1);
-			foreach(Thing t in things) if(t.Marked == mark) list.Add(t);
-			return list;
+			return GetMarkedElements(things, numthings, mark);
 		}
 
 		/// <summary>Returns a collection of linedefs that match a marked state.</summary>
 		public List<Linedef> GetMarkedLinedefs(bool mark)
 		{
-			List<Linedef> list = new List<Linedef>(numlinedefs >> 1);
-			foreach(Linedef l in linedefs) if(l.Marked == mark) list.Add(l);
-			return list;
+			return GetMarkedElements(linedefs, numlinedefs, mark);
 		}
 
 		/// <summary>Returns a collection of sidedefs that match a marked state.</summary>
 		public List<Sidedef> GetMarkedSidedefs(bool mark)
 		{
-			List<Sidedef> list = new List<Sidedef>(numsidedefs >> 1);
-			foreach(Sidedef s in sidedefs) if(s.Marked == mark) list.Add(s);
-			return list;
+			return GetMarkedElements(sidedefs, numsidedefs, mark);
 		}
 
 		/// <summary>Returns a collection of sectors that match a marked state.</summary>
 		public List<Sector> GetMarkedSectors(bool mark)
 		{
-			List<Sector> list = new List<Sector>(numsectors >> 1);
-			foreach(Sector s in sectors) if(s.Marked == mark) list.Add(s);
-			return list;
+			return GetMarkedElements(sectors, numsectors, mark);
 		}
 
 		/// <summary>This marks vertices based on selected vertices.</summary>
 		public void MarkSelectedVertices(bool selected, bool mark)
 		{
-			foreach(Vertex v in sel_vertices) v.Marked = mark;
+			SetSelectedMarks(sel_vertices, mark);
 		}
 
 		/// <summary>This marks linedefs based on selected linedefs.</summary>
 		public void MarkSelectedLinedefs(bool selected, bool mark)
 		{
-			foreach(Linedef l in sel_linedefs) l.Marked = mark;
+			SetSelectedMarks(sel_linedefs, mark);
 		}
 
 		/// <summary>This marks sectors based on selected sectors.</summary>
 		public void MarkSelectedSectors(bool selected, bool mark)
 		{
-			foreach(Sector s in sel_sectors) s.Marked = mark;
+			SetSelectedMarks(sel_sectors, mark);
 		}
 
 		/// <summary>This marks things based on selected things.</summary>
 		public void MarkSelectedThings(bool selected, bool mark)
 		{
-			foreach(Thing t in sel_things) t.Marked = mark;
+			SetSelectedMarks(sel_things, mark);
 		}
 
 		/// <summary>
@@ -1585,8 +1505,9 @@ namespace CodeImp.DoomBuilder.Map
 		/// </summary>
 		public void MarkSidedefsFromLinedefs(bool matchmark, bool setmark)
 		{
-			foreach(Linedef l in linedefs)
+			for(int i = 0; i < numlinedefs; i++)
 			{
+				Linedef l = linedefs[i];
 				if(l.Marked == matchmark)
 				{
 					if(l.Front != null) l.Front.Marked = setmark;
@@ -1600,48 +1521,26 @@ namespace CodeImp.DoomBuilder.Map
 		/// </summary>
 		public void MarkSidedefsFromSectors(bool matchmark, bool setmark)
 		{
-			foreach(Sidedef sd in sidedefs)
+			for(int i = 0; i < numsidedefs; i++)
 			{
+				Sidedef sd = sidedefs[i];
 				if(sd.Sector.Marked == matchmark) sd.Marked = setmark;
 			}
 		}
 
-		/// <summary>
-		/// Returns a collection of vertices that match a marked state on the linedefs.
-		/// </summary>
-		public ICollection<Vertex> GetVerticesFromLinesMarks(bool mark)
+		private List<Vertex> GetVerticesFromLinesMarks(bool mark, bool requireall)
 		{
 			List<Vertex> list = new List<Vertex>(numvertices >> 1);
-			foreach(Vertex v in vertices)
+			for(int i = 0; i < numvertices; i++)
 			{
+				Vertex v = vertices[i];
+				// With no attached lines, "all" is true and "any" is false.
+				bool qualified = requireall;
 				foreach(Linedef l in v.Linedefs)
 				{
-					if(l.Marked == mark)
+					if(requireall ? l.Marked != mark : l.Marked == mark)
 					{
-						list.Add(v);
-						break;
-					}
-				}
-			}
-			return list;
-		}
-
-		/// <summary>
-		/// Returns a collection of vertices that match a marked state on the linedefs.
-		/// The difference with GetVerticesFromLinesMarks is that in this method
-		/// ALL linedefs of a vertex must match the specified marked state.
-		/// </summary>
-		public ICollection<Vertex> GetVerticesFromAllLinesMarks(bool mark)
-		{
-			List<Vertex> list = new List<Vertex>(numvertices >> 1);
-			foreach(Vertex v in vertices)
-			{
-				bool qualified = true;
-				foreach(Linedef l in v.Linedefs)
-				{
-					if(l.Marked != mark)
-					{
-						qualified = false;
+						qualified = !requireall;
 						break;
 					}
 				}
@@ -1653,11 +1552,30 @@ namespace CodeImp.DoomBuilder.Map
 		/// <summary>
 		/// Returns a collection of vertices that match a marked state on the linedefs.
 		/// </summary>
+		public ICollection<Vertex> GetVerticesFromLinesMarks(bool mark)
+		{
+			return GetVerticesFromLinesMarks(mark, false);
+		}
+
+		/// <summary>
+		/// Returns a collection of vertices that match a marked state on the linedefs.
+		/// The difference with GetVerticesFromLinesMarks is that in this method
+		/// ALL linedefs of a vertex must match the specified marked state.
+		/// </summary>
+		public ICollection<Vertex> GetVerticesFromAllLinesMarks(bool mark)
+		{
+			return GetVerticesFromLinesMarks(mark, true);
+		}
+
+		/// <summary>
+		/// Returns a collection of vertices that match a marked state on the linedefs.
+		/// </summary>
 		public ICollection<Vertex> GetVerticesFromSectorsMarks(bool mark)
 		{
 			List<Vertex> list = new List<Vertex>(numvertices >> 1);
-			foreach(Vertex v in vertices)
+			for(int i = 0; i < numvertices; i++)
 			{
+				Vertex v = vertices[i];
 				foreach(Linedef l in v.Linedefs)
 				{
 					if(((l.Front != null) && (l.Front.Sector.Marked == mark)) ||
@@ -1669,6 +1587,25 @@ namespace CodeImp.DoomBuilder.Map
 				}
 			}
 			return list;
+		}
+
+		// A sector is inferred from lines only if all lines referencing it are selected.
+		// Lineless Enhanced donors must be selected directly, not inferred from lines.
+		private void MarkSectorsFromSelectedLinedefs(bool mark)
+		{
+			ClearMarkedSectors(mark);
+			for(int i = 0; i < numsectors; i++)
+				if(sectors[i].HasVirtualFlat) sectors[i].Marked = !mark;
+
+			for(int i = 0; i < numlinedefs; i++)
+			{
+				Linedef line = linedefs[i];
+				if(!line.Selected)
+				{
+					if(line.Front != null) line.Front.Sector.Marked = !mark;
+					if(line.Back != null) line.Back.Sector.Marked = !mark;
+				}
+			}
 		}
 
 		/// <summary>
@@ -1705,16 +1642,7 @@ namespace CodeImp.DoomBuilder.Map
 			// sectors, because this clears the sector marks!)
 			if(sectorsfromlinedefs)
 			{
-				General.Map.Map.ClearMarkedSectors(mark);
-                foreach(Sector s in General.Map.Map.Sectors) if(s.HasVirtualFlat) s.Marked = !mark;
-                foreach(Linedef l in General.Map.Map.Linedefs)
-				{
-					if(!l.Selected)
-					{
-						if(l.Front != null) l.Front.Sector.Marked = !mark;
-						if(l.Back != null) l.Back.Sector.Marked = !mark;
-					}
-				}
+				General.Map.Map.MarkSectorsFromSelectedLinedefs(mark);
 			}
 			
 			// Direct sectors

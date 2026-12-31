@@ -1470,6 +1470,11 @@ namespace CodeImp.DoomBuilder
 		// This returns an element from a collection by index
 		public static T GetByIndex<T>(ICollection<T> collection, int index)
 		{
+			// Map selection snapshots are lists. Use direct indexing when available
+			// and preserve the original enumerator path for other or invalid indexes.
+			IList<T> list = collection as IList<T>;
+			if((list != null) && (index >= 0) && (index < list.Count)) return list[index];
+
 			IEnumerator<T> e = collection.GetEnumerator();
 			for(int i = -1; i < index; i++) e.MoveNext();
 			return e.Current;
