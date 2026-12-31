@@ -71,13 +71,37 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int stepprogress = 0;
 			
 			Thing[] things = new List<Thing>(General.Map.Map.Things).ToArray();
+			NearestLinedefIndex nearest = null;
+			ICollection<Linedef> lines = General.Map.Map.Linedefs;
+
+			// Small or lightly populated maps do not need an index.
+			const int minimumthings = 16;
+			if(lines.Count >= 128 && things.Length >= minimumthings)
+			{
+				int eligible = 0;
+				try
+				{
+					foreach(Thing t in things)
+					{
+						Thread.Sleep(0);
+						if(General.Map.Data.GetThingInfo(t.Type).ErrorCheck >= ThingTypeInfo.THING_ERROR_INSIDE &&
+						   ++eligible >= minimumthings)
+						{
+							nearest = new NearestLinedefIndex(lines);
+							break;
+						}
+					}
+				}
+				catch(ThreadInterruptedException) { return; }
+			}
+
 			const int batchsize = 512;
 			for(int offset = 0; offset < things.Length; offset += batchsize)
 			{
 				int first = offset;
 				int count = Math.Min(batchsize, things.Length - first);
 				int[] found = new int[count];
-				if(!ComputeBatch(found, count, delegate(int i) { return CheckThing(things[first + i], blockmap); })) return;
+				if(!ComputeBatch(found, count, delegate(int i) { return CheckThing(things[first + i], blockmap, nearest); })) return;
 				for(int i = 0; i < count; i++)
 				{
 					if(found[i] == 1) SubmitResult(new ResultStuckedThing(things[first + i]));
@@ -93,7 +117,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 
-		private int CheckThing(Thing t, BlockMap<BlockEntry> blockmap)
+		private int CheckThing(Thing t, BlockMap<BlockEntry> blockmap, NearestLinedefIndex nearest)
 		{
 			ThingTypeInfo info = General.Map.Data.GetThingInfo(t.Type);
 
@@ -142,7 +166,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			{
 				// Get the nearest line to see if the thing is outside the map
 				bool outside = false;
-				Linedef l = General.Map.Map.NearestLinedef(t.Position);
+				Linedef l = nearest != null ? nearest.Find(t.Position) : General.Map.Map.NearestLinedef(t.Position);
+				if(l == null) return 2; // No usable linedef: the thing is outside the map.
 				if(l.SideOfLine(t.Position) <= 0)
 				{
 					outside = (l.Front == null);

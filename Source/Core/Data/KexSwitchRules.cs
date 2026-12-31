@@ -38,22 +38,27 @@ namespace CodeImp.DoomBuilder.Data
 		// Merges texture name lists, the first list being the stock (IWAD) textures
 		public static List<string> Merge(List<List<string>> sources)
 		{
-			List<string> merged = new List<string>();
-			bool first = true;
-			foreach(List<string> source in sources)
-			{
-				if(first)
-				{
-					merged.AddRange(source);
-					first = false;
-					continue;
-				}
+			if(sources.Count == 0) return new List<string>();
+			if(sources.Count == 1) return new List<string>(sources[0]);
 
-				HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-				foreach(string name in source) used.Add(name);
-				merged.RemoveAll(delegate(string existing) { return used.Contains(existing); });
-				merged.AddRange(source);
+			// Visit WADs backwards. A name from a later source shadows every
+			// occurrence in earlier sources, but duplicates within one source
+			// must remain in their original order for switch index calculations.
+			List<string> merged = new List<string>();
+			List<string> last = sources[sources.Count - 1];
+			HashSet<string> laternames = new HashSet<string>(last, StringComparer.OrdinalIgnoreCase);
+			for(int i = sources.Count - 2; i >= 0; i--)
+			{
+				List<string> source = sources[i];
+				for(int j = source.Count - 1; j >= 0; j--)
+					if(!laternames.Contains(source[j])) merged.Add(source[j]);
+
+				// Only mark this source's names after processing the whole list.
+				if(i > 0)
+					foreach(string name in source) laternames.Add(name);
 			}
+			merged.Reverse();
+			merged.AddRange(last);
 			return merged;
 		}
 
@@ -71,6 +76,33 @@ namespace CodeImp.DoomBuilder.Data
 			for(int i = merged.Count - 1; i >= 0; i--)
 				if(string.Equals(merged[i], name, StringComparison.OrdinalIgnoreCase)) return i;
 			return -1;
+		}
+
+		// For multiple lookups into an unchanged merged texture list, build
+		// an index once. Overwriting a key preserves FindIndex's last-name rule.
+		public sealed class TextureLookup
+		{
+			private readonly Dictionary<string, int> indices;
+			private readonly int nullindex;
+
+			public TextureLookup(List<string> merged)
+			{
+				indices = new Dictionary<string, int>(merged.Count, StringComparer.OrdinalIgnoreCase);
+				nullindex = -1;
+				for(int i = 0; i < merged.Count; i++)
+				{
+					string name = merged[i];
+					if(name == null) nullindex = i;
+					else indices[name] = i;
+				}
+			}
+
+			public int FindIndex(string name)
+			{
+				if(name == null) return nullindex;
+				int index;
+				return indices.TryGetValue(name, out index) ? index : -1;
+			}
 		}
 
 		#endregion
@@ -153,6 +185,7 @@ namespace CodeImp.DoomBuilder.Data
 			}
 
 			// Check that every stock switch pair is still a pair
+			TextureLookup lookup = new TextureLookup(merged);
 			int bad = 0;
 			string firstbad = null;
 			for(int i = stockanchor; i + 1 < stock.Count; i += 2)
@@ -160,8 +193,8 @@ namespace CodeImp.DoomBuilder.Data
 				if(!stock[i].StartsWith(ANCHOR_PREFIX, StringComparison.Ordinal) ||
 				   !stock[i + 1].StartsWith(ANCHOR_PREFIX, StringComparison.Ordinal)) break;
 
-				int ia = FindIndex(merged, stock[i]);
-				int ib = FindIndex(merged, stock[i + 1]);
+				int ia = lookup.FindIndex(stock[i]);
+				int ib = lookup.FindIndex(stock[i + 1]);
 				if((ia < 0) || (ib < 0)) continue;
 
 				int p = Partner(ia, s);

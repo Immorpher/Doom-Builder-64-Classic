@@ -57,13 +57,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			int progress = 0;
 			int stepprogress = 0;
 
-			// Only for Doom 64 maps
-
 			// The texture list as the game will build it
 			List<string> merged = General.Map.Data.GetKexTextureOrder();
 			if(merged == null) { SkipProgress(); return; }
 			int anchor = KexSwitchRules.FindAnchor(merged);
 			if(anchor < 0) { SkipProgress(); return; }	// Reported when the resources are loaded
+
+			KexSwitchRules.TextureLookup lookup = null;
 
 			foreach(Linedef l in General.Map.Map.Linedefs)
 			{
@@ -78,7 +78,8 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 					if((name != null) && (name.Length > 0) && (name[0] != '-'))
 					{
-						int index = KexSwitchRules.FindIndex(merged, name);
+						if(lookup == null) lookup = new KexSwitchRules.TextureLookup(merged);
+						int index = lookup.FindIndex(name);
 						if(index >= 0) CheckSwitch(l, name, index, merged, anchor);
 					}
 				}

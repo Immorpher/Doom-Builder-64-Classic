@@ -459,7 +459,7 @@ namespace CodeImp.DoomBuilder.Data
 		
 		#region ================== KEX Doom 64 switch textures
 
-		// Returns the texture names of each WAD resource in load order (the first one is the stock IWAD, if any)
+		// Returns WAD texture names in load order, moving the first IWAD to the front when present.
 		private List<List<string>> GetKexTextureSources(out List<string> stock)
 		{
 			List<List<string>> sources = new List<List<string>>();
@@ -471,6 +471,11 @@ namespace CodeImp.DoomBuilder.Data
 				List<string> names = wr.GetTextureNamesInOrder();
 				if((stock == null) && wr.IsIWAD) stock = names;
 				sources.Add(names);
+			}
+			if(stock != null)
+			{
+				sources.Remove(stock);
+				sources.Insert(0, stock);
 			}
 			return sources;
 		}
@@ -486,9 +491,6 @@ namespace CodeImp.DoomBuilder.Data
 			List<List<string>> sources = GetKexTextureSources(out stock);
 			if(stock == null) return null;
 
-			// The IWAD must be merged first
-			sources.Remove(stock);
-			sources.Insert(0, stock);
 			return KexSwitchRules.Merge(sources);
 		}
 
@@ -502,9 +504,6 @@ namespace CodeImp.DoomBuilder.Data
 				List<string> stock;
 				List<List<string>> sources = GetKexTextureSources(out stock);
 				if(stock == null) return;
-				sources.Remove(stock);
-				sources.Insert(0, stock);
-
 				foreach(string message in KexSwitchRules.CheckStockSwitches(stock, KexSwitchRules.Merge(sources)))
 					General.ErrorLogger.Add(ErrorType.Warning, message);
 			}
