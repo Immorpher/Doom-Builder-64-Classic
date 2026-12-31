@@ -167,61 +167,75 @@ namespace CodeImp.DoomBuilder.IO
 
 		#region ================== Extract
 
-		// This copies the data of a lump to a file on disk
+		// This copies the data of a lump to a file on disk.
 		public static void ExtractLump(Lump lump, string filename)
 		{
-			byte[] data = lump.Stream.ReadAllBytes();
-			File.WriteAllBytes(filename, data);
+			using(FileStream output = File.Create(filename))
+				lump.CopyTo(output, new byte[Lump.COPY_BUFFER_SIZE]);
 		}
 
 		#endregion
 
 		#region ================== Write
 
-		// This builds a WAD file in memory from all the lumps of the given WAD.
-		// The WAD type is the type as it will be written in the header.
-		public static byte[] Serialize(WAD source, string type)
+		// A lump to write: either a range of an existing stream or new data.
+		// Keep original directory names as raw bytes, including unusual names.
+		private sealed class LumpData
 		{
-			MemoryStream ms = new MemoryStream();
-			BinaryWriter writer = new BinaryWriter(ms, WAD.ENCODING);
-			List<Lump> lumps = source.Lumps;
-			int[] offsets = new int[lumps.Count];
+			internal readonly byte[] Name;
+			internal readonly int Length;
+			private readonly Stream source;
+			private readonly int offset;
+			private readonly byte[] data;
 
-			// Header (table offset is written later)
-			writer.Write(WAD.ENCODING.GetBytes(type));
-			writer.Write(lumps.Count);
-			writer.Write((int)0);
-
-			// Lump data
-			for(int i = 0; i < lumps.Count; i++)
+			internal LumpData(byte[] name, Stream source, int offset, int length)
 			{
-				Align(ms, writer);
-				offsets[i] = (int)ms.Position;
-				if(lumps[i].Length > 0) writer.Write(lumps[i].Stream.ReadAllBytes());
+				Name = name;
+				Length = length;
+				this.source = source;
+				this.offset = offset;
 			}
 
-			// Lump table
-			Align(ms, writer);
-			int tableoffset = (int)ms.Position;
-			for(int i = 0; i < lumps.Count; i++)
+			internal LumpData(byte[] name, byte[] data)
 			{
-				writer.Write(offsets[i]);
-				writer.Write(lumps[i].Length);
-				writer.Write(lumps[i].FixedName, 0, 8);
+				Name = name;
+				Length = data.Length;
+				this.data = data;
 			}
 
-			// Write the table offset in the header
-			ms.Seek(8, SeekOrigin.Begin);
-			writer.Write(tableoffset);
-			writer.Flush();
+			internal string ReadWadType()
+			{
+				if(Length < 4) return "";
+				byte[] bytes = data ?? ReadBytes(source, offset, 4);
+				return bytes.Length < 4 ? "" : WAD.ENCODING.GetString(bytes, 0, 4);
+			}
 
-			return ms.ToArray();
+			internal void WriteTo(Stream destination, byte[] buffer)
+			{
+				if(Length == 0) return;
+				if(data != null) destination.Write(data, 0, Length);
+				else
+				{
+					source.Seek(offset, SeekOrigin.Begin);
+					Lump.CopyBytes(source, destination, Length, buffer);
+				}
+			}
 		}
 
-		// This writes zeros until the position is aligned
-		private static void Align(MemoryStream ms, BinaryWriter writer)
+		// This builds a WAD file in memory from all the lumps of the given WAD.
+		// Allocate the final byte array once, rather than growing and copying it.
+		public static byte[] Serialize(WAD source, string type)
 		{
-			while((ms.Position % ALIGNMENT) != 0) writer.Write((byte)0);
+			List<LumpData> lumps = new List<LumpData>(source.Lumps.Count);
+			foreach(Lump lump in source.Lumps)
+				lumps.Add(new LumpData(lump.FixedName, lump.Stream, 0, lump.Length));
+
+			int tableoffset;
+			int[] offsets = GetOffsets(lumps, out tableoffset);
+			byte[] data = new byte[checked(tableoffset + lumps.Count * ENTRY_SIZE)];
+			using(MemoryStream ms = new MemoryStream(data, true))
+				WriteWad(ms, type, lumps, offsets, tableoffset);
+			return data;
 		}
 
 		// This writes a nested map WAD (as the data of a lump) into the WAD file 'targetfile'.
@@ -241,90 +255,42 @@ namespace CodeImp.DoomBuilder.IO
 			string tempfile = targetfile + ".nestedtmp";
 			long longold = Lump.MakeLongName(oldname);
 
-			// No existing file?
-			if(!File.Exists(targetfile) || (new FileInfo(targetfile).Length < HEADER_SIZE))
+			using(FileStream source = OpenExistingWad(targetfile))
 			{
-				// Create a brand new WAD with just this lump
-				SetType(nestedwad, defaulttype);
-				List<byte[]> newnames = new List<byte[]>();
-				List<byte[]> newdata = new List<byte[]>();
-				newnames.Add(Lump.MakeFixedName(newname, WAD.ENCODING));
-				newdata.Add(nestedwad);
-				WriteWadFile(tempfile, WAD.TYPE_PWAD, newnames, newdata);
-				if(File.Exists(targetfile)) File.Delete(targetfile);
-				File.Move(tempfile, targetfile);
-				return;
-			}
+				string sourcetype = WAD.TYPE_PWAD;
+				List<LumpData> lumps = source == null ? new List<LumpData>() : ReadDirectory(source, out sourcetype);
 
-			string sourcetype;
-			List<byte[]> names = new List<byte[]>();
-			List<byte[]> datas = new List<byte[]>();
-
-			// Read the entire existing WAD
-			using(FileStream fs = new FileStream(targetfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-			{
-				BinaryReader reader = new BinaryReader(fs, WAD.ENCODING);
-				sourcetype = WAD.ENCODING.GetString(reader.ReadBytes(4));
-				int numlumps = reader.ReadInt32();
-				int tableoffset = reader.ReadInt32();
-				if((sourcetype != WAD.TYPE_IWAD) && (sourcetype != WAD.TYPE_PWAD)) throw new IOException("The target file is not a valid WAD file.");
-				if((numlumps < 0) || (tableoffset < HEADER_SIZE) || (((long)tableoffset + ((long)numlumps * ENTRY_SIZE)) > fs.Length))
-					throw new IOException("The target file has an invalid lump table.");
-
-				// Read the lump table
-				int[] offsets = new int[numlumps];
-				int[] lengths = new int[numlumps];
-				fs.Seek(tableoffset, SeekOrigin.Begin);
-				for(int i = 0; i < numlumps; i++)
-				{
-					offsets[i] = reader.ReadInt32();
-					lengths[i] = reader.ReadInt32();
-					names.Add(reader.ReadBytes(8));
-				}
-
-				// Find the lump to replace
+				// Find the first lump to replace.
 				int replaceindex = -1;
-				for(int i = 0; i < numlumps; i++)
+				for(int i = 0; i < lumps.Count; i++)
 				{
-					if(Lump.MakeLongName(Lump.MakeNormalName(names[i], WAD.ENCODING)) == longold)
+					if(Lump.MakeLongName(Lump.MakeNormalName(lumps[i].Name, WAD.ENCODING)) == longold)
 					{
 						replaceindex = i;
 						break;
 					}
 				}
 
-				// Read all the lump data
-				for(int i = 0; i < numlumps; i++)
+				string nestedtype = defaulttype;
+				if(replaceindex >= 0)
 				{
-					if(i == replaceindex)
-					{
-						// Check that the existing lump really is a nested WAD, and keep its type
-						byte[] existing = ReadBytes(fs, offsets[i], lengths[i]);
-						string existingtype = (existing.Length >= 4) ? WAD.ENCODING.GetString(existing, 0, 4) : "";
-						if((existingtype != WAD.TYPE_IWAD) && (existingtype != WAD.TYPE_PWAD))
-							throw new IOException("The target file already has a lump named " + oldname + " which is not a nested map WAD.");
-						SetType(nestedwad, existingtype);
-						datas.Add(nestedwad);
-						names[i] = Lump.MakeFixedName(newname, WAD.ENCODING);
-					}
-					else
-					{
-						datas.Add(ReadBytes(fs, offsets[i], lengths[i]));
-					}
+					// Only the four type bytes are needed from the old map.
+					nestedtype = lumps[replaceindex].ReadWadType();
+					if((nestedtype != WAD.TYPE_IWAD) && (nestedtype != WAD.TYPE_PWAD))
+						throw new IOException("The target file already has a lump named " + oldname + " which is not a nested map WAD.");
 				}
 
-				// Not found? Then add it at the end
-				if(replaceindex == -1)
-				{
-					SetType(nestedwad, defaulttype);
-					names.Add(Lump.MakeFixedName(newname, WAD.ENCODING));
-					datas.Add(nestedwad);
-				}
+				SetType(nestedwad, nestedtype);
+				LumpData replacement = new LumpData(Lump.MakeFixedName(newname, WAD.ENCODING), nestedwad);
+				if(replaceindex >= 0) lumps[replaceindex] = replacement;
+				else lumps.Add(replacement);
+
+				// Copy unchanged lumps directly from the old file into the new one.
+				WriteWadFile(tempfile, sourcetype, lumps);
 			}
 
-			// Write the new WAD next to the old one, then swap them
-			WriteWadFile(tempfile, sourcetype, names, datas);
-			File.Delete(targetfile);
+			// Close the source before the existing file-swap operation.
+			if(File.Exists(targetfile)) File.Delete(targetfile);
 			File.Move(tempfile, targetfile);
 		}
 
@@ -377,72 +343,79 @@ namespace CodeImp.DoomBuilder.IO
 			if((lumps == null) || (lumps.Count == 0)) return;
 
 			string tempfile = targetfile + ".lumptmp";
-			string sourcetype = WAD.TYPE_PWAD;
-			List<byte[]> names = new List<byte[]>();
-			List<byte[]> datas = new List<byte[]>();
-
-			// Read the entire existing WAD, when there is one
-			if(File.Exists(targetfile) && (new FileInfo(targetfile).Length >= HEADER_SIZE))
+			using(FileStream source = OpenExistingWad(targetfile))
 			{
-				using(FileStream fs = new FileStream(targetfile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-				{
-					BinaryReader reader = new BinaryReader(fs, WAD.ENCODING);
-					sourcetype = WAD.ENCODING.GetString(reader.ReadBytes(4));
-					int numlumps = reader.ReadInt32();
-					int tableoffset = reader.ReadInt32();
-					if((sourcetype != WAD.TYPE_IWAD) && (sourcetype != WAD.TYPE_PWAD)) throw new IOException("The target file is not a valid WAD file.");
-					if((numlumps < 0) || (tableoffset < HEADER_SIZE) || (((long)tableoffset + ((long)numlumps * ENTRY_SIZE)) > fs.Length))
-						throw new IOException("The target file has an invalid lump table.");
+				string sourcetype = WAD.TYPE_PWAD;
+				List<LumpData> entries = source == null ? new List<LumpData>() : ReadDirectory(source, out sourcetype);
 
-					int[] offsets = new int[numlumps];
-					int[] lengths = new int[numlumps];
-					fs.Seek(tableoffset, SeekOrigin.Begin);
-					for(int i = 0; i < numlumps; i++)
+				// Apply changes in the original order, preserving duplicate-name rules.
+				foreach(KeyValuePair<string, byte[]> kv in lumps)
+				{
+					long longname = Lump.MakeLongName(kv.Key);
+					bool remove = (kv.Value == null) || (kv.Value.Length == 0);
+					bool replaced = false;
+
+					for(int i = entries.Count - 1; i >= 0; i--)
 					{
-						offsets[i] = reader.ReadInt32();
-						lengths[i] = reader.ReadInt32();
-						names.Add(reader.ReadBytes(8));
+						if(Lump.MakeLongName(Lump.MakeNormalName(entries[i].Name, WAD.ENCODING)) != longname) continue;
+
+						if(remove) entries.RemoveAt(i);
+						else
+						{
+							// Replace all occurrences in place, retaining their exact names.
+							entries[i] = new LumpData(entries[i].Name, kv.Value);
+							replaced = true;
+						}
 					}
-					for(int i = 0; i < numlumps; i++) datas.Add(ReadBytes(fs, offsets[i], lengths[i]));
+
+					if(!remove && !replaced)
+						entries.Add(new LumpData(Lump.MakeFixedName(kv.Key, WAD.ENCODING), kv.Value));
 				}
+
+				WriteWadFile(tempfile, sourcetype, entries);
 			}
 
-			// Apply the changes
-			foreach(KeyValuePair<string, byte[]> kv in lumps)
-			{
-				long longname = Lump.MakeLongName(kv.Key);
-				bool remove = (kv.Value == null) || (kv.Value.Length == 0);
-				bool replaced = false;
-
-				for(int i = names.Count - 1; i >= 0; i--)
-				{
-					if(Lump.MakeLongName(Lump.MakeNormalName(names[i], WAD.ENCODING)) != longname) continue;
-
-					if(remove)
-					{
-						names.RemoveAt(i);
-						datas.RemoveAt(i);
-					}
-					else
-					{
-						// Replace in place (all occurrences, so no stale duplicate can win)
-						datas[i] = kv.Value;
-						replaced = true;
-					}
-				}
-
-				// Add at the end when it did not exist
-				if(!remove && !replaced)
-				{
-					names.Add(Lump.MakeFixedName(kv.Key, WAD.ENCODING));
-					datas.Add(kv.Value);
-				}
-			}
-
-			// Write the new WAD next to the old one, then swap them
-			WriteWadFile(tempfile, sourcetype, names, datas);
 			if(File.Exists(targetfile)) File.Delete(targetfile);
 			File.Move(tempfile, targetfile);
+		}
+
+		// Both rewriting operations use the same directory reader. Null represents
+		// the old behavior of creating a new WAD for a missing or too-small file.
+		private static FileStream OpenExistingWad(string filename)
+		{
+			if(!File.Exists(filename) || new FileInfo(filename).Length < HEADER_SIZE) return null;
+			return new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+		}
+
+		private static List<LumpData> ReadDirectory(FileStream source, out string type)
+		{
+			BinaryReader reader = new BinaryReader(source, WAD.ENCODING);
+			type = WAD.ENCODING.GetString(reader.ReadBytes(4));
+			if((type != WAD.TYPE_IWAD) && (type != WAD.TYPE_PWAD))
+				throw new IOException("The target file is not a valid WAD file.");
+
+			int numlumps = reader.ReadInt32();
+			int tableoffset = reader.ReadInt32();
+			long filesize = source.Length;
+			if((numlumps < 0) || (tableoffset < HEADER_SIZE) || ((long)tableoffset + (long)numlumps * ENTRY_SIZE > filesize))
+				throw new IOException("The target file has an invalid lump table.");
+
+			List<LumpData> lumps = new List<LumpData>(numlumps);
+			source.Seek(tableoffset, SeekOrigin.Begin);
+			for(int i = 0; i < numlumps; i++)
+			{
+				int offset = reader.ReadInt32();
+				int length = reader.ReadInt32();
+				byte[] name = reader.ReadBytes(8);
+
+				// Zero-length markers need no readable data range. Invalid nonempty
+				// entries must not silently turn into empty lumps during a save.
+				if(name.Length != 8 || length < 0 || (length > 0 && (offset < 0 || (long)offset + length > filesize)))
+					throw new IOException("The target file has an invalid lump data range.");
+
+				lumps.Add(new LumpData(name, source, offset, length));
+			}
+			return lumps;
 		}
 
 		// This reads a block of bytes from a stream
@@ -468,42 +441,64 @@ namespace CodeImp.DoomBuilder.IO
 			for(int i = 0; i < 4; i++) wad[i] = t[i];
 		}
 
-		// This writes a WAD file with the given lump names (fixed 8 byte names) and data
-		private static void WriteWadFile(string filename, string type, List<byte[]> names, List<byte[]> datas)
+		// Compute the same four-byte alignment as the original nested WAD writer.
+		private static long AlignOffset(long offset)
 		{
-			using(FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None))
+			return (offset + ALIGNMENT - 1) & ~(long)(ALIGNMENT - 1);
+		}
+
+		private static int[] GetOffsets(List<LumpData> lumps, out int tableoffset)
+		{
+			int[] offsets = new int[lumps.Count];
+			long position = HEADER_SIZE;
+			for(int i = 0; i < lumps.Count; i++)
 			{
-				BinaryWriter writer = new BinaryWriter(fs, WAD.ENCODING);
-				int[] offsets = new int[names.Count];
-
-				// Header
-				writer.Write(WAD.ENCODING.GetBytes(type));
-				writer.Write(names.Count);
-				writer.Write((int)0);
-
-				// Lump data
-				for(int i = 0; i < names.Count; i++)
-				{
-					while((fs.Position % ALIGNMENT) != 0) writer.Write((byte)0);
-					offsets[i] = (int)fs.Position;
-					if(datas[i].Length > 0) writer.Write(datas[i]);
-				}
-
-				// Lump table
-				while((fs.Position % ALIGNMENT) != 0) writer.Write((byte)0);
-				int tableoffset = (int)fs.Position;
-				for(int i = 0; i < names.Count; i++)
-				{
-					writer.Write(offsets[i]);
-					writer.Write(datas[i].Length);
-					writer.Write(names[i], 0, 8);
-				}
-
-				// Table offset in header
-				fs.Seek(8, SeekOrigin.Begin);
-				writer.Write(tableoffset);
-				writer.Flush();
+				position = AlignOffset(position);
+				offsets[i] = checked((int)position);
+				position += lumps[i].Length;
 			}
+			tableoffset = checked((int)AlignOffset(position));
+			return offsets;
+		}
+
+		private static void WriteWadFile(string filename, string type, List<LumpData> lumps)
+		{
+			int tableoffset;
+			int[] offsets = GetOffsets(lumps, out tableoffset);
+			using(FileStream fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None))
+				WriteWad(fs, type, lumps, offsets, tableoffset);
+		}
+
+		// Common serializer for a nested map in memory and an outer WAD on disk.
+		private static void WriteWad(Stream output, string type, List<LumpData> lumps, int[] offsets, int tableoffset)
+		{
+			BinaryWriter writer = new BinaryWriter(output, WAD.ENCODING);
+			byte[] buffer = new byte[Lump.COPY_BUFFER_SIZE];
+
+			// Header. The final table offset is known before any data is written.
+			writer.Write(WAD.ENCODING.GetBytes(type));
+			writer.Write(lumps.Count);
+			writer.Write(tableoffset);
+
+			for(int i = 0; i < lumps.Count; i++)
+			{
+				Align(output, writer);
+				lumps[i].WriteTo(output, buffer);
+			}
+
+			Align(output, writer);
+			for(int i = 0; i < lumps.Count; i++)
+			{
+				writer.Write(offsets[i]);
+				writer.Write(lumps[i].Length);
+				writer.Write(lumps[i].Name, 0, 8);
+			}
+			writer.Flush();
+		}
+
+		private static void Align(Stream output, BinaryWriter writer)
+		{
+			while((output.Position % ALIGNMENT) != 0) writer.Write((byte)0);
 		}
 
 		#endregion

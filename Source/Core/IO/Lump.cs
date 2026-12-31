@@ -34,6 +34,9 @@ namespace CodeImp.DoomBuilder.IO
 		// Allowed characters in a map lump name
 		internal const string MAP_LUMP_NAME_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890_";
 
+		// Small enough to avoid large-object-heap allocations, shared across lump copies.
+		internal const int COPY_BUFFER_SIZE = 64 * 1024;
+
 		#endregion
 
 		#region ================== Variables
@@ -174,17 +177,32 @@ namespace CodeImp.DoomBuilder.IO
 			return fixedname;
 		}
 
-		// This copies lump data to another lump
-		internal void CopyTo(Lump lump)
+		// Copy the complete lump using a caller-owned, reusable buffer.
+		internal void CopyTo(Lump lump, byte[] buffer)
 		{
-			BinaryReader reader;
+			CopyTo(lump.Stream, buffer);
+		}
 
-			// Create a reader
-			reader = new BinaryReader(stream);
-
-			// Copy bytes over
+		internal void CopyTo(Stream destination, byte[] buffer)
+		{
 			stream.Seek(0, SeekOrigin.Begin);
-			lump.Stream.Write(reader.ReadBytes((int)stream.Length), 0, (int)stream.Length);
+			CopyBytes(stream, destination, length, buffer);
+		}
+
+		// Copy exactly the requested number of bytes from the current position.
+		// A short read is not necessarily EOF; a zero read before the end is.
+		internal static void CopyBytes(Stream source, Stream destination, int count, byte[] buffer)
+		{
+			if(count < 0) throw new ArgumentOutOfRangeException("count");
+			if(buffer == null || buffer.Length == 0) throw new ArgumentException("A copy buffer is required.", "buffer");
+
+			while(count > 0)
+			{
+				int read = source.Read(buffer, 0, Math.Min(count, buffer.Length));
+				if(read == 0) throw new EndOfStreamException("Unexpected end of lump data.");
+				destination.Write(buffer, 0, read);
+				count -= read;
+			}
 		}
 		
 		// String representation

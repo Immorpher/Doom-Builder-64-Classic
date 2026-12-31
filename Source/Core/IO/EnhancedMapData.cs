@@ -92,6 +92,15 @@ namespace CodeImp.DoomBuilder.IO
         // source lumps are represented by null; LIGHTS is checked but unchanged.
         internal static Dictionary<string, byte[]> Recover(byte[] data, IDictionary<string, byte[]> baked)
         {
+            List<EnhancedRecord> records;
+            return Recover(data, baked, out records);
+        }
+
+        // A map being opened also needs the validated authoring records. Return
+        // them from recovery instead of reading and parsing the metadata again.
+        internal static Dictionary<string, byte[]> Recover(byte[] data, IDictionary<string, byte[]> baked,
+            out List<EnhancedRecord> records)
+        {
             Require(IsBaked(data) && data.Length >= FixedSize, "unsupported or truncated BAKED 2 envelope.");
             Require(ReadUInt(data, 8) == Crc(data, 12), "recovery checksum mismatch.");
             uint authorLength = ReadUInt(data, 12);
@@ -143,7 +152,7 @@ namespace CodeImp.DoomBuilder.IO
                 result["SIDEDEFS"] != null && result["SIDEDEFS"].Length % 12 == 0 &&
                 result["SECTORS"] != null && result["SECTORS"].Length % 24 == 0,
                 "invalid original geometry lengths.");
-            Parse(author);
+            records = Parse(author);
             result.Add("ENHANCED", author);
             return result;
         }
@@ -254,12 +263,89 @@ namespace CodeImp.DoomBuilder.IO
             return index;
         }
 
+        private struct RecordKey : IEquatable<RecordKey>
+        {
+            private readonly EnhancedKind kind;
+            private readonly int receptor, donor;
+
+            internal RecordKey(EnhancedRecord record, bool relationship)
+            {
+                kind = record.Kind;
+                receptor = record.Receptor;
+                donor = relationship ? record.Donor : 0;
+            }
+
+            public bool Equals(RecordKey other)
+            {
+                return kind == other.kind && receptor == other.receptor && donor == other.donor;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is RecordKey && Equals((RecordKey)obj);
+            }
+
+            public override int GetHashCode()
+            {
+                return unchecked((((int)kind * 397) ^ receptor) * 397 ^ donor);
+            }
+        }
+
+        // Validate typed records identically for text input and editor output.
+        // The parser additionally checks the input grammar and numeric conversions.
+        private static void ValidateRecord(EnhancedRecord record, HashSet<RecordKey> seen)
+        {
+            bool relationship = IsRelationship(record.Kind);
+            if(relationship)
+            {
+                Require(record.Receptor >= 0 && record.Donor >= 0 && record.Receptor != record.Donor,
+                    "invalid relationship indices.");
+            }
+            else
+            {
+                Require(record.Receptor >= 0, "invalid source index.");
+                switch(record.Kind)
+                {
+                    case EnhancedKind.FlatBox:
+                        Require(ValidFlatBox(record.X, record.Y, record.Width, record.Height),
+                            "invalid false-flat box bounds.");
+                        break;
+                    case EnhancedKind.Clip:
+                        Require(record.Donor >= 0 && record.Donor <= 7 &&
+                            record.BottomDensity >= 0 && record.BottomDensity <= 7,
+                            "clip density must be 0–7.");
+                        break;
+                    case EnhancedKind.SectorLabel:
+                    case EnhancedKind.LineLabel:
+                    case EnhancedKind.ThingLabel:
+                        Require(!string.IsNullOrEmpty(record.Label), "empty label.");
+                        break;
+                    case EnhancedKind.Blind:
+                    case EnhancedKind.NoBlockmap:
+                    case EnhancedKind.MergeSides:
+                    case EnhancedKind.NoFlats:
+                    case EnhancedKind.NoBsp:
+                        break;
+                    default: throw new InvalidDataException("ENHANCED: unknown metadata kind.");
+                }
+            }
+
+            Require(seen.Add(new RecordKey(record, relationship)), relationship ? "duplicate relationship." :
+                record.Kind == EnhancedKind.FlatBox ? "duplicate false-flat box." : "duplicate metadata directive.");
+        }
+
+        private static void AddRecord(List<EnhancedRecord> records, HashSet<RecordKey> seen, EnhancedRecord record)
+        {
+            ValidateRecord(record, seen);
+            records.Add(record);
+        }
+
         internal static List<EnhancedRecord> Parse(byte[] data)
         {
             Require(data != null && data.Length > 0, "empty authoring metadata.");
             foreach(byte b in data) Require(b != 0 && b < 128, "non-ASCII authoring metadata.");
             List<EnhancedRecord> records = new List<EnhancedRecord>();
-            HashSet<string> seen = new HashSet<string>();
+            HashSet<RecordKey> seen = new HashSet<RecordKey>();
             bool header = false;
             foreach(string raw in Encoding.ASCII.GetString(data).Split('\n'))
             {
@@ -274,10 +360,7 @@ namespace CodeImp.DoomBuilder.IO
                     int sector = ParseIndex(box[2]);
                     int x = ParseCoordinate(box[3]), y = ParseCoordinate(box[4]);
                     int width = ParseCoordinate(box[5]), height = ParseCoordinate(box[6]);
-                    Require(ValidFlatBox(x, y, width, height), "invalid false-flat box bounds.");
-                    Require(seen.Add(((int)EnhancedKind.FlatBox).ToString(CultureInfo.InvariantCulture) + ":" +
-                        sector.ToString(CultureInfo.InvariantCulture)), "duplicate false-flat box.");
-                    records.Add(new EnhancedRecord(EnhancedKind.FlatBox, sector, 0, null, -1, x, y, width, height));
+                    AddRecord(records, seen, new EnhancedRecord(EnhancedKind.FlatBox, sector, 0, null, -1, x, y, width, height));
                     continue;
                 }
                 string line = raw;
@@ -304,7 +387,6 @@ namespace CodeImp.DoomBuilder.IO
                                w[1] == "line" ? EnhancedKind.LineLabel : EnhancedKind.ThingLabel;
                         index = ParseIndex(w[2]);
                         label = DecodeLabel(w[3]);
-                        Require(label.Length > 0, "empty label.");
                     }
                     else
                     {
@@ -317,12 +399,9 @@ namespace CodeImp.DoomBuilder.IO
                         {
                             value = ParseIndex(w[2]);
                             bottom = w.Length == 4 ? ParseIndex(w[3]) : value;
-                            Require(value <= 7 && bottom <= 7, "clip density must be 0–7.");
                         }
                     }
-                    Require(seen.Add(((int)kind).ToString(CultureInfo.InvariantCulture) + ":" +
-                        index.ToString(CultureInfo.InvariantCulture)), "duplicate metadata directive.");
-                    records.Add(new EnhancedRecord(kind, index, value, label, bottom));
+                    AddRecord(records, seen, new EnhancedRecord(kind, index, value, label, bottom));
                     continue;
                 }
                 switch(w[0])
@@ -345,12 +424,8 @@ namespace CodeImp.DoomBuilder.IO
                 int receptor, donor;
                 bool validReceptor = int.TryParse(w[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out receptor);
                 bool validDonor = int.TryParse(w[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out donor);
-                Require(validReceptor && validDonor && receptor >= 0 && donor >= 0 && receptor != donor,
-                    "invalid relationship indices.");
-                string key = ((int)kind).ToString(CultureInfo.InvariantCulture) + ":" +
-                    receptor.ToString(CultureInfo.InvariantCulture) + ":" + donor.ToString(CultureInfo.InvariantCulture);
-                Require(seen.Add(key), "duplicate relationship.");
-                records.Add(new EnhancedRecord(kind, receptor, donor));
+                Require(validReceptor && validDonor, "invalid relationship indices.");
+                AddRecord(records, seen, new EnhancedRecord(kind, receptor, donor));
             }
             Require(header, "missing FS2 header.");
             return records;
@@ -361,23 +436,22 @@ namespace CodeImp.DoomBuilder.IO
         {
             if(records.Count == 0) return null;
             StringBuilder text = new StringBuilder("FS2\n");
+            HashSet<RecordKey> seen = new HashSet<RecordKey>();
             foreach(EnhancedRecord record in records)
             {
+                ValidateRecord(record, seen);
                 if(!IsRelationship(record.Kind))
                 {
                     string index = record.Receptor.ToString(CultureInfo.InvariantCulture);
                     switch(record.Kind)
                     {
                         case EnhancedKind.FlatBox:
-                            Require(ValidFlatBox(record.X, record.Y, record.Width, record.Height), "invalid false-flat box bounds.");
                             text.Append("# flatbox ").Append(index).Append(' ')
                                 .Append(record.X.ToString(CultureInfo.InvariantCulture)).Append(' ')
                                 .Append(record.Y.ToString(CultureInfo.InvariantCulture)).Append(' ')
                                 .Append(record.Width.ToString(CultureInfo.InvariantCulture)).Append(' ')
                                 .Append(record.Height.ToString(CultureInfo.InvariantCulture)); break;
                         case EnhancedKind.Clip:
-                            Require(record.Donor >= 0 && record.Donor <= 7 && record.BottomDensity >= 0 && record.BottomDensity <= 7,
-                                "clip density must be 0–7.");
                             text.Append("clip ").Append(index).Append(' ').Append(record.Donor.ToString(CultureInfo.InvariantCulture))
                                 .Append(' ').Append(record.BottomDensity.ToString(CultureInfo.InvariantCulture)); break;
                         case EnhancedKind.Blind: text.Append("blind ").Append(index); break;

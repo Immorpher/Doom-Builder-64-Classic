@@ -1430,24 +1430,27 @@ namespace CodeImp.DoomBuilder
 		// This writes the edited global script lumps into a WAD file
 		private void WriteGlobalLumps(WAD target)
 		{
-			foreach(KeyValuePair<string, byte[]> kv in globallumps)
+			using(target.DeferDirectoryWrites())
 			{
-				// Remove the existing lump(s)
-				int index;
-				int insertindex = target.Lumps.Count;
-				while((index = target.FindLumpIndex(kv.Key)) > -1)
+				foreach(KeyValuePair<string, byte[]> kv in globallumps)
 				{
-					insertindex = index;
-					target.RemoveAt(index);
-				}
+					// Remove the existing lump(s)
+					int index;
+					int insertindex = target.Lumps.Count;
+					while((index = target.FindLumpIndex(kv.Key)) > -1)
+					{
+						insertindex = index;
+						target.RemoveAt(index);
+					}
 
-				// Insert the new data (at the same position as the old lump, or at the end)
-				if(kv.Value != null)
-				{
-					General.WriteLogLine("Writing global script lump " + kv.Key + " to the target file.");
-					Lump l = target.Insert(kv.Key, insertindex, kv.Value.Length);
-					l.Stream.Seek(0, SeekOrigin.Begin);
-					l.Stream.Write(kv.Value, 0, kv.Value.Length);
+					// Insert the new data (at the same position as the old lump, or at the end)
+					if(kv.Value != null)
+					{
+						General.WriteLogLine("Writing global script lump " + kv.Key + " to the target file.");
+						Lump l = target.Insert(kv.Key, insertindex, kv.Value.Length);
+						l.Stream.Seek(0, SeekOrigin.Begin);
+						l.Stream.Write(kv.Value, 0, kv.Value.Length);
+					}
 				}
 			}
 		}
@@ -1478,34 +1481,37 @@ namespace CodeImp.DoomBuilder
 			insertindex = headerindex;
 
 			// Go for all the map lump names
-			foreach(DictionaryEntry ml in config.MapLumpNames)
+			using(target.DeferDirectoryWrites())
 			{
-				// Read lump settings from map config
-				lumprequired = config.ReadSetting("maplumpnames." + ml.Key + ".required", false);
-
-				// Check if this lump is required
-				if(lumprequired)
+				foreach(DictionaryEntry ml in config.MapLumpNames)
 				{
-					// Get the lump name
-					lumpname = ml.Key.ToString();
-					if(lumpname == CONFIG_MAP_HEADER) lumpname = mapname;
+					// Read lump settings from map config
+					lumprequired = config.ReadSetting("maplumpnames." + ml.Key + ".required", false);
 
-					// Check if the lump is missing at the target
-					targetindex = FindSpecificLump(target, lumpname, headerindex, mapname, config.MapLumpNames);
-					if(targetindex == -1)
+					// Check if this lump is required
+					if(lumprequired)
 					{
-						// Determine target index
-						insertindex++;
-						if(insertindex > target.Lumps.Count) insertindex = target.Lumps.Count;
+						// Get the lump name
+						lumpname = ml.Key.ToString();
+						if(lumpname == CONFIG_MAP_HEADER) lumpname = mapname;
 
-						// Create new, emtpy lump
-						General.WriteLogLine(lumpname + " is required! Created empty lump.");
-						target.Insert(lumpname, insertindex, 0);
-					}
-					else
-					{
-						// Move insert index
-						insertindex = targetindex;
+						// Check if the lump is missing at the target
+						targetindex = FindSpecificLump(target, lumpname, headerindex, mapname, config.MapLumpNames);
+						if(targetindex == -1)
+						{
+							// Determine target index
+							insertindex++;
+							if(insertindex > target.Lumps.Count) insertindex = target.Lumps.Count;
+
+							// Create new, emtpy lump
+							General.WriteLogLine(lumpname + " is required! Created empty lump.");
+							target.Insert(lumpname, insertindex, 0);
+						}
+						else
+						{
+							// Move insert index
+							insertindex = targetindex;
+						}
 					}
 				}
 			}
@@ -1516,28 +1522,32 @@ namespace CodeImp.DoomBuilder
 		{
 			// Go for all lumps
 			bool skipping = false;
-			foreach(Lump srclump in source.Lumps)
+			byte[] buffer = new byte[Lump.COPY_BUFFER_SIZE];
+			using(target.DeferDirectoryWrites())
 			{
-				// Check if we should stop skipping lumps here
-				if(skipping && !config.MapLumpNames.Contains(srclump.Name))
+				foreach(Lump srclump in source.Lumps)
 				{
-					// Stop skipping
-					skipping = false;
-				}
+					// Check if we should stop skipping lumps here
+					if(skipping && !config.MapLumpNames.Contains(srclump.Name))
+					{
+						// Stop skipping
+						skipping = false;
+					}
 				
-				// Check if we should start skipping lumps here
-				if(!skipping && (srclump.Name == sourcemapname))
-				{
-					// We have encountered the map header, start skipping!
-					skipping = true;
-				}
+					// Check if we should start skipping lumps here
+					if(!skipping && (srclump.Name == sourcemapname))
+					{
+						// We have encountered the map header, start skipping!
+						skipping = true;
+					}
 
-				// Not skipping this lump?
-				if(!skipping)
-				{
-					// Copy lump over!
-					Lump tgtlump = target.Insert(srclump.Name, target.Lumps.Count, srclump.Length);
-					srclump.CopyTo(tgtlump);
+					// Not skipping this lump?
+					if(!skipping)
+					{
+						// Copy lump over!
+						Lump tgtlump = target.Insert(srclump.Name, target.Lumps.Count, srclump.Length);
+						srclump.CopyTo(tgtlump, buffer);
+					}
 				}
 			}
 		}
@@ -1569,57 +1579,57 @@ namespace CodeImp.DoomBuilder
 			srcheaderindex = source.FindLumpIndex(sourcemapname);
 			if(srcheaderindex > -1)
 			{
-				// Copy the map header from source to target
-				//newlump = target.Insert(targetmapname, tgtindex++, source.Lumps[srcindex].Length);
-				//source.Lumps[srcindex].CopyTo(newlump);
-				
 				// Go for all the map lump names
-				foreach(DictionaryEntry ml in config.MapLumpNames)
+				byte[] buffer = new byte[Lump.COPY_BUFFER_SIZE];
+				using(target.DeferDirectoryWrites())
 				{
-					// Read lump settings from map config
-					lumprequired = config.ReadSetting("maplumpnames." + ml.Key + ".required", false);
-					lumpblindcopy = config.ReadSetting("maplumpnames." + ml.Key + ".blindcopy", false);
-					lumpnodebuild = config.ReadSetting("maplumpnames." + ml.Key + ".nodebuild", false);
-					lumpscript = config.ReadSetting("maplumpnames." + ml.Key + ".script", "");
-
-					// Check if this lump should be copied
-					if((lumprequired && copyrequired) || (lumpblindcopy && copyblindcopy) ||
-					   (lumpnodebuild && copynodebuild) || ((lumpscript.Length != 0) && copyscript) ||
-                       (copyrequired && ml.Key.ToString() == "ENHANCED" &&
-                        config.FormatInterface == "Doom64EnhancedMapSetIO"))
+					foreach(DictionaryEntry ml in config.MapLumpNames)
 					{
-						// Get the lump name
-						srclumpname = ml.Key.ToString();
-						tgtlumpname = ml.Key.ToString();
-						if(srclumpname == CONFIG_MAP_HEADER) srclumpname = sourcemapname;
-						if(tgtlumpname == CONFIG_MAP_HEADER) tgtlumpname = targetmapname;
-						
-						// Find the lump in the source
-						sourceindex = FindSpecificLump(source, srclumpname, srcheaderindex, sourcemapname, config.MapLumpNames);
-						if(sourceindex > -1)
-						{
-							// Remove lump at target
-							lumpindex = RemoveSpecificLump(target, tgtlumpname, tgtheaderindex, targetmapname, config.MapLumpNames);
+						// Read lump settings from map config
+						lumprequired = config.ReadSetting("maplumpnames." + ml.Key + ".required", false);
+						lumpblindcopy = config.ReadSetting("maplumpnames." + ml.Key + ".blindcopy", false);
+						lumpnodebuild = config.ReadSetting("maplumpnames." + ml.Key + ".nodebuild", false);
+						lumpscript = config.ReadSetting("maplumpnames." + ml.Key + ".script", "");
 
-							// Determine target index
-							// When original lump was found and removed then insert at that position
-							// otherwise insert after last insertion position
-							if(lumpindex > -1) targetindex = lumpindex; else targetindex++;
-							if(targetindex > target.Lumps.Count) targetindex = target.Lumps.Count;
-							
-							// Copy the lump to the target
-							//General.WriteLogLine(srclumpname + " copying as " + tgtlumpname);
-							lump = source.Lumps[sourceindex];
-							newlump = target.Insert(tgtlumpname, targetindex, lump.Length);
-							lump.CopyTo(newlump);
-						}
-						else
+						// Check if this lump should be copied
+						if((lumprequired && copyrequired) || (lumpblindcopy && copyblindcopy) ||
+						   (lumpnodebuild && copynodebuild) || ((lumpscript.Length != 0) && copyscript) ||
+						   (copyrequired && ml.Key.ToString() == "ENHANCED" &&
+						    config.FormatInterface == "Doom64EnhancedMapSetIO"))
 						{
-							// We don't want to bother the user with this. There are a lot of lumps in
-							// the game configs that are trivial and don't need to be found.
-							if(lumprequired)
+							// Get the lump name
+							srclumpname = ml.Key.ToString();
+							tgtlumpname = ml.Key.ToString();
+							if(srclumpname == CONFIG_MAP_HEADER) srclumpname = sourcemapname;
+							if(tgtlumpname == CONFIG_MAP_HEADER) tgtlumpname = targetmapname;
+
+							// Find the lump in the source
+							sourceindex = FindSpecificLump(source, srclumpname, srcheaderindex, sourcemapname, config.MapLumpNames);
+							if(sourceindex > -1)
 							{
-								General.ErrorLogger.Add(ErrorType.Warning, ml.Key.ToString() + " (required lump) should be read but was not found in the WAD file.");
+								// Remove lump at target
+								lumpindex = RemoveSpecificLump(target, tgtlumpname, tgtheaderindex, targetmapname, config.MapLumpNames);
+
+								// Determine target index
+								// When original lump was found and removed then insert at that position
+								// otherwise insert after last insertion position
+								if(lumpindex > -1) targetindex = lumpindex; else targetindex++;
+								if(targetindex > target.Lumps.Count) targetindex = target.Lumps.Count;
+							
+								// Copy the lump to the target
+								//General.WriteLogLine(srclumpname + " copying as " + tgtlumpname);
+								lump = source.Lumps[sourceindex];
+								newlump = target.Insert(tgtlumpname, targetindex, lump.Length);
+								lump.CopyTo(newlump, buffer);
+							}
+							else
+							{
+								// We don't want to bother the user with this. There are a lot of lumps in
+								// the game configs that are trivial and don't need to be found.
+								if(lumprequired)
+								{
+									General.ErrorLogger.Add(ErrorType.Warning, ml.Key.ToString() + " (required lump) should be read but was not found in the WAD file.");
+								}
 							}
 						}
 					}

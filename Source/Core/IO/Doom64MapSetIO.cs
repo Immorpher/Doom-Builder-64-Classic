@@ -19,14 +19,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using System.IO;
-using System.Drawing;
 using CodeImp.DoomBuilder.Map;
 using CodeImp.DoomBuilder.Geometry;
-using CodeImp.DoomBuilder.Rendering;
-using CodeImp.DoomBuilder.Config;   // villsa
 using CodeImp.DoomBuilder.Data;
 
 #endregion
@@ -43,6 +38,9 @@ namespace CodeImp.DoomBuilder.IO
 		private const int SIDEDEF_SIZE = 12;
 		private const int SECTOR_SIZE = 24;
 		private const int LIGHT_SIZE = 6;
+        private const int ACTION_MASK = 511;
+        // Three switch display bits and ML_CHECKFLOORHEIGHT, independent of configuration.
+        private const uint SWITCH_MASK = 0x1E000;
 
 		#endregion
 
@@ -72,7 +70,7 @@ namespace CodeImp.DoomBuilder.IO
 		public override string DecimalsFormat { get { return "0.#####"; } }
 		public override int MaxTag { get { return short.MaxValue; } }
 		public override int MinTag { get { return short.MinValue; } }
-        public override int MaxAction { get { return 511; } }
+        public override int MaxAction { get { return ACTION_MASK; } }
         public override int MinAction { get { return ushort.MinValue; } }
 		public override int MaxEffect { get { return ushort.MaxValue; } }
 		public override int MinEffect { get { return ushort.MinValue; } }
@@ -189,6 +187,58 @@ namespace CodeImp.DoomBuilder.IO
             return (int)r;
         }
 
+        #region ================== Native Flags
+
+        // The 16-bit flag fields historically parse signed decimal keys; linedefs
+        // use unsigned 32-bit keys. Keep both rules, including zero/composite masks.
+        private static bool TryParseFlagMask(string name, bool wide, out uint mask)
+        {
+            if(wide) return uint.TryParse(name, out mask);
+            int signed;
+            bool valid = int.TryParse(name, out signed);
+            mask = unchecked((uint)signed);
+            return valid;
+        }
+
+        // Parse the configuration once per lump instead of once per record.
+        private sealed class NativeFlagDecoder
+        {
+            private readonly List<KeyValuePair<string, uint>> masks = new List<KeyValuePair<string, uint>>();
+            private readonly Dictionary<string, bool> values = new Dictionary<string, bool>();
+
+            internal NativeFlagDecoder(IEnumerable<string> names, bool wide)
+            {
+                foreach(string name in names)
+                {
+                    uint mask;
+                    if(TryParseFlagMask(name, wide, out mask))
+                        masks.Add(new KeyValuePair<string, uint>(name, mask));
+                }
+            }
+
+            // Thing.Update, Sector.Update and Linedef.Update all copy the flags
+            // into their own dictionary, so this scratch dictionary can be reused.
+            internal Dictionary<string, bool> Decode(uint flags)
+            {
+                foreach(KeyValuePair<string, uint> mask in masks)
+                    values[mask.Key] = (flags & mask.Value) == mask.Value;
+                return values;
+            }
+        }
+
+        private static uint EncodeFlags(Dictionary<string, bool> flags, bool wide)
+        {
+            uint result = 0;
+            foreach(KeyValuePair<string, bool> flag in flags)
+            {
+                uint mask;
+                if(flag.Value && TryParseFlagMask(flag.Key, wide, out mask)) result |= mask;
+            }
+            return result;
+        }
+
+        #endregion
+
         #region ================== Texture Hash Functions
 
         private Dictionary<string, uint> texturehashlookup;
@@ -247,16 +297,20 @@ namespace CodeImp.DoomBuilder.IO
 
             // This reads a map from the file and returns a MapSet
         protected virtual bool SupportsEnhanced { get { return false; } }
-        protected virtual void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines, Dictionary<int, Thing> things) { }
+        protected virtual void ReadEnhancedLinks(IList<EnhancedRecord> records, Dictionary<int, Sector> sectors,
+            Dictionary<int, Linedef> lines, Dictionary<int, Thing> things) { }
 
         public override MapSet Read(MapSet map, string mapname)
+        {
+            return ReadNativeMap(map, mapname, null);
+        }
+
+        protected MapSet ReadNativeMap(MapSet map, string mapname, IList<EnhancedRecord> records)
 		{
 			int firstindex;
 			Dictionary<int, Vertex> vertexlink;
 			Dictionary<int, Sector> sectorlink;
 
-            //ReadMapInfo(map, mapname); // DON'T USE
-			
 			// Find the index where first map lump begins
 			firstindex = wad.FindLumpIndex(mapname) + 1;
             if(!SupportsEnhanced && wad.FindLump("ENHANCED", firstindex) != null)
@@ -268,16 +322,31 @@ namespace CodeImp.DoomBuilder.IO
 			// Read sectors
 			sectorlink = ReadSectors(map, firstindex);
 
+            // Only retain source-index maps needed by actual Enhanced records.
+            bool indexLines = false, indexThings = false;
+            if(records != null)
+            {
+                foreach(EnhancedRecord record in records)
+                {
+                    switch(record.Kind)
+                    {
+                        case EnhancedKind.LineLabel:
+                        case EnhancedKind.NoBlockmap:
+                        case EnhancedKind.MergeSides:
+                        case EnhancedKind.NoBsp:
+                        case EnhancedKind.Wall: indexLines = true; break;
+                        case EnhancedKind.ThingLabel: indexThings = true; break;
+                    }
+                }
+            }
+
 			// Read linedefs and sidedefs
-			Dictionary<int, Linedef> linelink = ReadLinedefs(map, firstindex, vertexlink, sectorlink);
+			Dictionary<int, Linedef> linelink = ReadLinedefs(map, firstindex, vertexlink, sectorlink, indexLines);
 
 			// Read things
-			Dictionary<int, Thing> thinglink = ReadThings(map, firstindex);
-            if(SupportsEnhanced) ReadEnhancedLinks(sectorlink, linelink, thinglink);
+			Dictionary<int, Thing> thinglink = ReadThings(map, firstindex, indexThings);
+            if(records != null) ReadEnhancedLinks(records, sectorlink, linelink, thinglink);
 
-            // Read macros
-            //ReadMacros(map, firstindex);
-			
 			// Remove unused vertices
 			map.RemoveUnusedVertices();
 			
@@ -285,65 +354,12 @@ namespace CodeImp.DoomBuilder.IO
 			return map;
 		}
 
-        // This reads the map info header from WAD file
-        /*private void ReadMapInfo(MapSet map, string mapname)
-        {
-            MemoryStream mem;
-            BinaryReader reader;
-            PixelColor color;
-
-            if (wad.Lumps[wad.FindLumpIndex(mapname)].Length <= 0)
-                return;
-
-            Lump lump = wad.FindLump(mapname);
-            mem = new MemoryStream(lump.Stream.ReadAllBytes());
-            reader = new BinaryReader(mem);
-
-            General.Map.Map.MapInfo.MapName = General.Map.Map.MapInfo.ReadString(reader);
-
-            for (int i = 0; i < MapInfo.INTERMISSION_LINES; i++)
-                map.MapInfo.IntermissionText[i] = map.MapInfo.ReadString(reader);
-
-            General.Map.Map.MapInfo.OverrideSky = reader.ReadBoolean();
-            General.Map.Map.MapInfo.Finale = reader.ReadBoolean();
-            General.Map.Map.MapInfo.Type = reader.ReadByte();
-
-            color = new PixelColor();
-
-            color.b = reader.ReadByte();
-            color.g = reader.ReadByte();
-            color.r = reader.ReadByte();
-            color.a = reader.ReadByte();
-
-            General.Map.Map.MapInfo.FogColor = color;
-
-            color.b = reader.ReadByte();
-            color.g = reader.ReadByte();
-            color.r = reader.ReadByte();
-            color.a = reader.ReadByte();
-
-            General.Map.Map.MapInfo.TopSkyColor = color;
-
-            color.b = reader.ReadByte();
-            color.g = reader.ReadByte();
-            color.r = reader.ReadByte();
-            color.a = reader.ReadByte();
-
-            General.Map.Map.MapInfo.LowerSkyColor = color;
-
-            General.Map.Map.MapInfo.MusicID = reader.ReadUInt16();
-
-            // Done
-            mem.Dispose();
-        }*/
-
         // This reads the THINGS from WAD file
-        private Dictionary<int, Thing> ReadThings(MapSet map, int firstindex)
+        private Dictionary<int, Thing> ReadThings(MapSet map, int firstindex, bool indexLinks)
 		{
 			MemoryStream mem;
 			BinaryReader reader;
 			int num, i, tag, z, x, y, type, flags;
-			Dictionary<string, bool> stringflags;
 			float angle;
 			Thing t;
 			
@@ -354,7 +370,8 @@ namespace CodeImp.DoomBuilder.IO
 			// Prepare to read the items
 			mem = new MemoryStream(lump.Stream.ReadAllBytes());
             num = (int)lump.Stream.Length / THING_SIZE;
-            Dictionary<int, Thing> link = new Dictionary<int, Thing>(num);
+            Dictionary<int, Thing> link = indexLinks ? new Dictionary<int, Thing>(num) : null;
+            NativeFlagDecoder flagdecoder = new NativeFlagDecoder(manager.Config.ThingFlags.Keys, false);
 			reader = new BinaryReader(mem);
 			
 			// Read items from the lump
@@ -370,18 +387,10 @@ namespace CodeImp.DoomBuilder.IO
 				flags = reader.ReadUInt16();
                 tag = (short)reader.ReadUInt16();
 
-				// Make string flags
-				stringflags = new Dictionary<string, bool>();
-				foreach(KeyValuePair<string, string> f in manager.Config.ThingFlags)
-				{
-					int fnum;
-					if(int.TryParse(f.Key, out fnum)) stringflags[f.Key] = ((flags & fnum) == fnum);
-				}
-				
 				// Create new item
 				t = map.CreateThing();
-                t.Update(type, x, y, z, angle, stringflags, tag, 0);
-                link.Add(i, t);
+                t.Update(type, x, y, z, angle, flagdecoder.Decode((uint)flags), tag, 0);
+                if(link != null) link.Add(i, t);
 			}
 
 			// Done
@@ -449,7 +458,6 @@ namespace CodeImp.DoomBuilder.IO
             int[] colors = new int[Sector.NUM_COLORS];
 			uint tfloor, tceil;
             Lights[] lightColors;
-            Dictionary<string, bool> stringflags;
 			Sector s;
             string fname = "-";
             string cname = "-";
@@ -472,6 +480,7 @@ namespace CodeImp.DoomBuilder.IO
 
 			// Create lookup table
 			link = new Dictionary<int, Sector>(num);
+            NativeFlagDecoder flagdecoder = new NativeFlagDecoder(manager.Config.SortedSectorFlags, false);
 
             // Get light table
             lightColors = new Lights[lightnum];
@@ -507,21 +516,13 @@ namespace CodeImp.DoomBuilder.IO
 				tag = reader.ReadInt16();
                 flags = reader.ReadUInt16();
 
-                // Make string flags
-                stringflags = new Dictionary<string, bool>();
-                foreach (string f in manager.Config.SortedSectorFlags)
-                {
-                    int fnum;
-                    if (int.TryParse(f, out fnum)) stringflags[f] = ((flags & fnum) == fnum);
-                }
-				
 				// Create new item
 				s = map.CreateSector();
 
                 s.HashFloor = tfloor;
                 s.HashCeiling = tceil;
 
-                s.Update(stringflags, hfloor, hceil, fname, cname, special, tag, lightColors, colors);
+                s.Update(flagdecoder.Decode((uint)flags), hfloor, hceil, fname, cname, special, tag, lightColors, colors);
 
 				// Add it to the lookup table
 				link.Add(i, s);
@@ -537,22 +538,15 @@ namespace CodeImp.DoomBuilder.IO
 		
 		// This reads the LINEDEFS and SIDEDEFS from WAD file
 		private Dictionary<int, Linedef> ReadLinedefs(MapSet map, int firstindex,
-			Dictionary<int, Vertex> vertexlink, Dictionary<int, Sector> sectorlink)
+			Dictionary<int, Vertex> vertexlink, Dictionary<int, Sector> sectorlink, bool indexLinks)
 		{
 			MemoryStream linedefsmem, sidedefsmem;
 			BinaryReader readline, readside;
 			Lump linedefslump, sidedefslump;
-			int num, numsides, i, offsetx, offsety, v1, v2;
-			int s1, s2, action, sc, tag;
+			int num, numsides, i, v1, v2;
+			int s1, s2, action, tag;
             uint flags;
-            int switchmask;
-			Dictionary<string, bool> stringflags;
-			uint thigh, tmid, tlow;
 			Linedef l;
-			Sidedef s;
-            string hname = "-";
-            string lname = "-";
-            string mname = "-";
 
 			// Get the linedefs lump from wad file
 			linedefslump = wad.FindLump("LINEDEFS", firstindex);
@@ -566,7 +560,8 @@ namespace CodeImp.DoomBuilder.IO
 			linedefsmem = new MemoryStream(linedefslump.Stream.ReadAllBytes());
 			sidedefsmem = new MemoryStream(sidedefslump.Stream.ReadAllBytes());
 			num = (int)linedefslump.Stream.Length / LINEDEF_SIZE;
-            Dictionary<int, Linedef> linelink = new Dictionary<int, Linedef>(num);
+            Dictionary<int, Linedef> linelink = indexLinks ? new Dictionary<int, Linedef>(num) : null;
+            NativeFlagDecoder flagdecoder = new NativeFlagDecoder(manager.Config.SortedLinedefFlags, true);
 			numsides = (int)sidedefslump.Stream.Length / SIDEDEF_SIZE;
 			readline = new BinaryReader(linedefsmem);
 			readside = new BinaryReader(sidedefsmem);
@@ -584,114 +579,21 @@ namespace CodeImp.DoomBuilder.IO
 				s1 = readline.ReadUInt16();
 				s2 = readline.ReadUInt16();
 
-                switchmask = 0;
-
-                if ((flags & 0x2000) == 0x2000)
-                    switchmask |= 0x2000;
-
-                if ((flags & 0x4000) == 0x4000)
-                    switchmask |= 0x4000;
-
-                if ((flags & 0x8000) == 0x8000)
-                    switchmask |= 0x8000;
-
-                // styd: ML_CHECKFLOORHEIGHT captured here directly, same as the 3 bits
-                // above, instead of relying on it being registered as a named flag in
-                // linedefflags (Doom64_misc.cfg) - makes Switch Setup fully independent
-                // of that config entry, whatever state it's in.
-                if ((flags & 0x10000) == 0x10000)
-                    switchmask |= 0x10000;
-
-                // Make string flags
-                stringflags = new Dictionary<string, bool>();
-				foreach(string f in manager.Config.SortedLinedefFlags)
-				{
-					uint fnum;
-					if(uint.TryParse(f, out fnum)) stringflags[f] = ((flags & fnum) == fnum);
-				}
-				
 				// Create new linedef
-				if(vertexlink.ContainsKey(v1) && vertexlink.ContainsKey(v2))
+                Vertex start, end;
+				if(vertexlink.TryGetValue(v1, out start) && vertexlink.TryGetValue(v2, out end))
 				{
 					// Check if not zero-length
-					if(Vector2D.ManhattanDistance(vertexlink[v1].Position, vertexlink[v2].Position) > 0.0001f)
+					if(Vector2D.ManhattanDistance(start.Position, end.Position) > 0.0001f)
 					{
-						l = map.CreateLinedef(vertexlink[v1], vertexlink[v2]);
-                        linelink.Add(i, l);
-                        l.Update(stringflags, action & ~511, tag, action & 511, switchmask);
+						l = map.CreateLinedef(start, end);
+                        if(linelink != null) linelink.Add(i, l);
+                        l.Update(flagdecoder.Decode(flags), action & ~ACTION_MASK, tag,
+                                 action & ACTION_MASK, (int)(flags & SWITCH_MASK));
 						l.UpdateCache();
 
-						// Line has a front side?
-						if(s1 != ushort.MaxValue)
-						{
-							// Read front sidedef
-							sidedefsmem.Seek(s1 * SIDEDEF_SIZE, SeekOrigin.Begin);
-							if(((long)s1 * SIDEDEF_SIZE) <= (sidedefsmem.Length - SIDEDEF_SIZE))
-							{
-								offsetx = readside.ReadInt16();
-								offsety = readside.ReadInt16();
-                                thigh = readside.ReadUInt16();
-                                tlow = readside.ReadUInt16();
-                                tmid = readside.ReadUInt16();
-								sc = readside.ReadUInt16();
-
-								// Create front sidedef
-								if(sectorlink.ContainsKey(sc))
-								{
-									s = map.CreateSidedef(l, true, sectorlink[sc]);
-
-                                    s.HashTexHigh = thigh;
-                                    s.HashTexMid = tmid;
-                                    s.HashTexLow = tlow;
-
-                                    s.Update(offsetx, offsety, hname, mname, lname);
-								}
-								else
-								{
-									General.ErrorLogger.Add(ErrorType.Warning, "Sidedef " + s1 + " references invalid sector " + sc + ". Sidedef has been removed and will be permanently lost when the map is saved.");
-								}
-							}
-							else
-							{
-								General.ErrorLogger.Add(ErrorType.Warning, "Linedef " + i + " references invalid sidedef " + s1 + ". Sidedef has been removed and will be permanently lost when the map is saved.");
-							}
-						}
-
-						// Line has a back side?
-						if(s2 != ushort.MaxValue)
-						{
-							// Read back sidedef
-							sidedefsmem.Seek(s2 * SIDEDEF_SIZE, SeekOrigin.Begin);
-							if(((long)s2 * SIDEDEF_SIZE) <= (sidedefsmem.Length - SIDEDEF_SIZE))
-							{
-								offsetx = readside.ReadInt16();
-								offsety = readside.ReadInt16();
-                                thigh = readside.ReadUInt16();
-                                tlow = readside.ReadUInt16();
-                                tmid = readside.ReadUInt16();
-								sc = readside.ReadUInt16();
-
-								// Create back sidedef
-								if(sectorlink.ContainsKey(sc))
-								{
-									s = map.CreateSidedef(l, false, sectorlink[sc]);
-
-                                    s.HashTexHigh = thigh;
-                                    s.HashTexMid = tmid;
-                                    s.HashTexLow = tlow;
-
-                                    s.Update(offsetx, offsety, hname, mname, lname);
-								}
-								else
-								{
-									General.ErrorLogger.Add(ErrorType.Warning, "Sidedef " + s2 + " references invalid sector " + sc + ". Sidedef has been removed and will be permanently lost when the map is saved.");
-								}
-							}
-							else
-							{
-								General.ErrorLogger.Add(ErrorType.Warning, "Linedef " + i + " references invalid sidedef " + s2 + ". Sidedef has been removed and will be permanently lost when the map is saved.");
-							}
-						}
+                        ReadSidedef(map, l, i, s1, true, numsides, readside, sectorlink);
+                        ReadSidedef(map, l, i, s2, false, numsides, readside, sectorlink);
 					}
 					else
 					{
@@ -710,56 +612,40 @@ namespace CodeImp.DoomBuilder.IO
             return linelink;
 		}
 
-        // This reads the MACROS from WAD file
-        /*private void ReadMacros(MapSet map, int firstindex)
+        // A compressed native sidedef may be referenced by several linedefs.
+        // Always create a separate editable side for each reference, as before.
+        private static void ReadSidedef(MapSet map, Linedef line, int lineindex, int index,
+            bool front, int count, BinaryReader reader, Dictionary<int, Sector> sectors)
         {
-            MemoryStream mem;
-            BinaryReader reader;
-            int count;
-            int setcount;
-            int specials;
-            int type, tag, batch;
-            int i = 0;
-
-            // Get the lump from wad file
-            Lump lump = wad.FindLump("MACROS", firstindex);
-            if (lump == null) throw new Exception("Could not find required lump MACROS!");
-
-            if (lump.Length <= 4)
-                return;
-
-            // Prepare to read the items
-            mem = new MemoryStream(lump.Stream.ReadAllBytes());
-            reader = new BinaryReader(mem);
-
-            count = reader.ReadUInt16();
-            specials = reader.ReadUInt16();
-
-            map.NumMacros = count;
-
-            if (count > 0)
+            if(index == ushort.MaxValue) return;
+            if(index >= count)
             {
-                // Read items from the lump
-                for(i = 0; i < count; i++)
-                {
-                    setcount = reader.ReadUInt16();
-                    map.Macros[i] = new Macro(setcount);
-                    for (int j = 0; j < setcount + 1; j++)
-                    {
-                        batch = reader.ReadInt16();
-                        tag = reader.ReadInt16();
-                        type = reader.ReadInt16();
-
-                        if(j < setcount)    // avoid reading the 'dummy' macro
-                            map.Macros[i].Set(j, type, batch, tag);
-                    }
-                }
+                General.ErrorLogger.Add(ErrorType.Warning, "Linedef " + lineindex + " references invalid sidedef " + index + ". Sidedef has been removed and will be permanently lost when the map is saved.");
+                return;
             }
 
-            // Done
-            mem.Dispose();
-        }*/
-		
+            reader.BaseStream.Seek(index * SIDEDEF_SIZE, SeekOrigin.Begin);
+            int offsetx = reader.ReadInt16();
+            int offsety = reader.ReadInt16();
+            uint high = reader.ReadUInt16();
+            uint low = reader.ReadUInt16();
+            uint middle = reader.ReadUInt16();
+            int sectorindex = reader.ReadUInt16();
+
+            Sector sector;
+            if(!sectors.TryGetValue(sectorindex, out sector))
+            {
+                General.ErrorLogger.Add(ErrorType.Warning, "Sidedef " + index + " references invalid sector " + sectorindex + ". Sidedef has been removed and will be permanently lost when the map is saved.");
+                return;
+            }
+
+            Sidedef side = map.CreateSidedef(line, front, sector);
+            side.HashTexHigh = high;
+            side.HashTexMid = middle;
+            side.HashTexLow = low;
+            side.Update(offsetx, offsety, "-", "-", "-");
+        }
+
 		#endregion
 
 		#region ================== Writing
@@ -773,8 +659,6 @@ namespace CodeImp.DoomBuilder.IO
 
 			BuildTextureHashLookups();
 
-            //WriteMapInfo(map, mapname);   // DON'T USE
-
 			// First index everything
 			foreach(Vertex v in map.Vertices) vertexids.Add(v, vertexids.Count);
 			foreach(Sidedef sd in map.Sidedefs) sidedefids.Add(sd, sidedefids.Count);
@@ -782,53 +666,16 @@ namespace CodeImp.DoomBuilder.IO
 			
 			// Write lumps to wad (note the backwards order because they
 			// are all inserted at position+1 when not found)
-            //WriteMacros(map, position, manager.Config.MapLumpNames);
-            Dictionary<Sector, int[]> lightindices = WriteLights(map, position, manager.Config.MapLumpNames);
-			WriteSectors(map, position, manager.Config.MapLumpNames, lightindices);
-			WriteVertices(map, position, manager.Config.MapLumpNames);
-			WriteSidedefs(map, position, manager.Config.MapLumpNames, sectorids);
-			WriteLinedefs(map, position, manager.Config.MapLumpNames, sidedefids, vertexids);
-			WriteThings(map, position, manager.Config.MapLumpNames);
+			using(wad.DeferDirectoryWrites())
+			{
+				Dictionary<Sector, int[]> lightindices = WriteLights(map, position, manager.Config.MapLumpNames);
+				WriteSectors(map, position, manager.Config.MapLumpNames, lightindices);
+				WriteVertices(map, position, manager.Config.MapLumpNames);
+				WriteSidedefs(map, position, manager.Config.MapLumpNames, sectorids);
+				WriteLinedefs(map, position, manager.Config.MapLumpNames, sidedefids, vertexids);
+				WriteThings(map, position, manager.Config.MapLumpNames);
+			}
 		}
-
-        // This writes the map information to the map header lump
-        /*private void WriteMapInfo(MapSet map, string mapname)
-        {
-            MemoryStream mem;
-            BinaryWriter writer;
-            Lump lump;
-            string name = General.Map.Map.MapInfo.MapName;
-            int musid = General.Map.Map.MapInfo.MusicID;
-            PixelColor fogcolor = General.Map.Map.MapInfo.FogColor;
-            PixelColor topcolor = General.Map.Map.MapInfo.TopSkyColor;
-            PixelColor lowercolor = General.Map.Map.MapInfo.LowerSkyColor;
-            string[] intertext = General.Map.Map.MapInfo.IntermissionText;
-            bool overridesky = General.Map.Map.MapInfo.OverrideSky;
-            bool finale = General.Map.Map.MapInfo.Finale;
-            byte type = General.Map.Map.MapInfo.Type;
-
-            mem = new MemoryStream();
-            writer = new BinaryWriter(mem, WAD.ENCODING);
-
-            General.Map.Map.MapInfo.WriteString(writer, name, 16);
-
-            for (int i = 0; i < MapInfo.INTERMISSION_LINES; i++)
-                map.MapInfo.WriteString(writer, intertext[i], 28);
-
-            writer.Write((bool)overridesky);
-            writer.Write((bool)finale);
-            writer.Write((byte)type);
-            writer.Write((int)fogcolor.ToInt());
-            writer.Write((int)topcolor.ToInt());
-            writer.Write((int)lowercolor.ToInt());
-            writer.Write((Int16)musid);
-
-            MapManager.RemoveSpecificLump(wad, mapname, 0, MapManager.TEMP_MAP_HEADER, manager.Config.MapLumpNames);
-            lump = wad.Insert(mapname, 0, (int)mem.Length);
-            lump.Stream.Seek(0, SeekOrigin.Begin);
-            mem.WriteTo(lump.Stream);
-            mem.Flush();
-        }*/
 
 		// Replace a map lump at its existing directory position; missing lumps
 		// keep the original insertion rule immediately after the map header.
@@ -848,8 +695,6 @@ namespace CodeImp.DoomBuilder.IO
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			int flags;
-			
 			// Create memory to write to
 			mem = new MemoryStream(checked(map.Things.Count * THING_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
@@ -857,21 +702,13 @@ namespace CodeImp.DoomBuilder.IO
 			// Go for all things
 			foreach(Thing t in map.Things)
 			{
-				// Convert flags
-				flags = 0;
-				foreach(KeyValuePair<string, bool> f in t.Flags)
-				{
-					int fnum;
-					if(f.Value && int.TryParse(f.Key, out fnum)) flags |= fnum;
-				}
-
 				// Write properties to stream
 				writer.Write((Int16)RoundToShort(t.Position.x));
 				writer.Write((Int16)RoundToShort(t.Position.y));
 				writer.Write((Int16)RoundToShort(t.Position.z));
 				writer.Write((Int16)(((Angle2D.RealToDoom(t.Angle) % 360) + 360) % 360));
 				writer.Write((UInt16)t.Type);
-				writer.Write((UInt16)flags);
+				writer.Write(unchecked((UInt16)EncodeFlags(t.Flags, false)));
                 writer.Write((short)t.Tag);
 			}
 			
@@ -905,8 +742,6 @@ namespace CodeImp.DoomBuilder.IO
 			MemoryStream mem;
 			BinaryWriter writer;
 			ushort sid;
-            uint flags;
-			
 			// Create memory to write to
 			mem = new MemoryStream(checked(map.Linedefs.Count * LINEDEF_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
@@ -914,19 +749,11 @@ namespace CodeImp.DoomBuilder.IO
 			// Go for all lines
 			foreach(Linedef l in map.Linedefs)
 			{
-				// Convert flags
-				flags = 0;
-				foreach(KeyValuePair<string, bool> f in l.Flags)
-				{
-					uint fnum;
-                    if (f.Value && uint.TryParse(f.Key, out fnum)) flags |= fnum;
-				}
-				
 				// Write properties to stream
 				writer.Write((UInt16)vertexids[l.Start]);
 				writer.Write((UInt16)vertexids[l.End]);
-				writer.Write((UInt32)(flags | unchecked((uint)l.SwitchMask)));
-                writer.Write((UInt16)((l.Action & 511) | (l.Activate & ~511)));
+				writer.Write(EncodeFlags(l.Flags, true) | unchecked((uint)l.SwitchMask));
+                writer.Write((UInt16)((l.Action & ACTION_MASK) | (l.Activate & ~ACTION_MASK)));
                 writer.Write((UInt16)l.Tag);
 
 				// Front sidedef
@@ -1056,7 +883,6 @@ namespace CodeImp.DoomBuilder.IO
 			MemoryStream mem;
 			BinaryWriter writer;
             int flr, ceil;
-            int flags;
 
 			// Create memory to write to
 			mem = new MemoryStream(checked(map.Sectors.Count * SECTOR_SIZE));
@@ -1086,96 +912,12 @@ namespace CodeImp.DoomBuilder.IO
                 writer.Write((UInt16)s.Effect);
 				writer.Write((UInt16)s.Tag);
 
-                // Convert flags
-                flags = 0;
-                foreach (KeyValuePair<string, bool> f in s.Flags)
-                {
-                    int fnum;
-                    if (f.Value && int.TryParse(f.Key, out fnum)) flags |= fnum;
-                }
-
-                writer.Write((UInt16)flags);
+                writer.Write(unchecked((UInt16)EncodeFlags(s.Flags, false)));
 			}
 
 			WriteNativeLump("SECTORS", position, maplumps, mem);
 		}
 
-        // This writes the MACROS to WAD file
-        /*private void WriteMacros(MapSet map, int position, IDictionary maplumps)
-        {
-            MemoryStream mem;
-            BinaryWriter writer;
-            Lump lump;
-            int insertpos;
-            int count = 0;
-            int specials = 0;
-            int i = 0;
-
-            // Create memory to write to
-            mem = new MemoryStream();
-            writer = new BinaryWriter(mem, WAD.ENCODING);
-
-            // find line with highest action type
-            foreach (Linedef l in map.Linedefs)
-            {
-                if (l.Action >= 256)
-                {
-                    if(i < l.Action)
-                        i = l.Action;
-                }
-            }
-
-            // set number of macros
-            if (i <= 0)
-                count = 1;
-            else
-                count = (i - 256) + 1;
-
-            // count macro actions per batch
-            for (i = 0; i < count; i++)
-            {
-                // empty macro? then allocate a blank one
-                if (General.Map.Map.Macros[i] == null)
-                    General.Map.Map.Macros[i] = new Macro(1);
-
-                specials += General.Map.Map.Macros[i].Count;
-            }
-
-            // write macro count and action count
-            writer.Write((UInt16)count);
-            writer.Write((UInt16)specials);
-
-            // write actual macro data
-            for (i = 0; i < count; i++)
-            {
-                Macro m = General.Map.Map.Macros[i];
-
-                writer.Write((UInt16)m.Count);
-
-                for (int j = 0; j < m.Count; j++)
-                {
-                    writer.Write((UInt16)m.MacroData[j].batch);
-                    writer.Write((UInt16)m.MacroData[j].tag);
-                    writer.Write((UInt16)m.MacroData[j].type);
-                }
-
-                // write 'dummy' macro padding at end
-                writer.Write((UInt16)0);
-                writer.Write((UInt16)0);
-                writer.Write((UInt16)0);
-            }
-
-            // Find insert position and remove old lump
-            insertpos = MapManager.RemoveSpecificLump(wad, "MACROS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-            if (insertpos == -1) insertpos = position + 1;
-            if (insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-            // Create the lump from memory
-            lump = wad.Insert("MACROS", insertpos, (int)mem.Length);
-            lump.Stream.Seek(0, SeekOrigin.Begin);
-            mem.WriteTo(lump.Stream);
-        }*/
-		
 		#endregion
 	}
 }

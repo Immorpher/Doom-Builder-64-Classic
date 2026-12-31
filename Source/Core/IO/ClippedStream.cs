@@ -122,9 +122,10 @@ namespace CodeImp.DoomBuilder.IO
 					if(basestream.Position != (this.offset + this.position))
 						basestream.Seek(this.offset + this.position, SeekOrigin.Begin);
 
-					// Read from base stream
-					position += count;
-					return basestream.Read(buffer, offset, count);
+					// The base stream may return fewer bytes than requested.
+					int read = basestream.Read(buffer, offset, count);
+					position += read;
+					return read;
 				}
 			}
 			else
@@ -276,7 +277,13 @@ namespace CodeImp.DoomBuilder.IO
 			{
 				byte[] bytes = new byte[length];
 				Seek(0, SeekOrigin.Begin);
-				Read(bytes, 0, length);
+				int read = 0;
+				while(read < length)
+				{
+					int n = Read(bytes, read, length - read);
+					if(n == 0) break;
+					read += n;
+				}
 				return bytes;
 			}
 		}

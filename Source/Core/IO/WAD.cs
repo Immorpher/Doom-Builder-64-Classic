@@ -50,11 +50,15 @@ namespace CodeImp.DoomBuilder.IO
 		
 		// Header
 		private string type;
-		private int numlumps;
 		private int lumpsoffset;
 		
 		// Lumps
 		private List<Lump> lumps;
+
+		// Batch directory rewrites during synchronous groups of lump changes.
+		// The in-memory directory and lump data offsets remain current throughout.
+		private int directoryupdatedepth;
+		private bool directorydirty;
 
 		// Read-only WAD directories never change during their lifetime. Store the
 		// first occurrence and chain duplicates in directory order (including markers).
@@ -178,7 +182,7 @@ namespace CodeImp.DoomBuilder.IO
 			lumpsoffset = 12;
 
 			// New lumps array
-			lumps = new List<Lump>(numlumps);
+			lumps = new List<Lump>();
 			
 			// Write the headers
 			WriteHeaders();
@@ -200,7 +204,7 @@ namespace CodeImp.DoomBuilder.IO
 			type = ENCODING.GetString(reader.ReadBytes(4));
 			
 			// Number of lumps
-			numlumps = reader.ReadInt32();
+			int numlumps = reader.ReadInt32();
 			if(numlumps < 0) throw new IOException("Invalid number of lumps in wad file.");
 
 			// Lumps table offset
@@ -242,8 +246,45 @@ namespace CodeImp.DoomBuilder.IO
 			}
 		}
 
-		// This reads the WAD header and lumps table
+		// Group directory mutations on this WAD. Dispose the scope before another
+		// reader or external compiler opens the file. Nested scopes commit once.
+		internal IDisposable DeferDirectoryWrites()
+		{
+			if(isreadonly || isdisposed) throw new InvalidOperationException("Cannot update this WAD directory.");
+			DirectoryUpdate update = new DirectoryUpdate(this);
+			directoryupdatedepth++;
+			return update;
+		}
+
+		private sealed class DirectoryUpdate : IDisposable
+		{
+			private WAD owner;
+
+			internal DirectoryUpdate(WAD owner)
+			{
+				this.owner = owner;
+			}
+
+			public void Dispose()
+			{
+				if(owner == null) return;
+				WAD wad = owner;
+				owner = null;
+				wad.directoryupdatedepth--;
+				if(wad.directoryupdatedepth == 0 && !wad.isdisposed && wad.directorydirty)
+					wad.WriteHeadersNow();
+			}
+		}
+
+		// Mark the directory as changed, and write immediately outside a batch.
 		public void WriteHeaders()
+		{
+			directorydirty = true;
+			if(directoryupdatedepth == 0) WriteHeadersNow();
+		}
+
+		// Write the current WAD header and lump table.
+		private void WriteHeadersNow()
 		{
 			// Seek to beginning
 			file.Seek(0, SeekOrigin.Begin);
@@ -252,7 +293,7 @@ namespace CodeImp.DoomBuilder.IO
 			writer.Write(ENCODING.GetBytes(type));
 
 			// Number of lumps
-			writer.Write(numlumps);
+			writer.Write(lumps.Count);
 
 			// Lumps table offset
 			writer.Write(lumpsoffset);
@@ -268,6 +309,8 @@ namespace CodeImp.DoomBuilder.IO
 				writer.Write(lumps[i].Length);
 				writer.Write(lumps[i].FixedName);
 			}
+
+			directorydirty = false;
 		}
 		
 		// This flushes writing changes
@@ -276,7 +319,9 @@ namespace CodeImp.DoomBuilder.IO
 			// Only possible when not read-only
 			if(!isreadonly)
 			{
-				// Flush writing changes
+				// An explicit flush (including disposal) is a publication boundary,
+				// even if a directory update scope is still open.
+				if(directorydirty) WriteHeadersNow();
 				if(writer != null) writer.Flush();
 				if(file != null) file.Flush();
 			}
@@ -291,9 +336,6 @@ namespace CodeImp.DoomBuilder.IO
 		{
 			Lump lump;
 
-			// We will be adding a lump
-			numlumps++;
-			
 			// Extend the file
 			file.SetLength(file.Length + datalength + 16);
 			
@@ -320,7 +362,6 @@ namespace CodeImp.DoomBuilder.IO
 			l = lumps[index];
 			lumps.RemoveAt(index);
 			l.Dispose();
-			numlumps--;
 			
 			// Write the new headers
 			WriteHeaders();
@@ -332,7 +373,6 @@ namespace CodeImp.DoomBuilder.IO
 			// Remove from list
 			lumps.Remove(lump);
 			lump.Dispose();
-			numlumps--;
 			
 			// Write the new headers
 			WriteHeaders();

@@ -21,10 +21,17 @@ namespace CodeImp.DoomBuilder.IO
 
         internal static Dictionary<string, byte[]> ReadRecovery(WAD file, byte[] metadata)
         {
+            List<EnhancedRecord> records;
+            return ReadRecovery(file, metadata, out records);
+        }
+
+        private static Dictionary<string, byte[]> ReadRecovery(WAD file, byte[] metadata,
+            out List<EnhancedRecord> records)
+        {
             Dictionary<string, byte[]> baked = new Dictionary<string, byte[]>();
             foreach(string name in EnhancedMapData.CheckedNames)
                 baked.Add(name, ReadLump(file, name));
-            return EnhancedMapData.Recover(metadata, baked);
+            return EnhancedMapData.Recover(metadata, baked, out records);
         }
 
         private void SetLump(string name, byte[] bytes)
@@ -40,26 +47,28 @@ namespace CodeImp.DoomBuilder.IO
         public override MapSet Read(MapSet map, string mapname)
         {
             byte[] metadata = ReadLump(wad, "ENHANCED");
+            List<EnhancedRecord> records = null;
             if(metadata != null)
             {
                 if(EnhancedMapData.IsBaked(metadata))
                 {
-                    Dictionary<string, byte[]> restored = ReadRecovery(wad, metadata);
+                    Dictionary<string, byte[]> restored = ReadRecovery(wad, metadata, out records);
                     // The WAD here is the editor's isolated temporary map, not the user's file.
-                    foreach(KeyValuePair<string, byte[]> pair in restored)
-                        SetLump(pair.Key, pair.Value);
+                    using(wad.DeferDirectoryWrites())
+                    {
+                        foreach(KeyValuePair<string, byte[]> pair in restored)
+                            SetLump(pair.Key, pair.Value);
+                    }
                     General.WriteLogLine("Restored editable ENHANCED geometry from BAKED 2.");
                 }
-                else EnhancedMapData.Parse(metadata);
+                else records = EnhancedMapData.Parse(metadata);
             }
-            return base.Read(map, mapname);
+            return ReadNativeMap(map, mapname, records);
         }
 
-        protected override void ReadEnhancedLinks(Dictionary<int, Sector> sectors, Dictionary<int, Linedef> lines, Dictionary<int, Thing> things)
+        protected override void ReadEnhancedLinks(IList<EnhancedRecord> records, Dictionary<int, Sector> sectors,
+            Dictionary<int, Linedef> lines, Dictionary<int, Thing> things)
         {
-            byte[] metadata = ReadLump(wad, "ENHANCED");
-            if(metadata == null) return;
-            List<EnhancedRecord> records = EnhancedMapData.Parse(metadata);
             // Restore the editor controls before resolving any surface links.
             foreach(EnhancedRecord record in records)
             {
@@ -166,6 +175,11 @@ namespace CodeImp.DoomBuilder.IO
             index = 0;
             foreach(T element in elements)
             {
+                if(!element.HasEnhancedReferences)
+                {
+                    index++;
+                    continue;
+                }
                 foreach(EnhancedReference reference in element.EnhancedReferences)
                 {
                     int donor;
@@ -231,14 +245,16 @@ namespace CodeImp.DoomBuilder.IO
                 if(receptor.HasVirtualFlat || (donor.HasVirtualFlat && record.Kind == EnhancedKind.Volume))
                     throw new InvalidDataException("ENHANCED: virtual sectors are false-flat donors only.");
             }
+            // Encode validates the typed records before any geometry is written.
             byte[] metadata = EnhancedMapData.Encode(records);
-            // Validate before writing any geometry, including duplicate/self references.
-            if(metadata != null) EnhancedMapData.Parse(metadata);
-            base.Write(map, mapname, position);
-            SetLump("ENHANCED", metadata);
-            // Never retain stale generated nodes beside restored, newly written source geometry.
-            foreach(string name in new string[] { "SEGS", "SSECTORS", "LEAFS", "NODES", "BLOCKMAP", "REJECT" })
-                SetLump(name, null);
+            using(wad.DeferDirectoryWrites())
+            {
+                base.Write(map, mapname, position);
+                SetLump("ENHANCED", metadata);
+                // Never retain stale generated nodes beside restored, newly written source geometry.
+                foreach(string name in new string[] { "SEGS", "SSECTORS", "LEAFS", "NODES", "BLOCKMAP", "REJECT" })
+                    SetLump(name, null);
+            }
         }
     }
 }
