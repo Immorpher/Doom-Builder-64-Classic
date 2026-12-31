@@ -198,21 +198,70 @@ namespace CodeImp.DoomBuilder.IO
 
             byte[] reject;
             if(baked.TryGetValue("REJECT", out reject) && reject != null)
-            {
-                Require(reject.Length == ((long)compiledSectors * compiledSectors + 7) / 8,
-                    "explorer has an invalid baked REJECT table.");
-                byte[] projected = new byte[(int)(((long)originalSectors * originalSectors + 7) / 8)];
-                for(int a = 0; a < originalSectors; a++)
-                    for(int b = 0; b < originalSectors; b++)
-                    {
-                        long from = (long)a * compiledSectors + b;
-                        long to = (long)a * originalSectors + b;
-                        if((reject[(int)(from >> 3)] & (1 << (int)(from & 7))) != 0)
-                            projected[(int)(to >> 3)] |= (byte)(1 << (int)(to & 7));
-                    }
-                result.Add("REJECT", projected);
-            }
+                result.Add("REJECT", ProjectReject(reject, originalSectors, compiledSectors));
             return result;
+        }
+
+        // REJECT rows are bit-packed without padding between rows. Copy whole
+        // bytes whenever possible, preserving both directions of each pair.
+        internal static byte[] ProjectReject(byte[] reject, int originalSectors, int compiledSectors)
+        {
+            Require(originalSectors >= 0 && originalSectors <= compiledSectors,
+                "explorer cannot map changed sector indices.");
+            Require(reject.Length == ((long)compiledSectors * compiledSectors + 7) / 8,
+                "explorer has an invalid baked REJECT table.");
+            long bitCount = (long)originalSectors * originalSectors;
+            byte[] projected = new byte[(int)((bitCount + 7) / 8)];
+            if(originalSectors == compiledSectors)
+            {
+                Buffer.BlockCopy(reject, 0, projected, 0, projected.Length);
+                int tail = (int)(bitCount & 7);
+                if(tail != 0) projected[projected.Length - 1] &= (byte)((1 << tail) - 1);
+                return projected;
+            }
+
+            for(int row = 0; row < originalSectors; row++)
+            {
+                long from = (long)row * compiledSectors;
+                long to = (long)row * originalSectors;
+                int remaining = originalSectors;
+                int destShift = (int)(to & 7);
+                // First finish the partial destination byte from the previous row.
+                if(destShift != 0)
+                {
+                    int n = Math.Min(remaining, 8 - destShift);
+                    projected[(int)(to >> 3)] |= (byte)(ReadRejectBits(reject, from, n) << destShift);
+                    from += n; to += n; remaining -= n;
+                }
+
+                int full = remaining >> 3;
+                if(full > 0)
+                {
+                    int src = (int)(from >> 3), dst = (int)(to >> 3);
+                    int shift = (int)(from & 7);
+                    if(shift == 0)
+                        Buffer.BlockCopy(reject, src, projected, dst, full);
+                    else
+                        for(int i = 0; i < full; i++)
+                            projected[dst + i] = (byte)(((reject[src + i] >> shift) |
+                                (reject[src + i + 1] << (8 - shift))) & 255);
+                    int copied = full * 8;
+                    from += copied; to += copied; remaining -= copied;
+                }
+
+                if(remaining > 0)
+                    projected[(int)(to >> 3)] |= (byte)ReadRejectBits(reject, from, remaining);
+            }
+            return projected;
+        }
+
+        private static int ReadRejectBits(byte[] source, long offset, int bits)
+        {
+            int index = (int)(offset >> 3), shift = (int)(offset & 7);
+            int value = source[index] >> shift;
+            if(shift + bits > 8)
+                value |= source[index + 1] << (8 - shift);
+            return value & ((1 << bits) - 1);
         }
 
         // Hex-encoded UTF-8 keeps labels unambiguous even with spaces, quotes,

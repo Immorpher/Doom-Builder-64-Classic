@@ -19,46 +19,76 @@ namespace CodeImp.DoomBuilder.BuilderModes
         private sealed class Blockmap
         {
             public readonly int X, Y, Width, Height, Bytes;
-            public readonly int[][] Blocks;
-            public readonly int[] Offsets;
+            private readonly byte[] data;
+            private readonly int firstList;
+            private readonly int[] lengths;
             public readonly HashSet<int> Included = new HashSet<int>();
             public readonly int Unique, Invalid;
             public Blockmap(byte[] data, int lineCount)
             {
                 if(data.Length < 8 || (data.Length & 1) != 0) throw new InvalidDataException("Invalid BLOCKMAP header.");
+                this.data = data;
                 Bytes = data.Length;
                 X = (short)Word(data,0); Y = (short)Word(data,1);
                 Width = Word(data,2); Height = Word(data,3);
                 long count = (long)Width * Height;
-                if(count == 0 || count > data.Length / 2 - 4) throw new InvalidDataException("Invalid BLOCKMAP dimensions.");
-                Blocks = new int[(int)count][]; Offsets = new int[(int)count];
-                Dictionary<int,int[]> lists = new Dictionary<int,int[]>();
-                for(int i=0;i<Blocks.Length;i++)
+                int words = data.Length / 2;
+                if(count == 0 || count > words - 4) throw new InvalidDataException("Invalid BLOCKMAP dimensions.");
+                firstList = 4 + (int)count;
+
+                // Keep the packed block table and collision lists. Only
+                // referenced list starts need their lengths cached.
+                HashSet<int> offsets = new HashSet<int>();
+                for(int i = 0; i < count; i++) offsets.Add(GetOffset(i));
+                Unique = offsets.Count;
+                List<int> starts = new List<int>(offsets);
+                starts.Sort();
+
+                // Offsets are unsigned words, but a list can extend beyond
+                // the largest addressable starting offset.
+                int addressableEnd = Math.Min(words, 65536);
+                int lastStart = firstList - 1;
+                foreach(int offset in starts)
+                    if(offset >= firstList && offset < addressableEnd) lastStart = offset;
+                lengths = new int[lastStart - firstList + 1];
+
+                // Visit starts in order. Any later start inside the range
+                // already scanned has the same terminator (or invalid word).
+                int scannedUntil = firstList;
+                bool valid = false;
+                foreach(int offset in starts)
                 {
-                    int offset = Word(data,i+4); Offsets[i] = offset;
-                    int[] lines;
-                    if(!lists.TryGetValue(offset,out lines))
+                    if(offset < firstList || offset >= addressableEnd) continue;
+                    if(offset >= scannedUntil)
                     {
-                        // Doom 64 starts reading at the offset itself, not offset+1.
-                        if(offset >= 4+Blocks.Length && offset < data.Length/2)
+                        int p = offset, value = -1;
+                        while(p < words)
                         {
-                            List<int> list = new List<int>();
-                            for(int p=offset;p<data.Length/2;p++)
-                            {
-                                int value = Word(data,p);
-                                if(value==65535) { lines=list.ToArray(); break; }
-                                if(value>=lineCount) break;
-                                list.Add(value);
-                            }
+                            value = Word(data,p);
+                            if(value == 65535 || value >= lineCount) break;
+                            p++;
                         }
-                        lists.Add(offset,lines);
-                        if(lines!=null) foreach(int line in lines) Included.Add(line);
+                        valid = p < words && value == 65535;
+                        scannedUntil = p < words ? p + 1 : words;
+                        // Only validated lists contribute to the included set.
+                        if(valid)
+                            for(int i = offset; i < p; i++) Included.Add(Word(data,i));
                     }
-                    Blocks[i]=lines;
-                    if(lines==null) Invalid++;
+                    lengths[offset - firstList] = valid ? scannedUntil - 1 - offset : -1;
                 }
-                Unique=lists.Count;
+                for(int i = 0; i < count; i++)
+                    if(GetListLength(GetOffset(i)) < 0) Invalid++;
             }
+
+            public int GetOffset(int block) { return Word(data,block + 4); }
+            // Only actual block offsets (returned by GetOffset) are queried.
+            public int GetListLength(int offset)
+            {
+                int index = offset - firstList;
+                return index >= 0 && index < lengths.Length ? lengths[index] : -1;
+            }
+            // Doom 64 starts reading at the offset itself, not offset+1.
+            public int GetLine(int offset, int index) { return Word(data,offset + index); }
             private static int Word(byte[] data,int index) { return data[index*2] | (data[index*2+1]<<8); }
         }
         private Blockmap snapshot;
@@ -108,7 +138,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             building=true; rebuild.Enabled=false;
             try
             {
-                Dictionary<string,byte[]> lumps=BuildSnapshotWithProgress(force);
+                Dictionary<string,byte[]> lumps=ExplorerSnapshotProgress.Build("Blockmap Mode", force);
                 byte[] data, lines;
                 if(!lumps.TryGetValue("BLOCKMAP",out data) || !lumps.TryGetValue("LINEDEFS",out lines) || lines.Length%16!=0)
                     throw new InvalidDataException("Missing BLOCKMAP or invalid LINEDEFS.");
@@ -130,40 +160,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
             finally { building=false; rebuild.Enabled=true; }
             UpdateStatus(); OnRedrawDisplay();
         }
-        private static Dictionary<string,byte[]> BuildSnapshotWithProgress(bool force)
-        {
-            Dictionary<string,byte[]> result=null;
-            Exception failure=null;
-            using(Form progress=new Form())
-            {
-                progress.Text="Blockmap Mode";
-                progress.ClientSize=new Size(360,66);
-                progress.FormBorderStyle=FormBorderStyle.FixedDialog;
-                progress.StartPosition=FormStartPosition.CenterParent;
-                progress.ControlBox=false;
-                progress.ShowInTaskbar=false;
-                Label label=new Label { Left=12, Top=10, Width=336, Text="Preparing temporary map and building nodes..." };
-                ProgressBar bar=new ProgressBar { Left=12, Top=32, Width=336, Height=20, Style=ProgressBarStyle.Marquee };
-                progress.Controls.AddRange(new Control[] { label, bar });
-                progress.Shown+=delegate
-                {
-                    progress.BeginInvoke(new MethodInvoker(delegate
-                    {
-                        try
-                        {
-                            // As in Visible Geometry Mode, keep map serialization on the UI thread.
-                            progress.Refresh();
-                            result=General.Map.BuildExplorerSnapshot(force);
-                        }
-                        catch(Exception e) { failure=e; }
-                        finally { progress.Close(); }
-                    }));
-                };
-                progress.ShowDialog();
-            }
-            if(failure!=null) throw failure;
-            return result;
-        }
         private void UpdateStatus()
         {
             if(state==null) return;
@@ -173,9 +169,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
                 snapshot.Width,snapshot.Height,snapshot.Bytes,snapshot.Unique,builtLines.Count-snapshot.Included.Count,snapshot.Invalid);
             if(hovered>=0)
             {
-                int[] lines=snapshot.Blocks[hovered];
+                int offset=snapshot.GetOffset(hovered), length=snapshot.GetListLength(offset);
                 info+=string.Format(" | Block {0},{1}: {2}, offset {3}",hovered%snapshot.Width,hovered/snapshot.Width,
-                    lines==null?"invalid":lines.Length+" lines",snapshot.Offsets[hovered]*2);
+                    length<0?"invalid":length+" lines",offset*2);
             }
             General.Interface.DisplayStatus(StatusType.Info,(dirty?"Outdated: ":"")+info);
         }
@@ -239,15 +235,16 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     int x0=Math.Max(0,(int)Math.Floor((Math.Min(a.x,b.x)-snapshot.X)/128)), x1=Math.Min(snapshot.Width-1,(int)Math.Floor((Math.Max(a.x,b.x)-snapshot.X)/128));
                     int y0=Math.Max(0,(int)Math.Floor((Math.Min(a.y,b.y)-snapshot.Y)/128)), y1=Math.Min(snapshot.Height-1,(int)Math.Floor((Math.Max(a.y,b.y)-snapshot.Y)/128));
                     bool shared=hovered>=0 && (Control.ModifierKeys & Keys.Shift)!=0;
+                    int sharedOffset=shared?snapshot.GetOffset(hovered):-1;
                     for(int y=y0;y<=y1;y++) for(int x=x0;x<=x1;x++)
                     {
-                        int i=y*snapshot.Width+x; int[] list=snapshot.Blocks[i];
+                        int offset=snapshot.GetOffset(y*snapshot.Width+x), length=snapshot.GetListLength(offset);
                         // Provisional density scale: yellow at 16 references, red at 32.
-                        double t=list==null?0:Math.Min(2,list.Length/16.0);
-                        PixelColor c=list==null?new PixelColor(150,220,0,220):list.Length==0?new PixelColor(255,0,0,0):new PixelColor(110,(byte)(t<1?35+220*t:255),(byte)(t<1?80+175*t:255*(2-t)),(byte)(t<1?230*(1-t):0));
+                        double t=length<0?0:Math.Min(2,length/16.0);
+                        PixelColor c=length<0?new PixelColor(150,220,0,220):length==0?new PixelColor(255,0,0,0):new PixelColor(110,(byte)(t<1?35+220*t:255),(byte)(t<1?80+175*t:255*(2-t)),(byte)(t<1?230*(1-t):0));
                         float left=snapshot.X+x*128, bottom=snapshot.Y+y*128;
                         renderer.RenderRectangleFilled(new RectangleF(left,bottom,128,128),c,true);
-                        PixelColor edge=(shared && snapshot.Offsets[i]==snapshot.Offsets[hovered])?new PixelColor(255,255,255,255):new PixelColor(100,110,110,110);
+                        PixelColor edge=(shared && offset==sharedOffset)?new PixelColor(255,255,255,255):new PixelColor(100,110,110,110);
                         renderer.RenderLine(new Vector2D(left,bottom),new Vector2D(left+128,bottom),1,edge,true);
                         renderer.RenderLine(new Vector2D(left,bottom),new Vector2D(left,bottom+128),1,edge,true);
                         if(shared || x==snapshot.Width-1) renderer.RenderLine(new Vector2D(left+128,bottom),new Vector2D(left+128,bottom+128),1,edge,true);
@@ -259,11 +256,15 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     PixelColor c=ExplicitNoBlockmap(l)?new PixelColor(255,255,65,65):Legacy(l)?new PixelColor(255,255,210,50):(includedLines!=null && !includedLines.Contains(l) && !excludedAtBuild.Contains(l))?new PixelColor(255,150,150,150):new PixelColor(255,75,220,125);
                     DrawLine(l,c,1.5f);
                 }
-                if(snapshot!=null && hovered>=0 && snapshot.Blocks[hovered]!=null)
-                    foreach(int index in snapshot.Blocks[hovered])
+                if(snapshot!=null && hovered>=0)
+                {
+                    int offset=snapshot.GetOffset(hovered), length=snapshot.GetListLength(offset);
+                    for(int i=0; i<length; i++)
                     {
+                        int index=snapshot.GetLine(offset,i);
                         Linedef l=builtLines[index]; if(!l.IsDisposed && l.Index==index) DrawLine(l,new PixelColor(255,255,245,180),2.5f);
                     }
+                }
                 if(hoverline!=null && !hoverline.IsDisposed) DrawLine(hoverline,General.Colors.Highlight,3);
                 renderer.Finish();
             }

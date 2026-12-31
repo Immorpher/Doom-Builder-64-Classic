@@ -56,7 +56,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
             building=true; rebuild.Enabled=false;
             try
             {
-                Dictionary<string,byte[]> lumps=BuildSnapshotWithProgress(force);
+                Dictionary<string,byte[]> lumps=ExplorerSnapshotProgress.Build("Reject Mode", force);
                 byte[] data,sectors;
                 int n=General.Map.Map.Sectors.Count;
                 if(!lumps.TryGetValue("SECTORS",out sectors) || sectors.Length!=24L*n)
@@ -76,40 +76,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
             }
             finally { building=false; rebuild.Enabled=true; }
             UpdateStatus(); OnRedrawDisplay();
-        }
-        private static Dictionary<string,byte[]> BuildSnapshotWithProgress(bool force)
-        {
-            Dictionary<string,byte[]> result=null;
-            Exception failure=null;
-            using(Form progress=new Form())
-            {
-                progress.Text="Reject Mode";
-                progress.ClientSize=new Size(360,66);
-                progress.FormBorderStyle=FormBorderStyle.FixedDialog;
-                progress.StartPosition=FormStartPosition.CenterParent;
-                progress.ControlBox=false;
-                progress.ShowInTaskbar=false;
-                Label label=new Label { Left=12, Top=10, Width=336, Text="Preparing temporary map and building nodes..." };
-                ProgressBar bar=new ProgressBar { Left=12, Top=32, Width=336, Height=20, Style=ProgressBarStyle.Marquee };
-                progress.Controls.AddRange(new Control[] { label, bar });
-                progress.Shown+=delegate
-                {
-                    progress.BeginInvoke(new MethodInvoker(delegate
-                    {
-                        try
-                        {
-                            // As in Visible Geometry Mode, keep map serialization on the UI thread.
-                            progress.Refresh();
-                            result=General.Map.BuildExplorerSnapshot(force);
-                        }
-                        catch(Exception e) { failure=e; }
-                        finally { progress.Close(); }
-                    }));
-                };
-                progress.ShowDialog();
-            }
-            if(failure!=null) throw failure;
-            return result;
         }
         private bool Rejected(int from,int to)
         {
@@ -177,8 +143,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
                         c=a?(b?Color.Black:Color.DarkMagenta):(b?Color.Olive:Color.Green);
                     }
                     if(s.Effect==999 || (EnhancedSurfaceEditor.Active && s.EnhancedBlindToMonsters)) c=Color.FromArgb(100,65,168);
+                    int argb=c.ToArgb();
                     foreach(FlatVertex original in s.FlatVertices)
-                    { FlatVertex v=original; v.c=c.ToArgb(); verts.Add(v); }
+                    { FlatVertex v=original; v.c=argb; verts.Add(v); }
                 }
                 if(verts.Count>0) renderer.RenderGeometry(verts.ToArray(),null,true);
                 renderer.Finish();

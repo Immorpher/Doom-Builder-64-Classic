@@ -144,6 +144,7 @@
     <Compile Include="ClassicModes\EnhancedSurfaceTools.cs" />
     <Compile Include="ClassicModes\SoundPropagationMode.cs" />
     <Compile Include="ClassicModes\EchoMode.cs" />
+    <Compile Include="ClassicModes\ExplorerSnapshotProgress.cs" />
     <Compile Include="ClassicModes\BlockmapExplorerMode.cs" />
     <Compile Include="ClassicModes\RejectMode.cs" />
     <Compile Include="ClassicModes\ThingsMode.cs" />
