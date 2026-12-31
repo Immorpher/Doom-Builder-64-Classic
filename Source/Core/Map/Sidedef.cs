@@ -298,9 +298,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 		
-		/// <summary>
-		/// This checks if a texture is required
-		/// </summary>
+		// This checks if a texture is required
 		public bool HighRequired()
 		{
 			// Doublesided?
@@ -315,18 +313,14 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This checks if a texture is required
-		/// </summary>
+		// This checks if a texture is required
 		public bool MiddleRequired()
 		{
 			// Texture is required when the line is singlesided
 			return (Other == null);
 		}
 
-		/// <summary>
-		/// This checks if a texture is required
-		/// </summary>
+		// This checks if a texture is required
 		public bool LowRequired()
 		{
 			// Doublesided?
@@ -341,9 +335,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This returns the height of the upper wall part. Returns 0 when no upper part exists.
-		/// </summary>
+		// This returns the height of the upper wall part. Returns 0 when no upper part exists.
 		public int GetHighHeight()
 		{
 			Sidedef other = this.Other;
@@ -360,9 +352,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This returns the height of the middle wall part.
-		/// </summary>
+		// This returns the height of the middle wall part.
 		public int GetMiddleHeight()
 		{
 			Sidedef other = this.Other;
@@ -382,9 +372,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This returns the height of the lower wall part. Returns 0 when no lower part exists.
-		/// </summary>
+		// This returns the height of the lower wall part. Returns 0 when no lower part exists.
 		public int GetLowHeight()
 		{
 			Sidedef other = this.Other;

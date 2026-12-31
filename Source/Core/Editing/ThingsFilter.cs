@@ -207,9 +207,7 @@ namespace CodeImp.DoomBuilder.Editing
 			}
 		}
 		
-		/// <summary>
-		/// This checks if a thing is visible. Throws an exception when the specified Thing does not exist in the map (filter not updated?).
-		/// </summary>
+		// This checks if a thing is visible. Throws an exception when the specified Thing does not exist in the map (filter not updated?).
 		public bool IsThingVisible(Thing t)
 		{
 			return thingsvisiblestate[t];
@@ -259,9 +257,7 @@ namespace CodeImp.DoomBuilder.Editing
 			thingsvisiblestate = null;
 		}
 		
-		/// <summary>
-		/// This updates the list of things.
-		/// </summary>
+		// This updates the list of things.
 		public virtual void Update()
 		{
 			AdjustForMapFormat();

@@ -552,17 +552,13 @@ namespace CodeImp.DoomBuilder.Rendering
 			}
 		}
 		
-		/// <summary>
-		/// This unprojects display coordinates (screen space) to map coordinates
-		/// </summary>
+		// This unprojects display coordinates (screen space) to map coordinates
 		public Vector2D DisplayToMap(Vector2D mousepos)
 		{
 			return mousepos.GetInvTransformed(-translatex, -translatey, scaleinv, -scaleinv);
 		}
 		
-		/// <summary>
-		/// This projects map coordinates to display coordinates (screen space)
-		/// </summary>
+		// This projects map coordinates to display coordinates (screen space)
 		public Vector2D MapToDisplay(Vector2D mappos)
 		{
 			return mappos.GetTransformed(translatex, translatey, scale, -scale);

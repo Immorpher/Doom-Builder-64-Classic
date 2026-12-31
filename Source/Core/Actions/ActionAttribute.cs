@@ -27,9 +27,7 @@ using System.Reflection;
 
 namespace CodeImp.DoomBuilder.Actions
 {
-	/// <summary>
-	/// This binds a method to an action.
-	/// </summary>
+	// This binds a method to an action.
 	[AttributeUsage(AttributeTargets.Method, Inherited = true, AllowMultiple = true)]
 	public class ActionAttribute : Attribute
 	{
@@ -44,14 +42,10 @@ namespace CodeImp.DoomBuilder.Actions
 
 		#region ================== Properties
 
-		/// <summary>
-		/// Set to true to indicate this is a core Doom Builder action when used within a plugin.
-		/// </summary>
+		// Set to true to indicate this is a core Doom Builder action when used within a plugin.
 		public bool BaseAction { get { return baseaction; } set { baseaction = value; } }
 
-		/// <summary>
-		/// Set this to the name of the plugin library when this action is defined by another plugin. The library name is the filename without extension.
-		/// </summary>
+		// Set this to the name of the plugin library when this action is defined by another plugin. The library name is the filename without extension.
 		public string Library { get { return library; } set { library = value; } }
 
 		internal string ActionName { get { return action; } }
@@ -60,10 +54,8 @@ namespace CodeImp.DoomBuilder.Actions
 
 		#region ================== Constructor / Disposer
 
-		/// <summary>
-		/// This binds a method to an action.
-		/// </summary>
-		/// <param name="action">The action name as defined in Actions.cfg resource.</param>
+		// This binds a method to an action.
+		// action: The action name as defined in Actions.cfg resource.
 		public ActionAttribute(string action)
 		{
 			// Initialize

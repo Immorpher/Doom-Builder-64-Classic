@@ -143,21 +143,15 @@ namespace CodeImp.DoomBuilder.Editing
 		
 		public bool IsDisposed { get { return isdisposed; } }
 		
-		/// <summary>
-		/// This can be used to ignore insignificant element property changes. Any property changes
-		/// that are made while this is set to True will not be undoable. Use with great care!
-		/// </summary>
+		// This can be used to ignore insignificant element property changes. Any property changes
+		// that are made while this is set to True will not be undoable. Use with great care!
 		public bool IgnorePropChanges { get { return ignorepropchanges; } set { ignorepropchanges = value; } }
 		
-		/// <summary>
-		/// After undo or redo, this returns if the geometry changed. This includes add/remove operations
-		/// on sectors, linedefs, sidedefs and vertices, references changes and property changes on vertices.
-		/// </summary>
+		// After undo or redo, this returns if the geometry changed. This includes add/remove operations
+		// on sectors, linedefs, sidedefs and vertices, references changes and property changes on vertices.
 		public bool GeometryChanged { get { return geometrychanged; } }
 
-		/// <summary>
-		/// After undo or redo, this returns if things were added/removed. This does not include thing property changes.
-		/// </summary>
+		// After undo or redo, this returns if things were added/removed. This does not include thing property changes.
 		public bool PopulationChanged { get { return populationchanged; } }
 		
 		#endregion
@@ -475,24 +469,20 @@ namespace CodeImp.DoomBuilder.Editing
 			General.MainWindow.UpdateInterface();
 		}
 
-		/// <summary>
-		/// This makes an undo and returns the unique ticket id. Also automatically indicates that the map is changed.
-		/// </summary>
-		/// <param name="description">Any description you want the undo to be named. Should be something related to the changes you are about to make.</param>
-		/// <returns>Ticket ID that identifies the created undo level.</returns>
+		// This makes an undo and returns the unique ticket id. Also automatically indicates that the map is changed.
+		// description: Any description you want the undo to be named. Should be something related to the changes you are about to make.
+		// Returns: Ticket ID that identifies the created undo level.
 		public int CreateUndo(string description)
 		{
 			return CreateUndo(description, null, 0, 0);
 		}
 		
-		/// <summary>
-		/// This makes an undo and returns the unique ticket id. Also automatically indicates that the map is changed.
-		/// </summary>
-		/// <param name="description">Any description you want the undo to be named. Should be something related to the changes you are about to make.</param>
-		/// <param name="groupsource">The object creating the undo. All objects from within the same plugin are equal, so it is safe to just use 'this' everywhere. This is only used for undo grouping and you can use 'null' if you don't want undo grouping.</param>
-		/// <param name="groupid">The undo group id you want this undo level to group with (undos only group together if the previous undo has the same source, id and tag). Group 0 indicates no grouping.</param>
-		/// <param name="grouptag">The undo group tag you want this undo level to group with (undos only group together if the previous undo has the same source, id and tag). Use at your own discretion.</param>
-		/// <returns>Ticket ID that identifies the created undo level. Returns -1 when no undo level was created.</returns>
+		// This makes an undo and returns the unique ticket id. Also automatically indicates that the map is changed.
+		// description: Any description you want the undo to be named. Should be something related to the changes you are about to make.
+		// groupsource: The object creating the undo. All objects from within the same plugin are equal, so it is safe to just use 'this' everywhere. This is only used for undo grouping and you can use 'null' if you don't want undo grouping.
+		// groupid: The undo group id you want this undo level to group with (undos only group together if the previous undo has the same source, id and tag). Group 0 indicates no grouping.
+		// grouptag: The undo group tag you want this undo level to group with (undos only group together if the previous undo has the same source, id and tag). Use at your own discretion.
+		// Returns: Ticket ID that identifies the created undo level. Returns -1 when no undo level was created.
 		public int CreateUndo(string description, object groupsource, int groupid, int grouptag)
 		{
 			Plugin p = null;

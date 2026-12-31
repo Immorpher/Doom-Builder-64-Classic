@@ -71,9 +71,7 @@ namespace CodeImp.DoomBuilder.Actions
 		public bool IsDisposed { get { return isdisposed; } }
 		internal bool ExclusiveRequested { get { return exclusiverequested; } }
 		
-		/// <summary>
-		/// Current executing action. This returns Null when no action is invoked.
-		/// </summary>
+		// Current executing action. This returns Null when no action is invoked.
 		public Action Current { get { return currentaction; } internal set { currentaction = value; } }
 		
 		#endregion
@@ -688,10 +686,8 @@ namespace CodeImp.DoomBuilder.Actions
 			exclusiverequested = false;
 		}
 		
-		/// <summary>
-		/// This asks for exclusive invokation of the current BeginAction or EndAction.
-		/// Returns true when successull, false when denied (already given to another caller)
-		/// </summary>
+		// This asks for exclusive invokation of the current BeginAction or EndAction.
+		// Returns true when successull, false when denied (already given to another caller)
 		public bool RequestExclusiveInvokation()
 		{
 			if(exclusiverequested)

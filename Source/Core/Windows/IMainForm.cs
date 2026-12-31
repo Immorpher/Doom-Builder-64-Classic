@@ -88,31 +88,31 @@ namespace CodeImp.DoomBuilder.Windows
 		// 
 		// This browses the lindef types
 		// 
-		// Returns the new action or the same action when cancelled</returns>
+		// Returns the new action or the same action when cancelled
 		int BrowseLinedefActions(IWin32Window owner, int initialvalue);
 		
 		// 
 		// This browses sector effects
 		// 
-		// Returns the new effect or the same effect when cancelled</returns>
+		// Returns the new effect or the same effect when cancelled
 		int BrowseSectorEffect(IWin32Window owner, int initialvalue);
 
 		// 
 		// This browses for a texture
 		// 
-		// Returns the new texture name or the same texture name when cancelled</returns>
+		// Returns the new texture name or the same texture name when cancelled
 		string BrowseTexture(IWin32Window owner, string initialvalue);
 
 		// 
 		// This browses for a flat
 		// 
-		// Returns the new flat name or the same flat name when cancelled</returns>
+		// Returns the new flat name or the same flat name when cancelled
 		string BrowseFlat(IWin32Window owner, string initialvalue);
 
 		// 
 		// THis browses for a thing type
 		// 
-		// Returns the new thing type or the same thing type when cancelled</returns>
+		// Returns the new thing type or the same thing type when cancelled
 		int BrowseThingType(IWin32Window owner, int initialvalue);
 		
 		// 
@@ -140,9 +140,9 @@ namespace CodeImp.DoomBuilder.Windows
 		// 
 		// This method invokes the action specified on the Tag property of the given menu item.
 		// 
-		// <param name="sender">Menu item with Tag property set to the name of an action
-		// that you want to invoke.</param>
-		// <param name="e">Unused.</param>
+		// sender: Menu item with Tag property set to the name of an action
+		// that you want to invoke.
+		// e: Unused.
 		void InvokeTaggedAction(object sender, EventArgs e);
 		
 		// 

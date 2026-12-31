@@ -54,29 +54,19 @@ namespace CodeImp.DoomBuilder.Windows
 	
 	public enum StatusType : int
 	{
-		/// <summary>
-		/// When no particular information is to be displayed. The messages displayed depends on running background processes.
-		/// </summary>
+		// When no particular information is to be displayed. The messages displayed depends on running background processes.
 		Ready,
 		
-		/// <summary>
-		/// Shows action information and flashes up the status icon once.
-		/// </summary>
+		// Shows action information and flashes up the status icon once.
 		Action,
 		
-		/// <summary>
-		/// Shows information without flashing the icon.
-		/// </summary>
+		// Shows information without flashing the icon.
 		Info,
 		
-		/// <summary>
-		/// Shows information with the busy icon.
-		/// </summary>
+		// Shows information with the busy icon.
 		Busy,
 		
-		/// <summary>
-		/// Shows a warning, makes a warning sound and flashes a warning icon.
-		/// </summary>
+		// Shows a warning, makes a warning sound and flashes a warning icon.
 		Warning
 	}
 }

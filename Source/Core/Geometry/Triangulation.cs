@@ -33,10 +33,8 @@ using CodeImp.DoomBuilder.IO;
 
 namespace CodeImp.DoomBuilder.Geometry
 {
-	/// <summary>
-	/// Responsible for creating sector polygons.
-	/// Performs triangulation of sectors by using ear clipping.
-	/// </summary>
+	// Responsible for creating sector polygons.
+	// Performs triangulation of sectors by using ear clipping.
 	public sealed class Triangulation
 	{
 		#region ================== Delegates

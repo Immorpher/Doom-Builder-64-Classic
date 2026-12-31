@@ -90,39 +90,27 @@ namespace CodeImp.DoomBuilder.VisualModes
 		internal Matrix CageScales { get { return cagescales; } }
 		internal int CageColor { get { return cagecolor; } }
 
-		/// <summary>
-		/// Set to True to use billboarding for this thing. When using billboarding,
-		/// the geometry will be rotated on the XY plane to face the camera.
-		/// </summary>
+		// Set to True to use billboarding for this thing. When using billboarding,
+		// the geometry will be rotated on the XY plane to face the camera.
 		public bool Billboard { get { return billboard; } set { billboard = value; } }
 
-		/// <summary>
-		/// Returns the Thing that this VisualThing is created for.
-		/// </summary>
+		// Returns the Thing that this VisualThing is created for.
 		public Thing Thing { get { return thing; } }
 
-		/// <summary>
-		/// Render pass in which this geometry must be rendered. Default is Solid.
-		/// </summary>
+		// Render pass in which this geometry must be rendered. Default is Solid.
 		public RenderPass RenderPass { get { return (RenderPass)renderpass; } set { renderpass = (int)value; } }
 		
-		/// <summary>
-		/// Image to use as texture on the geometry.
-		/// </summary>
+		// Image to use as texture on the geometry.
 		public ImageData Texture
 		{
 			get { return ((textures != null) && (spriteframe < textures.Length)) ? textures[spriteframe] : null; }
 			set { textures = new ImageData[] { value }; spriteframe = 0; }
 		}
 
-		/// <summary>
-		/// Disposed or not?
-		/// </summary>
+		// Disposed or not?
 		public bool IsDisposed { get { return isdisposed; } }
 
-		/// <summary>
-		/// Selected or not? This is only used by the core to determine what color to draw it with.
-		/// </summary>
+		// Selected or not? This is only used by the core to determine what color to draw it with.
 		public bool Selected { get { return selected; } set { selected = value; } }
 		
 		#endregion
@@ -199,34 +187,26 @@ namespace CodeImp.DoomBuilder.VisualModes
 			//Update();
 		}
 
-		/// <summary>
-		/// Sets the size of the cage around the thing geometry.
-		/// </summary>
+		// Sets the size of the cage around the thing geometry.
 		public void SetCageSize(float radius, float height)
 		{
 			cagescales = Matrix.Scaling(radius, radius, height);
 		}
 
-		/// <summary>
-		/// Sets the color of the cage around the thing geometry.
-		/// </summary>
+		// Sets the color of the cage around the thing geometry.
 		public void SetCageColor(PixelColor color)
 		{
 			cagecolor = color.ToInt();
 		}
 
-		/// <summary>
-		/// This sets the position to use for the thing geometry.
-		/// </summary>
+		// This sets the position to use for the thing geometry.
 		public void SetPosition(Vector3D pos)
 		{
 			pos2d = new Vector2D(pos);
 			position = Matrix.Translation(D3DDevice.V3(pos));
 		}
 
-		/// <summary>
-		/// This sets the orientation to use for the thing geometry. When using this, you may want to turn off billboarding.
-		/// </summary>
+		// This sets the orientation to use for the thing geometry. When using this, you may want to turn off billboarding.
 		public void SetOrientation(Vector3D angles)
 		{
 			orientation = Matrix.RotationYawPitchRoll(angles.z, angles.y, angles.x);
@@ -241,10 +221,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 			SetFrameVertices(new WorldVertex[][] { copy });
 		}
 
-		/// <summary>
-		/// This sets the vertices for each rotation of the thing sprite. This must be used together with
-		/// SetFrameTextures and both must have the same number of items (either 1 or 8).
-		/// </summary>
+		// This sets the vertices for each rotation of the thing sprite. This must be used together with
+		// SetFrameTextures and both must have the same number of items (either 1 or 8).
 		protected void SetFrameVertices(WorldVertex[][] framevertices)
 		{
 			// Copy vertices
@@ -261,9 +239,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			updategeo = true;
 		}
 
-		/// <summary>
-		/// This sets the texture for each rotation of the thing sprite.
-		/// </summary>
+		// This sets the texture for each rotation of the thing sprite.
 		protected void SetFrameTextures(ImageData[] frametextures)
 		{
 			textures = new ImageData[frametextures.Length];
@@ -322,27 +298,21 @@ namespace CodeImp.DoomBuilder.VisualModes
 			}
 		}
 		
-		/// <summary>
-		/// This is called when the thing must be tested for line intersection. This should reject
-		/// as fast as possible to rule out all geometry that certainly does not touch the line.
-		/// </summary>
+		// This is called when the thing must be tested for line intersection. This should reject
+		// as fast as possible to rule out all geometry that certainly does not touch the line.
 		public virtual bool PickFastReject(Vector3D from, Vector3D to, Vector3D dir)
 		{
 			return false;
 		}
 		
-		/// <summary>
-		/// This is called when the thing must be tested for line intersection. This should perform
-		/// accurate hit detection and set u_ray to the position on the ray where this hits the geometry.
-		/// </summary>
+		// This is called when the thing must be tested for line intersection. This should perform
+		// accurate hit detection and set u_ray to the position on the ray where this hits the geometry.
 		public virtual bool PickAccurate(Vector3D from, Vector3D to, Vector3D dir, ref float u_ray)
 		{
 			return false;
 		}
 		
-		/// <summary>
-		/// This sorts things by distance from the camera. Farthest first.
-		/// </summary>
+		// This sorts things by distance from the camera. Farthest first.
 		public int CompareTo(VisualThing other)
 		{
 			return Math.Sign(other.cameradistance - this.cameradistance);

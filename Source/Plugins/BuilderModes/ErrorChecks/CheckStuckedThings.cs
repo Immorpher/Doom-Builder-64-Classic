@@ -96,7 +96,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		private int CheckThing(Thing t, BlockMap<BlockEntry> blockmap)
 		{
 			ThingTypeInfo info = General.Map.Data.GetThingInfo(t.Type);
-			bool stucked = false;
 
 			// Check this thing for getting stucked?
 			if( (info.ErrorCheck == ThingTypeInfo.THING_ERROR_INSIDE_STUCKED) &&
@@ -109,20 +108,20 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
 				// Go for all the lines to see if this thing is stucked
 				List<BlockEntry> blocks = blockmap.GetSquareRange(new RectangleF(lt.x, lt.y, (rb.x - lt.x), (rb.y - lt.y)));
-				Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
+				HashSet<Linedef> doneblocklines = new HashSet<Linedef>();
 				foreach(BlockEntry b in blocks)
 				{
 					foreach(Linedef l in b.Lines)
 					{
-						// Only test when sinlge-sided and not already checked
-						if((l.Back == null) && !doneblocklines.ContainsKey(l))
+						// Only test when single-sided and not already checked
+						if((l.Back == null) && doneblocklines.Add(l))
 						{
 							// Test if line ends are inside the thing
 							if(PointInRect(lt, rb, l.Start.Position) ||
 							   PointInRect(lt, rb, l.End.Position))
 							{
 								// Thing stucked in line!
-								stucked = true;
+								return 1;
 							}
 							// Test if the line intersects the square
 							else if(Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, lt.y, rb.x, lt.y) ||
@@ -131,45 +130,33 @@ namespace CodeImp.DoomBuilder.BuilderModes
 									Line2D.GetIntersection(l.Start.Position, l.End.Position, lt.x, rb.y, lt.x, lt.y))
 							{
 								// Thing stucked in line!
-								stucked = true;
+								return 1;
 							}
-
-							// Checked
-							doneblocklines.Add(l, l);
 						}
 					}
 				}
 			}
 
-			// Stucked?
-			if(stucked)
+			// Check this thing for being outside the map?
+			if(info.ErrorCheck >= ThingTypeInfo.THING_ERROR_INSIDE)
 			{
-				// Make result
-				return 1;
-			}
-			else
-			{
-				// Check this thing for being outside the map?
-				if(info.ErrorCheck >= ThingTypeInfo.THING_ERROR_INSIDE)
+				// Get the nearest line to see if the thing is outside the map
+				bool outside = false;
+				Linedef l = General.Map.Map.NearestLinedef(t.Position);
+				if(l.SideOfLine(t.Position) <= 0)
 				{
-					// Get the nearest line to see if the thing is outside the map
-					bool outside = false;
-					Linedef l = General.Map.Map.NearestLinedef(t.Position);
-					if(l.SideOfLine(t.Position) <= 0)
-					{
-						outside = (l.Front == null);
-					}
-					else
-					{
-						outside = (l.Back == null);
-					}
+					outside = (l.Front == null);
+				}
+				else
+				{
+					outside = (l.Back == null);
+				}
 
-					// Outside the map?
-					if(outside)
-					{
-						// Make result
-						return 2;
-					}
+				// Outside the map?
+				if(outside)
+				{
+					// Make result
+					return 2;
 				}
 			}
 

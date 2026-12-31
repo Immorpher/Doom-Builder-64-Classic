@@ -37,9 +37,7 @@ using CodeImp.DoomBuilder.Config;
 
 namespace CodeImp.DoomBuilder.Editing
 {
-	/// <summary>
-	/// Provides basic user input interface functionality for a Doom Builder editing mode.
-	/// </summary>
+	// Provides basic user input interface functionality for a Doom Builder editing mode.
 	public abstract class EditMode
 	{
 		#region ================== Constants
@@ -75,9 +73,7 @@ namespace CodeImp.DoomBuilder.Editing
 
 		#region ================== Constructor / Disposer
 
-		/// <summary>
-		/// Provides basic user input interface functionality for a Doom Builder editing mode.
-		/// </summary>
+		// Provides basic user input interface functionality for a Doom Builder editing mode.
 		public EditMode()
 		{
 			// Fetch attributes

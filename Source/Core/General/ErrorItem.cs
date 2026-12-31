@@ -42,14 +42,10 @@ namespace CodeImp.DoomBuilder
 	
 	public enum ErrorType
 	{
-		/// <summary>
-		/// This indicates a significant error that may cause problems for the data displayed or editing behaviour.
-		/// </summary>
+		// This indicates a significant error that may cause problems for the data displayed or editing behaviour.
 		Error,
 		
-		/// <summary>
-		/// This indicates a potential problem.
-		/// </summary>
+		// This indicates a potential problem.
 		Warning
 	}
 }

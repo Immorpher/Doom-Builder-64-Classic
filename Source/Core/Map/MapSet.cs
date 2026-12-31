@@ -38,17 +38,15 @@ using CodeImp.DoomBuilder.Config;
 
 namespace CodeImp.DoomBuilder.Map
 {
-	/// <summary>
-	/// Manages all geometry structures and things in a map. Also provides
-	/// methods to works with selections and marking elements for any purpose.
-	/// Note that most methods are of O(n) complexity.
-	/// </summary>
+	// Manages all geometry structures and things in a map. Also provides
+	// methods to works with selections and marking elements for any purpose.
+	// Note that most methods are of O(n) complexity.
 	public sealed class MapSet
 	{
 		#region ================== Constants
 
-		/// <summary>Stiching distance. This is only to get around inaccuracies. Basically,
-		/// geometry only stitches when exactly on top of each other.</summary>
+		// Stiching distance. This is only to get around inaccuracies. Basically,
+		// geometry only stitches when exactly on top of each other.
 		public const float STITCH_DISTANCE = 0.001f;
 		
 		// Virtual sector identification
@@ -112,60 +110,60 @@ namespace CodeImp.DoomBuilder.Map
 
         //public MapInfo MapInfo { get { return mapinfo; } }  // villsa
 
-		/// <summary>Returns the number of selected sectors.</summary>
+		// Returns the number of selected sectors.
 		public int SelectedSectorsCount { get { return sel_sectors.Count; } }
 
-		/// <summary>Returns the number of selected linedefs.</summary>
+		// Returns the number of selected linedefs.
 		public int SelectedLinedefsCount { get { return sel_linedefs.Count; } }
 
-		/// <summary>Returns the number of selected vertices.</summary>
+		// Returns the number of selected vertices.
 		public int SelectedVerticessCount { get { return sel_vertices.Count; } }
 
-		/// <summary>Returns the number of selected things.</summary>
+		// Returns the number of selected things.
 		public int SelectedThingsCount { get { return sel_things.Count; } }
 		
-		/// <summary>Returns a reference to the list of all vertices.</summary>
+		// Returns a reference to the list of all vertices.
 		public ICollection<Vertex> Vertices { get { if(freezearrays == 0) return vertices; else return new MapElementCollection<Vertex>(ref vertices, numvertices); } }
 
-		/// <summary>Returns a reference to the list of all linedefs.</summary>
+		// Returns a reference to the list of all linedefs.
 		public ICollection<Linedef> Linedefs { get { if(freezearrays == 0) return linedefs; else return new MapElementCollection<Linedef>(ref linedefs, numlinedefs); } }
 
-		/// <summary>Returns a reference to the list of all sidedefs.</summary>
+		// Returns a reference to the list of all sidedefs.
 		public ICollection<Sidedef> Sidedefs { get { if(freezearrays == 0) return sidedefs; else return new MapElementCollection<Sidedef>(ref sidedefs, numsidedefs); } }
 
-		/// <summary>Returns a reference to the list of all sectors.</summary>
+		// Returns a reference to the list of all sectors.
 		public ICollection<Sector> Sectors { get { if(freezearrays == 0) return sectors; else return new MapElementCollection<Sector>(ref sectors, numsectors); } }
 
-		/// <summary>Returns a reference to the list of all things.</summary>
+		// Returns a reference to the list of all things.
 		public ICollection<Thing> Things { get { if(freezearrays == 0) return things; else return new MapElementCollection<Thing>(ref things, numthings); } }
 
-		/// <summary>Indicates if the map is disposed.</summary>
+		// Indicates if the map is disposed.
 		public bool IsDisposed { get { return isdisposed; } }
 		
-		/// <summary>Returns a reference to the list of selected vertices.</summary>
+		// Returns a reference to the list of selected vertices.
 		internal LinkedList<Vertex> SelectedVertices { get { return sel_vertices; } }
 
-		/// <summary>Returns a reference to the list of selected linedefs.</summary>
+		// Returns a reference to the list of selected linedefs.
 		internal LinkedList<Linedef> SelectedLinedefs { get { return sel_linedefs; } }
 
-		/// <summary>Returns a reference to the list of selected sectors.</summary>
+		// Returns a reference to the list of selected sectors.
 		internal LinkedList<Sector> SelectedSectors { get { return sel_sectors; } }
 
-		/// <summary>Returns a reference to the list of selected things.</summary>
+		// Returns a reference to the list of selected things.
 		internal LinkedList<Thing> SelectedThings { get { return sel_things; } }
 
         internal Macro[] Macros { get { return macros; } }  // villsa
 		
-		/// <summary>Returns the current type of selection.</summary>
+		// Returns the current type of selection.
 		public SelectionType SelectionType { get { return sel_type; } set { sel_type = value; } }
 
-		/// <summary>Long name to indicate "no texture". This is the long name for a single dash.</summary>
+		// Long name to indicate "no texture". This is the long name for a single dash.
 		public static long EmptyLongName { get { return emptylongname; } }
 
-		/// <summary>Returns the name of the custom field that marks virtual sectors in pasted geometry.</summary>
+		// Returns the name of the custom field that marks virtual sectors in pasted geometry.
 		public static string VirtualSectorField { get { return VIRTUAL_SECTOR_FIELD; } }
 
-		/// <summary>Returns the value of the custom field that marks virtual sectors in pasted geometry.</summary>
+		// Returns the value of the custom field that marks virtual sectors in pasted geometry.
 		public static UniValue VirtualSectorValue { get { return virtualsectorvalue; } }
 		
 		internal Sidedef[] SidedefIndices { get { return sidedefindices; } }
@@ -342,9 +340,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 		
-		/// <summary>
-		/// This makes a deep copy and returns the new MapSet.
-		/// </summary>
+		// This makes a deep copy and returns the new MapSet.
 		public MapSet Clone()
 		{
 			return CloneGeometry(vertices, linedefs, sectors, things, false);
@@ -449,7 +445,7 @@ namespace CodeImp.DoomBuilder.Map
 			source.CopyPropertiesTo(nd);
 		}
 
-		/// <summary>This creates a new vertex and returns it.</summary>
+		// This creates a new vertex and returns it.
 		public Vertex CreateVertex(Vector2D pos)
 		{
 			if(numvertices == General.Map.FormatInterface.MaxVertices)
@@ -464,7 +460,7 @@ namespace CodeImp.DoomBuilder.Map
 			return v;
 		}
 
-		/// <summary>This creates a new vertex and returns it.</summary>
+		// This creates a new vertex and returns it.
 		public Vertex CreateVertex(int index, Vector2D pos)
 		{
 			if(numvertices == General.Map.FormatInterface.MaxVertices)
@@ -479,7 +475,7 @@ namespace CodeImp.DoomBuilder.Map
 			return v;
 		}
 
-		/// <summary>This creates a new linedef and returns it.</summary>
+		// This creates a new linedef and returns it.
 		public Linedef CreateLinedef(Vertex start, Vertex end)
 		{
 			if(numlinedefs == General.Map.FormatInterface.MaxLinedefs)
@@ -494,7 +490,7 @@ namespace CodeImp.DoomBuilder.Map
 			return l;
 		}
 
-		/// <summary>This creates a new linedef and returns it.</summary>
+		// This creates a new linedef and returns it.
 		public Linedef CreateLinedef(int index, Vertex start, Vertex end)
 		{
 			if(numlinedefs == General.Map.FormatInterface.MaxLinedefs)
@@ -509,7 +505,7 @@ namespace CodeImp.DoomBuilder.Map
 			return l;
 		}
 
-		/// <summary>This creates a new sidedef and returns it.</summary>
+		// This creates a new sidedef and returns it.
 		public Sidedef CreateSidedef(Linedef l, bool front, Sector s)
         {
             if(s != null && s.HasVirtualFlat)
@@ -526,7 +522,7 @@ namespace CodeImp.DoomBuilder.Map
 			return sd;
 		}
 
-		/// <summary>This creates a new sidedef and returns it.</summary>
+		// This creates a new sidedef and returns it.
 		public Sidedef CreateSidedef(int index, Linedef l, bool front, Sector s)
         {
             if(s != null && s.HasVirtualFlat)
@@ -543,14 +539,14 @@ namespace CodeImp.DoomBuilder.Map
 			return sd;
 		}
 
-		/// <summary>This creates a new sector and returns it.</summary>
+		// This creates a new sector and returns it.
 		public Sector CreateSector()
 		{
 			// Make the sector
 			return CreateSector(numsectors);
 		}
 
-		/// <summary>This creates a new sector and returns it.</summary>
+		// This creates a new sector and returns it.
 		public Sector CreateSector(int index)
 		{
 			int fixedindex;
@@ -593,7 +589,7 @@ namespace CodeImp.DoomBuilder.Map
 			return s;
 		}
 
-		/// <summary>This creates a new thing and returns it.</summary>
+		// This creates a new thing and returns it.
 		public Thing CreateThing()
 		{
 			if(numthings == General.Map.FormatInterface.MaxThings)
@@ -608,7 +604,7 @@ namespace CodeImp.DoomBuilder.Map
 			return t;
 		}
 
-		/// <summary>This creates a new thing and returns it.</summary>
+		// This creates a new thing and returns it.
 		public Thing CreateThing(int index)
 		{
 			if(numthings == General.Map.FormatInterface.MaxThings)
@@ -951,18 +947,14 @@ namespace CodeImp.DoomBuilder.Map
 
 		#region ================== Updating
 
-		/// <summary>
-		/// This updates the cache of all elements where needed. You must call this after making changes to the map.
-		/// </summary>
+		// This updates the cache of all elements where needed. You must call this after making changes to the map.
 		public void Update()
 		{
 			// Update all!
 			Update(true, true);
 		}
 
-		/// <summary>
-		/// This updates the cache of all elements where needed. It is not recommended to use this version, please use Update() instead.
-		/// </summary>
+		// This updates the cache of all elements where needed. It is not recommended to use this version, please use Update() instead.
 		public void Update(bool dolines, bool dosectors)
 		{
 			// Update all linedefs
@@ -1030,9 +1022,7 @@ namespace CodeImp.DoomBuilder.Map
 			for(int i = 0; i < pending.Count; i++) pending[i].ApplyTriangulation(results[i]);
 		}
 
-		/// <summary>
-		/// This updates the cache of all elements that is required after a configuration or settings change.
-		/// </summary>
+		// This updates the cache of all elements that is required after a configuration or settings change.
 		public void UpdateConfiguration()
 		{
 			// Update all things
@@ -1049,15 +1039,15 @@ namespace CodeImp.DoomBuilder.Map
 			return (value & bits) == bits;
 		}
 
-		/// <summary>This converts the current selection to a different type of selection as specified.
-		/// Note that this function uses the markings to convert the selection.</summary>
+		// This converts the current selection to a different type of selection as specified.
+		// Note that this function uses the markings to convert the selection.
 		public void ConvertSelection(SelectionType target)
 		{
 			ConvertSelection(SelectionType.All, target);
 		}
 
-		/// <summary>This converts the current selection to a different type of selection as specified.
-		/// Note that this function uses the markings to convert the selection.</summary>
+		// This converts the current selection to a different type of selection as specified.
+		// Note that this function uses the markings to convert the selection.
 		public void ConvertSelection(SelectionType source, SelectionType target)
 		{
 			ICollection<Linedef> lines;
@@ -1175,7 +1165,7 @@ namespace CodeImp.DoomBuilder.Map
 			foreach(T element in selection) element.AddToGroup(groupmask);
 		}
 
-		/// <summary>This clears all selected items</summary>
+		// This clears all selected items
 		public void ClearAllSelected()
 		{
 			ClearSelectedVertices();
@@ -1184,43 +1174,43 @@ namespace CodeImp.DoomBuilder.Map
 			ClearSelectedSectors();
 		}
 
-		/// <summary>This clears selected vertices.</summary>
+		// This clears selected vertices.
 		public void ClearSelectedVertices()
 		{
 			ClearSelectedElements(sel_vertices);
 		}
 
-		/// <summary>This clears selected things.</summary>
+		// This clears selected things.
 		public void ClearSelectedThings()
 		{
 			ClearSelectedElements(sel_things);
 		}
 
-		/// <summary>This clears selected linedefs.</summary>
+		// This clears selected linedefs.
 		public void ClearSelectedLinedefs()
 		{
 			ClearSelectedElements(sel_linedefs);
 		}
 
-		/// <summary>This clears selected sectors.</summary>
+		// This clears selected sectors.
 		public void ClearSelectedSectors()
 		{
 			ClearSelectedElements(sel_sectors);
 		}
 
-		/// <summary>Returns a collection of vertices that match a selected state.</summary>
+		// Returns a collection of vertices that match a selected state.
 		public ICollection<Vertex> GetSelectedVertices(bool selected)
 		{
 			return GetSelectedElements(vertices, numvertices, sel_vertices, selected);
 		}
 
-		/// <summary>Returns a collection of things that match a selected state.</summary>
+		// Returns a collection of things that match a selected state.
 		public ICollection<Thing> GetSelectedThings(bool selected)
 		{
 			return GetSelectedElements(things, numthings, sel_things, selected);
 		}
 
-		/// <summary>Returns a collection of linedefs that match a selected state.</summary>
+		// Returns a collection of linedefs that match a selected state.
 		public ICollection<Linedef> GetSelectedLinedefs(bool selected)
 		{
 			return GetSelectedElements(linedefs, numlinedefs, sel_linedefs, selected);
@@ -1232,7 +1222,7 @@ namespace CodeImp.DoomBuilder.Map
 			if(line.Back != null) list.Add(line.Back);
 		}
 
-		/// <summary>Returns a collection of sidedefs that match a selected linedefs state.</summary>
+		// Returns a collection of sidedefs that match a selected linedefs state.
 		public ICollection<Sidedef> GetSidedefsFromSelectedLinedefs(bool selected)
 		{
 			List<Sidedef> list = new List<Sidedef>(selected ? sel_linedefs.Count : numlinedefs - sel_linedefs.Count);
@@ -1248,13 +1238,13 @@ namespace CodeImp.DoomBuilder.Map
 			return list;
 		}
 
-		/// <summary>Returns a collection of sectors that match a selected state.</summary>
+		// Returns a collection of sectors that match a selected state.
 		public ICollection<Sector> GetSelectedSectors(bool selected)
 		{
 			return GetSelectedElements(sectors, numsectors, sel_sectors, selected);
 		}
 
-		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
+		// This selects or deselectes geometry based on marked elements.
 		public void SelectMarkedGeometry(bool mark, bool select)
 		{
 			SelectMarkedVertices(mark, select);
@@ -1263,55 +1253,55 @@ namespace CodeImp.DoomBuilder.Map
 			SelectMarkedThings(mark, select);
 		}
 
-		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
+		// This selects or deselectes geometry based on marked elements.
 		public void SelectMarkedVertices(bool mark, bool select)
 		{
 			SelectMarkedElements(vertices, numvertices, mark, select);
 		}
 
-		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
+		// This selects or deselectes geometry based on marked elements.
 		public void SelectMarkedLinedefs(bool mark, bool select)
 		{
 			SelectMarkedElements(linedefs, numlinedefs, mark, select);
 		}
 
-		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
+		// This selects or deselectes geometry based on marked elements.
 		public void SelectMarkedSectors(bool mark, bool select)
 		{
 			SelectMarkedElements(sectors, numsectors, mark, select);
 		}
 
-		/// <summary>This selects or deselectes geometry based on marked elements.</summary>
+		// This selects or deselectes geometry based on marked elements.
 		public void SelectMarkedThings(bool mark, bool select)
 		{
 			SelectMarkedElements(things, numthings, mark, select);
 		}
 
-		/// <summary>This selects geometry by selection group index.</summary>
+		// This selects geometry by selection group index.
 		public void SelectVerticesByGroup(int groupmask)
 		{
 			SelectElementsByGroup(vertices, numvertices, groupmask);
 		}
 
-		/// <summary>This selects geometry by selection group index.</summary>
+		// This selects geometry by selection group index.
 		public void SelectLinedefsByGroup(int groupmask)
 		{
 			SelectElementsByGroup(linedefs, numlinedefs, groupmask);
 		}
 
-		/// <summary>This selects geometry by selection group index.</summary>
+		// This selects geometry by selection group index.
 		public void SelectSectorsByGroup(int groupmask)
 		{
 			SelectElementsByGroup(sectors, numsectors, groupmask);
 		}
 
-		/// <summary>This selects geometry by selection group index.</summary>
+		// This selects geometry by selection group index.
 		public void SelectThingsByGroup(int groupmask)
 		{
 			SelectElementsByGroup(things, numthings, groupmask);
 		}
 
-		/// <summary>This adds the current selection to the specified selection group.</summary>
+		// This adds the current selection to the specified selection group.
 		public void AddSelectionToGroup(int groupmask)
 		{
 			AddSelectedToGroup(sel_vertices, groupmask);
@@ -1366,7 +1356,7 @@ namespace CodeImp.DoomBuilder.Map
 			foreach(T element in selection) element.Marked = mark;
 		}
 
-		/// <summary>This clears all marks on all elements.</summary>
+		// This clears all marks on all elements.
 		public void ClearAllMarks(bool mark)
 		{
 			ClearMarkedVertices(mark);
@@ -1376,37 +1366,37 @@ namespace CodeImp.DoomBuilder.Map
 			ClearMarkedSidedefs(mark);
 		}
 
-		/// <summary>This clears all marks on all vertices.</summary>
+		// This clears all marks on all vertices.
 		public void ClearMarkedVertices(bool mark)
 		{
 			SetMarks(vertices, numvertices, mark);
 		}
 
-		/// <summary>This clears all marks on all things.</summary>
+		// This clears all marks on all things.
 		public void ClearMarkedThings(bool mark)
 		{
 			SetMarks(things, numthings, mark);
 		}
 
-		/// <summary>This clears all marks on all linedefs.</summary>
+		// This clears all marks on all linedefs.
 		public void ClearMarkedLinedefs(bool mark)
 		{
 			SetMarks(linedefs, numlinedefs, mark);
 		}
 
-		/// <summary>This clears all marks on all sidedefs.</summary>
+		// This clears all marks on all sidedefs.
 		public void ClearMarkedSidedefs(bool mark)
 		{
 			SetMarks(sidedefs, numsidedefs, mark);
 		}
 
-		/// <summary>This clears all marks on all sectors.</summary>
+		// This clears all marks on all sectors.
 		public void ClearMarkedSectors(bool mark)
 		{
 			SetMarks(sectors, numsectors, mark);
 		}
 
-		/// <summary>This inverts all marks on all elements.</summary>
+		// This inverts all marks on all elements.
 		public void InvertAllMarks()
 		{
 			InvertMarkedVertices();
@@ -1416,93 +1406,91 @@ namespace CodeImp.DoomBuilder.Map
 			InvertMarkedSidedefs();
 		}
 
-		/// <summary>This inverts all marks on all vertices.</summary>
+		// This inverts all marks on all vertices.
 		public void InvertMarkedVertices()
 		{
 			InvertMarks(vertices, numvertices);
 		}
 
-		/// <summary>This inverts all marks on all things.</summary>
+		// This inverts all marks on all things.
 		public void InvertMarkedThings()
 		{
 			InvertMarks(things, numthings);
 		}
 
-		/// <summary>This inverts all marks on all linedefs.</summary>
+		// This inverts all marks on all linedefs.
 		public void InvertMarkedLinedefs()
 		{
 			InvertMarks(linedefs, numlinedefs);
 		}
 
-		/// <summary>This inverts all marks on all sidedefs.</summary>
+		// This inverts all marks on all sidedefs.
 		public void InvertMarkedSidedefs()
 		{
 			InvertMarks(sidedefs, numsidedefs);
 		}
 
-		/// <summary>This inverts all marks on all sectors.</summary>
+		// This inverts all marks on all sectors.
 		public void InvertMarkedSectors()
 		{
 			InvertMarks(sectors, numsectors);
 		}
 
-		/// <summary>Returns a collection of vertices that match a marked state.</summary>
+		// Returns a collection of vertices that match a marked state.
 		public List<Vertex> GetMarkedVertices(bool mark)
 		{
 			return GetMarkedElements(vertices, numvertices, mark);
 		}
 
-		/// <summary>Returns a collection of things that match a marked state.</summary>
+		// Returns a collection of things that match a marked state.
 		public List<Thing> GetMarkedThings(bool mark)
 		{
 			return GetMarkedElements(things, numthings, mark);
 		}
 
-		/// <summary>Returns a collection of linedefs that match a marked state.</summary>
+		// Returns a collection of linedefs that match a marked state.
 		public List<Linedef> GetMarkedLinedefs(bool mark)
 		{
 			return GetMarkedElements(linedefs, numlinedefs, mark);
 		}
 
-		/// <summary>Returns a collection of sidedefs that match a marked state.</summary>
+		// Returns a collection of sidedefs that match a marked state.
 		public List<Sidedef> GetMarkedSidedefs(bool mark)
 		{
 			return GetMarkedElements(sidedefs, numsidedefs, mark);
 		}
 
-		/// <summary>Returns a collection of sectors that match a marked state.</summary>
+		// Returns a collection of sectors that match a marked state.
 		public List<Sector> GetMarkedSectors(bool mark)
 		{
 			return GetMarkedElements(sectors, numsectors, mark);
 		}
 
-		/// <summary>This marks vertices based on selected vertices.</summary>
+		// This marks vertices based on selected vertices.
 		public void MarkSelectedVertices(bool selected, bool mark)
 		{
 			SetSelectedMarks(sel_vertices, mark);
 		}
 
-		/// <summary>This marks linedefs based on selected linedefs.</summary>
+		// This marks linedefs based on selected linedefs.
 		public void MarkSelectedLinedefs(bool selected, bool mark)
 		{
 			SetSelectedMarks(sel_linedefs, mark);
 		}
 
-		/// <summary>This marks sectors based on selected sectors.</summary>
+		// This marks sectors based on selected sectors.
 		public void MarkSelectedSectors(bool selected, bool mark)
 		{
 			SetSelectedMarks(sel_sectors, mark);
 		}
 
-		/// <summary>This marks things based on selected things.</summary>
+		// This marks things based on selected things.
 		public void MarkSelectedThings(bool selected, bool mark)
 		{
 			SetSelectedMarks(sel_things, mark);
 		}
 
-		/// <summary>
-		/// This marks the front and back sidedefs on linedefs with the matching mark.
-		/// </summary>
+		// This marks the front and back sidedefs on linedefs with the matching mark.
 		public void MarkSidedefsFromLinedefs(bool matchmark, bool setmark)
 		{
 			for(int i = 0; i < numlinedefs; i++)
@@ -1516,9 +1504,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This marks the sidedefs that make up the sectors with the matching mark.
-		/// </summary>
+		// This marks the sidedefs that make up the sectors with the matching mark.
 		public void MarkSidedefsFromSectors(bool matchmark, bool setmark)
 		{
 			for(int i = 0; i < numsidedefs; i++)
@@ -1549,27 +1535,21 @@ namespace CodeImp.DoomBuilder.Map
 			return list;
 		}
 
-		/// <summary>
-		/// Returns a collection of vertices that match a marked state on the linedefs.
-		/// </summary>
+		// Returns a collection of vertices that match a marked state on the linedefs.
 		public ICollection<Vertex> GetVerticesFromLinesMarks(bool mark)
 		{
 			return GetVerticesFromLinesMarks(mark, false);
 		}
 
-		/// <summary>
-		/// Returns a collection of vertices that match a marked state on the linedefs.
-		/// The difference with GetVerticesFromLinesMarks is that in this method
-		/// ALL linedefs of a vertex must match the specified marked state.
-		/// </summary>
+		// Returns a collection of vertices that match a marked state on the linedefs.
+		// The difference with GetVerticesFromLinesMarks is that in this method
+		// ALL linedefs of a vertex must match the specified marked state.
 		public ICollection<Vertex> GetVerticesFromAllLinesMarks(bool mark)
 		{
 			return GetVerticesFromLinesMarks(mark, true);
 		}
 
-		/// <summary>
-		/// Returns a collection of vertices that match a marked state on the linedefs.
-		/// </summary>
+		// Returns a collection of vertices that match a marked state on the linedefs.
 		public ICollection<Vertex> GetVerticesFromSectorsMarks(bool mark)
 		{
 			List<Vertex> list = new List<Vertex>(numvertices >> 1);
@@ -1608,11 +1588,9 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// This marks all selected geometry, including sidedefs from sectors.
-		/// When sidedefsfromsectors is true, then the sidedefs are marked according to the
-		/// marked sectors. Otherwise the sidedefs are marked according to the marked linedefs.
-		/// </summary>
+		// This marks all selected geometry, including sidedefs from sectors.
+		// When sidedefsfromsectors is true, then the sidedefs are marked according to the
+		// marked sectors. Otherwise the sidedefs are marked according to the marked linedefs.
 		public void MarkAllSelectedGeometry(bool mark, bool linedefsfromvertices, bool verticesfromlinedefs, bool sectorsfromlinedefs, bool sidedefsfromsectors)
 		{
 			General.Map.Map.ClearAllMarks(!mark);
@@ -1662,41 +1640,31 @@ namespace CodeImp.DoomBuilder.Map
 
 		#region ================== Indexing
 		
-		/// <summary>
-		/// Returns the vertex at the specified index. Returns null when index is out of range. This is an O(1) operation.
-		/// </summary>
+		// Returns the vertex at the specified index. Returns null when index is out of range. This is an O(1) operation.
 		public Vertex GetVertexByIndex(int index)
 		{
 			return index < numvertices ? vertices[index] : null;
 		}
 
-		/// <summary>
-		/// Returns the linedef at the specified index. Returns null when index is out of range. This is an O(1) operation.
-		/// </summary>
+		// Returns the linedef at the specified index. Returns null when index is out of range. This is an O(1) operation.
 		public Linedef GetLinedefByIndex(int index)
 		{
 			return index < numlinedefs ? linedefs[index] : null;
 		}
 
-		/// <summary>
-		/// Returns the sidedef at the specified index. Returns null when index is out of range. This is an O(1) operation.
-		/// </summary>
+		// Returns the sidedef at the specified index. Returns null when index is out of range. This is an O(1) operation.
 		public Sidedef GetSidedefByIndex(int index)
 		{
 			return index < numsidedefs ? sidedefs[index] : null;
 		}
 
-		/// <summary>
-		/// Returns the sector at the specified index. Returns null when index is out of range. This is an O(1) operation.
-		/// </summary>
+		// Returns the sector at the specified index. Returns null when index is out of range. This is an O(1) operation.
 		public Sector GetSectorByIndex(int index)
 		{
 			return index < numsectors ? sectors[index] : null;
 		}
 
-		/// <summary>
-		/// Returns the thing at the specified index. Returns null when index is out of range. This is an O(1) operation.
-		/// </summary>
+		// Returns the thing at the specified index. Returns null when index is out of range. This is an O(1) operation.
 		public Thing GetThingByIndex(int index)
 		{
 			return index < numthings ? things[index] : null;
@@ -1706,145 +1674,69 @@ namespace CodeImp.DoomBuilder.Map
 		
 		#region ================== Areas
 
-		/// <summary>This creates an initial, undefined area.</summary>
+		// This creates an initial, undefined area.
 		public static RectangleF CreateEmptyArea()
 		{
 			return new RectangleF(float.MaxValue / 2, float.MaxValue / 2, -float.MaxValue, -float.MaxValue);
 		}
 
-		/// <summary>This creates an area from vertices.</summary>
+		// This creates an area from vertices.
 		public static RectangleF CreateArea(ICollection<Vertex> verts)
 		{
-			float l = float.MaxValue;
-			float t = float.MaxValue;
-			float r = float.MinValue;
-			float b = float.MinValue;
-
-			// Go for all vertices
-			foreach(Vertex v in verts)
-			{
-				// Adjust boundaries by vertices
-				if(v.Position.x < l) l = v.Position.x;
-				if(v.Position.x > r) r = v.Position.x;
-				if(v.Position.y < t) t = v.Position.y;
-				if(v.Position.y > b) b = v.Position.y;
-			}
-
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			GeometryBounds bounds = GeometryBounds.Empty();
+			foreach(Vertex v in verts) bounds.Include(v.Position);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This increases and existing area with the given vertices.</summary>
+		// This increases an existing area with the given vertices.
 		public static RectangleF IncreaseArea(RectangleF area, ICollection<Vertex> verts)
 		{
-			float l = area.Left;
-			float t = area.Top;
-			float r = area.Right;
-			float b = area.Bottom;
-			
-			// Go for all vertices
-			foreach(Vertex v in verts)
-			{
-				// Adjust boundaries by vertices
-				if(v.Position.x < l) l = v.Position.x;
-				if(v.Position.x > r) r = v.Position.x;
-				if(v.Position.y < t) t = v.Position.y;
-				if(v.Position.y > b) b = v.Position.y;
-			}
-			
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			GeometryBounds bounds = new GeometryBounds(area);
+			foreach(Vertex v in verts) bounds.Include(v.Position);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This increases and existing area with the given things.</summary>
+		// This increases an existing area with the given things.
 		public static RectangleF IncreaseArea(RectangleF area, ICollection<Thing> things)
 		{
-			float l = area.Left;
-			float t = area.Top;
-			float r = area.Right;
-			float b = area.Bottom;
-			
-			// Go for all vertices
+			GeometryBounds bounds = new GeometryBounds(area);
 			foreach(Thing th in things)
 			{
-				// Adjust boundaries by vertices
-				if(th.Position.x < l) l = th.Position.x;
-				if(th.Position.x > r) r = th.Position.x;
-				if(th.Position.y < t) t = th.Position.y;
-				if(th.Position.y > b) b = th.Position.y;
+				Vector3D position = th.Position;
+				bounds.Include(position.x, position.y);
 			}
-			
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This increases and existing area with the given vertices.</summary>
+		// This increases an existing area with the given vertices.
 		public static RectangleF IncreaseArea(RectangleF area, ICollection<Vector2D> verts)
 		{
-			float l = area.Left;
-			float t = area.Top;
-			float r = area.Right;
-			float b = area.Bottom;
-			
-			// Go for all vertices
-			foreach(Vector2D v in verts)
-			{
-				// Adjust boundaries by vertices
-				if(v.x < l) l = v.x;
-				if(v.x > r) r = v.x;
-				if(v.y < t) t = v.y;
-				if(v.y > b) b = v.y;
-			}
-			
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			GeometryBounds bounds = new GeometryBounds(area);
+			foreach(Vector2D v in verts) bounds.Include(v);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This increases and existing area with the given vertex.</summary>
+		// This increases an existing area with the given vertex.
 		public static RectangleF IncreaseArea(RectangleF area, Vector2D vert)
 		{
-			float l = area.Left;
-			float t = area.Top;
-			float r = area.Right;
-			float b = area.Bottom;
-			
-			// Adjust boundaries by vertices
-			if(vert.x < l) l = vert.x;
-			if(vert.x > r) r = vert.x;
-			if(vert.y < t) t = vert.y;
-			if(vert.y > b) b = vert.y;
-			
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			GeometryBounds bounds = new GeometryBounds(area);
+			bounds.Include(vert);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This creates an area from linedefs.</summary>
+		// This creates an area from linedefs.
 		public static RectangleF CreateArea(ICollection<Linedef> lines)
 		{
-			float l = float.MaxValue;
-			float t = float.MaxValue;
-			float r = float.MinValue;
-			float b = float.MinValue;
-
-			// Go for all linedefs
-			foreach(Linedef ld in lines)
+			GeometryBounds bounds = GeometryBounds.Empty();
+			foreach(Linedef line in lines)
 			{
-				// Adjust boundaries by vertices
-				if(ld.Start.Position.x < l) l = ld.Start.Position.x;
-				if(ld.Start.Position.x > r) r = ld.Start.Position.x;
-				if(ld.Start.Position.y < t) t = ld.Start.Position.y;
-				if(ld.Start.Position.y > b) b = ld.Start.Position.y;
-				if(ld.End.Position.x < l) l = ld.End.Position.x;
-				if(ld.End.Position.x > r) r = ld.End.Position.x;
-				if(ld.End.Position.y < t) t = ld.End.Position.y;
-				if(ld.End.Position.y > b) b = ld.End.Position.y;
+				bounds.Include(line.Start.Position);
+				bounds.Include(line.End.Position);
 			}
-
-			// Return a rect
-			return new RectangleF(l, t, r - l, b - t);
+			return bounds.ToRectangle();
 		}
 
-		/// <summary>This filters lines by a rectangular area.</summary>
+		// This filters lines by a rectangular area.
 		public static ICollection<Linedef> FilterByArea(ICollection<Linedef> lines, ref RectangleF area)
 		{
 			ICollection<Linedef> newlines = new List<Linedef>(lines.Count);
@@ -1875,7 +1767,7 @@ namespace CodeImp.DoomBuilder.Map
 			return bits;
 		}
 
-		/// <summary>This filters vertices by a rectangular area.</summary>
+		// This filters vertices by a rectangular area.
 		public static ICollection<Vertex> FilterByArea(ICollection<Vertex> verts, ref RectangleF area)
 		{
 			ICollection<Vertex> newverts = new List<Vertex>(verts.Count);
@@ -1926,9 +1818,7 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>
-		/// Stitches marked geometry with non-marked geometry. Returns false when the operation failed.
-		/// </summary>
+		// Stitches marked geometry with non-marked geometry. Returns false when the operation failed.
 		public bool StitchGeometry()
 		{
 			ICollection<Linedef> movinglines;
@@ -1991,7 +1881,7 @@ namespace CodeImp.DoomBuilder.Map
 		
 		#region ================== Geometry Tools
 
-		/// <summary>This removes any virtual sectors in the map and returns the number of sectors removed.</summary>
+		// This removes any virtual sectors in the map and returns the number of sectors removed.
 		public int RemoveVirtualSectors()
 		{
 			int count = 0;
@@ -2015,7 +1905,7 @@ namespace CodeImp.DoomBuilder.Map
 			return count;
 		}
 
-		/// <summary>This removes unused sectors and returns the number of removed sectors.</summary>
+		// This removes unused sectors and returns the number of removed sectors.
 		public int RemoveUnusedSectors(bool reportwarnings)
 		{
 			int count = 0;
@@ -2050,7 +1940,7 @@ namespace CodeImp.DoomBuilder.Map
 			return null;
 		}
 
-		/// <summary>This joins overlapping lines together. Returns false when the operation failed.</summary>
+		// This joins overlapping lines together. Returns false when the operation failed.
 		public static bool JoinOverlappingLines(ICollection<Linedef> lines)
 		{
 			bool joined;
@@ -2100,8 +1990,8 @@ namespace CodeImp.DoomBuilder.Map
 			return true;
 		}
 
-		/// <summary>This removes looped linedefs (linedefs which reference the same vertex for
-		/// start and end) and returns the number of linedefs removed.</summary>
+		// This removes looped linedefs (linedefs which reference the same vertex for
+		// start and end) and returns the number of linedefs removed.
 		public static int RemoveLoopedLinedefs(ICollection<Linedef> lines)
 		{
 			int linesremoved = 0;
@@ -2133,12 +2023,12 @@ namespace CodeImp.DoomBuilder.Map
 			return linesremoved;
 		}
 
-		/// <summary>This joins nearby vertices from two collections. This does NOT join vertices
-		/// within the same collection, only if they exist in both collections.
-		/// The vertex from the second collection is moved to match the first vertex.
-		/// When keepsecond is true, the vertex in the second collection is kept,
-		/// otherwise the vertex in the first collection is kept.
-		/// Returns the number of joins made.</summary>
+		// This joins nearby vertices from two collections. This does NOT join vertices
+		// within the same collection, only if they exist in both collections.
+		// The vertex from the second collection is moved to match the first vertex.
+		// When keepsecond is true, the vertex in the second collection is kept,
+		// otherwise the vertex in the first collection is kept.
+		// Returns the number of joins made.
 		public static int JoinVertices(ICollection<Vertex> set1, ICollection<Vertex> set2, bool keepsecond, float joindist)
 		{
 			float joindist2 = joindist * joindist;
@@ -2274,7 +2164,7 @@ namespace CodeImp.DoomBuilder.Map
 			return true;
 		}
 
-		/// <summary>This corrects lines that have a back sidedef but no front sidedef by flipping them. Returns the number of flips made.</summary>
+		// This corrects lines that have a back sidedef but no front sidedef by flipping them. Returns the number of flips made.
 		public static int FlipBackwardLinedefs(ICollection<Linedef> lines)
 		{
 			int flipsdone = 0;
@@ -2296,8 +2186,8 @@ namespace CodeImp.DoomBuilder.Map
 			return flipsdone;
 		}
 
-		/// <summary>This splits the given lines with the given vertices. All affected lines
-		/// will be added to changedlines. Returns false when the operation failed.</summary>
+		// This splits the given lines with the given vertices. All affected lines
+		// will be added to changedlines. Returns false when the operation failed.
 		public static bool SplitLinesByVertices(ICollection<Linedef> lines, ICollection<Vertex> verts, float splitdist, ICollection<Linedef> changedlines)
 		{
 			float splitdist2 = splitdist * splitdist;
@@ -2362,7 +2252,7 @@ namespace CodeImp.DoomBuilder.Map
 			return true;
 		}
 
-		/// <summary>This finds the side closest to the specified position.</summary>
+		// This finds the side closest to the specified position.
 		public static Sidedef NearestSidedef(ICollection<Sidedef> selection, Vector2D pos)
 		{
 			Sidedef closest = null;
@@ -2395,7 +2285,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the line closest to the specified position.</summary>
+		// This finds the line closest to the specified position.
 		public static Linedef NearestLinedef(ICollection<Linedef> selection, Vector2D pos)
 		{
 			Linedef closest = null;
@@ -2418,7 +2308,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the line closest to the specified position.</summary>
+		// This finds the line closest to the specified position.
 		public static Linedef NearestLinedefRange(ICollection<Linedef> selection, Vector2D pos, float maxrange)
 		{
 			Linedef closest = null;
@@ -2443,7 +2333,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the vertex closest to the specified position.</summary>
+		// This finds the vertex closest to the specified position.
 		public static Vertex NearestVertex(ICollection<Vertex> selection, Vector2D pos)
 		{
 			Vertex closest = null;
@@ -2467,7 +2357,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the thing closest to the specified position.</summary>
+		// This finds the thing closest to the specified position.
 		public static Thing NearestThing(ICollection<Thing> selection, Vector2D pos)
 		{
 			Thing closest = null;
@@ -2491,7 +2381,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the vertex closest to the specified position.</summary>
+		// This finds the vertex closest to the specified position.
 		public static Vertex NearestVertexSquareRange(ICollection<Vertex> selection, Vector2D pos, float maxrange)
 		{
 			RectangleF range = RectangleF.FromLTRB(pos.x - maxrange, pos.y - maxrange, pos.x + maxrange, pos.y + maxrange);
@@ -2523,7 +2413,7 @@ namespace CodeImp.DoomBuilder.Map
 			return closest;
 		}
 
-		/// <summary>This finds the thing closest to the specified position.</summary>
+		// This finds the thing closest to the specified position.
 		public static Thing NearestThingSquareRange(ICollection<Thing> selection, Vector2D pos, float maxrange)
 		{
 			RectangleF range = RectangleF.FromLTRB(pos.x - maxrange, pos.y - maxrange, pos.x + maxrange, pos.y + maxrange);
@@ -2559,7 +2449,7 @@ namespace CodeImp.DoomBuilder.Map
 
 		#region ================== Tools
 
-		/// <summary>This snaps all vertices to the map format accuracy. Call this to ensure the vertices are at valid coordinates.</summary>
+		// This snaps all vertices to the map format accuracy. Call this to ensure the vertices are at valid coordinates.
 		public void SnapAllToAccuracy()
 		{
 			foreach(Vertex v in vertices) v.SnapToAccuracy();
@@ -2596,13 +2486,13 @@ namespace CodeImp.DoomBuilder.Map
 			return 0;
 		}
 
-		/// <summary>This returns the next unused tag number.</summary>
+		// This returns the next unused tag number.
 		public int GetNewTag()
 		{
 			return FindUnusedTag(CollectUsedTags(null), 1);
 		}
 
-		/// <summary>This returns the next tag number that is unused by the map and is not in the given extra set of used tags.</summary>
+		// This returns the next tag number that is unused by the map and is not in the given extra set of used tags.
 		public int GetNewTag(ICollection<int> extrausedtags)
 		{
 			BitArray usedtags = CollectUsedTags(null);
@@ -2610,19 +2500,19 @@ namespace CodeImp.DoomBuilder.Map
 			return FindUnusedTag(usedtags, 1);
 		}
 
-		/// <summary>This returns the next unused tag number within the specified marked or unmarked geometry.</summary>
+		// This returns the next unused tag number within the specified marked or unmarked geometry.
 		public int GetNewTag(bool marked)
 		{
 			return FindUnusedTag(CollectUsedTags(marked), 1);
 		}
 
-		/// <summary>This returns up to count unused tag numbers.</summary>
+		// This returns up to count unused tag numbers.
 		public List<int> GetMultipleNewTags(int count)
 		{
 			return CollectNewTags(count, null);
 		}
 
-		/// <summary>This returns up to count unused tag numbers within the specified marked or unmarked geometry.</summary>
+		// This returns up to count unused tag numbers within the specified marked or unmarked geometry.
 		public List<int> GetMultipleNewTags(int count, bool marked)
 		{
 			return CollectNewTags(count, marked);
@@ -2645,7 +2535,7 @@ namespace CodeImp.DoomBuilder.Map
 			return newtags;
 		}
 
-		/// <summary>This calls a function for all tag fields in the marked or unmarked geometry. The obj parameter can be anything you wish to pass on to your TagHandler function.</summary>
+		// This calls a function for all tag fields in the marked or unmarked geometry. The obj parameter can be anything you wish to pass on to your TagHandler function.
 		public void ForAllTags<T>(TagHandler<T> handler, bool marked, T obj)
 		{
 			for(int i = 0; i < numsectors; i++)
@@ -2676,8 +2566,8 @@ namespace CodeImp.DoomBuilder.Map
 			}
 		}
 
-		/// <summary>This makes a list of lines related to marked vertices.
-		/// A line is unstable when one vertex is marked and the other isn't.</summary>
+		// This makes a list of lines related to marked vertices.
+		// A line is unstable when one vertex is marked and the other isn't.
 		public ICollection<Linedef> LinedefsFromMarkedVertices(bool includeunselected, bool includestable, bool includeunstable)
 		{
 			List<Linedef> list = new List<Linedef>((numlinedefs / 2) + 1);
@@ -2699,8 +2589,8 @@ namespace CodeImp.DoomBuilder.Map
 			return list;
 		}
 
-		/// <summary>This makes a list of unstable lines from the given vertices.
-		/// A line is unstable when one vertex is selected and the other isn't.</summary>
+		// This makes a list of unstable lines from the given vertices.
+		// A line is unstable when one vertex is selected and the other isn't.
 		public static ICollection<Linedef> UnstableLinedefsFromVertices(ICollection<Vertex> verts)
 		{
 			Dictionary<Linedef, Linedef> lines = new Dictionary<Linedef, Linedef>();
@@ -2730,22 +2620,22 @@ namespace CodeImp.DoomBuilder.Map
 			return new List<Linedef>(lines.Values);
 		}
 
-		/// <summary>This finds the line closest to the specified position.</summary>
+		// This finds the line closest to the specified position.
 		public Linedef NearestLinedef(Vector2D pos) { return MapSet.NearestLinedef(linedefs, pos); }
 
-		/// <summary>This finds the line closest to the specified position.</summary>
+		// This finds the line closest to the specified position.
 		public Linedef NearestLinedefRange(Vector2D pos, float maxrange) { return MapSet.NearestLinedefRange(linedefs, pos, maxrange); }
 
-		/// <summary>This finds the vertex closest to the specified position.</summary>
+		// This finds the vertex closest to the specified position.
 		public Vertex NearestVertex(Vector2D pos) { return MapSet.NearestVertex(vertices, pos); }
 
-		/// <summary>This finds the vertex closest to the specified position.</summary>
+		// This finds the vertex closest to the specified position.
 		public Vertex NearestVertexSquareRange(Vector2D pos, float maxrange) { return MapSet.NearestVertexSquareRange(vertices, pos, maxrange); }
 
-		/// <summary>This finds the thing closest to the specified position.</summary>
+		// This finds the thing closest to the specified position.
 		public Thing NearestThingSquareRange(Vector2D pos, float maxrange) { return MapSet.NearestThingSquareRange(things, pos, maxrange); }
 
-		/// <summary>This finds the closest unselected linedef that is not connected to the given vertex.</summary>
+		// This finds the closest unselected linedef that is not connected to the given vertex.
 		public Linedef NearestUnselectedUnreferencedLinedef(Vector2D pos, float maxrange, Vertex v, out float distance)
 		{
 			Linedef closest = null;
@@ -2876,7 +2766,7 @@ namespace CodeImp.DoomBuilder.Map
 			General.WriteLogLine("Sidedefs compressed: " + numsidedefs + " remaining out of " + originalsidescount + " (" + ratio.ToString("########0.00") + "%) in " + deltatimesec.ToString("########0.00") + " seconds");
 		}
 
-		/// <summary>This removes unused vertices.</summary>
+		// This removes unused vertices.
 		public void RemoveUnusedVertices()
 		{
 			// Go for all vertices

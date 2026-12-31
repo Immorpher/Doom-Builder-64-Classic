@@ -99,10 +99,8 @@ namespace CodeImp.DoomBuilder.Config
 		public SizeF SpriteScale { get { return spritescale; } }
         public int PalIndex { get { return palindex; } }    // villsa
 
-		/// <summary>
-		/// All rotations of the thing sprite. Contains either 1 frame (no rotations)
-		/// or 8 frames, where the frame index is the sprite rotation minus 1.
-		/// </summary>
+		// All rotations of the thing sprite. Contains either 1 frame (no rotations)
+		// or 8 frames, where the frame index is the sprite rotation minus 1.
 		public SpriteFrameInfo[] SpriteFrame
 		{
 			get

@@ -38,9 +38,7 @@ using CodeImp.DoomBuilder.Editing;
 
 namespace CodeImp.DoomBuilder.VisualModes
 {
-	/// <summary>
-	/// Provides specialized functionality for a visual (3D) Doom Builder editing mode.
-	/// </summary>
+	// Provides specialized functionality for a visual (3D) Doom Builder editing mode.
 	public abstract class VisualMode : EditMode
 	{
 		#region ================== Constants
@@ -126,9 +124,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 
 		#region ================== Constructor / Disposer
 
-		/// <summary>
-		/// Provides specialized functionality for a visual (3D) Doom Builder editing mode.
-		/// </summary>
+		// Provides specialized functionality for a visual (3D) Doom Builder editing mode.
 		public VisualMode()
 		{
 			// Initialize
@@ -408,7 +404,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			visiblethings.Clear();
 
 			// Get the blocks within view range
-			visibleblocks = blockmap.GetFrustumRange(renderer.Frustum2D, visibleblocks);
+			visibleblocks = blockmap.GetExistingFrustumRange(renderer.Frustum2D, visibleblocks);
 			
 			// Fill collections with geometry and things
 			foreach(VisualBlockEntry block in visibleblocks)
@@ -732,7 +728,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			result.u_ray = 1.0f;
 			
 			// Find all blocks we are intersecting
-			List<VisualBlockEntry> blocks = blockmap.GetLineBlocks(from, to);
+			List<VisualBlockEntry> blocks = blockmap.GetExistingLineBlocks(from, to);
 			
 			// Make collections
 			Dictionary<Linedef, Linedef> lines = new Dictionary<Linedef, Linedef>(blocks.Count * 10);
@@ -891,9 +887,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 
 		#region ================== Processing
 		
-		/// <summary>
-		/// This disposes all resources. Needed geometry will be rebuild automatically.
-		/// </summary>
+		// This disposes all resources. Needed geometry will be rebuild automatically.
 		protected virtual void ResourcesReloaded()
 		{
 			// Dispose
@@ -918,11 +912,9 @@ namespace CodeImp.DoomBuilder.VisualModes
 			DoCulling();
 		}
 
-		/// <summary>
-		/// This disposes orphaned resources and resources on changed geometry.
-		/// This usually happens when geometry is changed by undo, redo, cut or paste actions
-		/// and uses the marks to check what needs to be reloaded.
-		/// </summary>
+		// This disposes orphaned resources and resources on changed geometry.
+		// This usually happens when geometry is changed by undo, redo, cut or paste actions
+		// and uses the marks to check what needs to be reloaded.
 		protected virtual void ResourcesReloadedPartial()
 		{
 			Dictionary<Sector, VisualSector> newsectors = new Dictionary<Sector,VisualSector>(allsectors.Count);
@@ -992,41 +984,27 @@ namespace CodeImp.DoomBuilder.VisualModes
 			DoCulling();
 		}
 		
-		/// <summary>
-		/// Implement this to create an instance of your VisualSector implementation.
-		/// </summary>
+		// Implement this to create an instance of your VisualSector implementation.
 		protected abstract VisualSector CreateVisualSector(Sector s);
 
-		/// <summary>
-		/// Implement this to create an instance of your VisualThing implementation.
-		/// </summary>
+		// Implement this to create an instance of your VisualThing implementation.
 		protected abstract VisualThing CreateVisualThing(Thing t);
 		
-		/// <summary>
-		/// This returns the VisualSector for the given Sector.
-		/// </summary>
+		// This returns the VisualSector for the given Sector.
 		public VisualSector GetVisualSector(Sector s) { return allsectors[s]; }
 		
-		/// <summary>
-		/// This returns the VisualThing for the given Thing.
-		/// </summary>
+		// This returns the VisualThing for the given Thing.
 		public VisualThing GetVisualThing(Thing t) { return allthings[t]; }
 
-		/// <summary>
-		/// Returns True when a VisualSector has been created for the specified Sector.
-		/// </summary>
+		// Returns True when a VisualSector has been created for the specified Sector.
 		public bool VisualSectorExists(Sector s) { return allsectors.ContainsKey(s); }
 
-		/// <summary>
-		/// Returns True when a VisualThing has been created for the specified Thing.
-		/// </summary>
+		// Returns True when a VisualThing has been created for the specified Thing.
 		public bool VisualThingExists(Thing t) { return allthings.ContainsKey(t); }
 
-		/// <summary>
-		/// This is called when the blockmap needs to be refilled, because it was invalidated.
-		/// This usually happens when geometry is changed by undo, redo, cut or paste actions.
-		/// Lines and Things are added to the block map by the base implementation.
-		/// </summary>
+		// This is called when the blockmap needs to be refilled, because it was invalidated.
+		// This usually happens when geometry is changed by undo, redo, cut or paste actions.
+		// Lines and Things are added to the block map by the base implementation.
 		protected virtual void FillBlockMap()
 		{
 			if(blockmap != null) blockmap.Dispose();
@@ -1037,9 +1015,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			blockmap.AddSectorsSet(General.Map.Map.Sectors);
 		}
 		
-		/// <summary>
-		/// While this mode is active, this is called continuously to process whatever needs processing.
-		/// </summary>
+		// While this mode is active, this is called continuously to process whatever needs processing.
 		public override void OnProcess(double deltatime)
 		{
 			double multiplier;

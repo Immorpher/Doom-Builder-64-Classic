@@ -31,9 +31,7 @@ using CodeImp.DoomBuilder.Map;
 
 namespace CodeImp.DoomBuilder.Geometry
 {
-	/// <summary>
-	/// This is used to indicate a side of a line without the need for a sidedef.
-	/// </summary>
+	// This is used to indicate a side of a line without the need for a sidedef.
 	public sealed class LinedefSide
 	{
 		#region ================== Constants
@@ -56,18 +54,14 @@ namespace CodeImp.DoomBuilder.Geometry
 
 		#region ================== Constructor / Disposer
 
-		/// <summary>
-		/// This is used to indicate a side of a line without the need for a sidedef.
-		/// </summary>
+		// This is used to indicate a side of a line without the need for a sidedef.
 		public LinedefSide()
 		{
 			// Initialize
 
 		}
 
-		/// <summary>
-		/// This is used to indicate a side of a line without the need for a sidedef.
-		/// </summary>
+		// This is used to indicate a side of a line without the need for a sidedef.
 		public LinedefSide(Linedef line, bool front)
 		{
 			// Initialize
@@ -75,9 +69,7 @@ namespace CodeImp.DoomBuilder.Geometry
 			this.front = front;
 		}
 
-		/// <summary>
-		/// This makes a copy of the linedef side.
-		/// </summary>
+		// This makes a copy of the linedef side.
 		public LinedefSide(LinedefSide original)
 		{
 			// Initialize

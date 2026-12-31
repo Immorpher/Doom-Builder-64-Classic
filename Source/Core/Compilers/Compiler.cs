@@ -144,15 +144,11 @@ namespace CodeImp.DoomBuilder.Compilers
 			}
 		}
 		
-		/// <summary>
-		/// This runs the compiler.
-		/// </summary>
-		/// <returns>Returns false when failed to start.</returns>
+		// This runs the compiler.
+		// Returns false when failed to start.
 		public virtual bool Run() { return false; }
 
-		/// <summary>
-		/// Use this to report an error.
-		/// </summary>
+		// Use this to report an error.
 		protected void ReportError(CompilerError err)
 		{
 			this.errors.Add(err);

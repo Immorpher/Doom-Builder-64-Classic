@@ -12,9 +12,7 @@ using CodeImp.DoomBuilder.Map;
 
 namespace CodeImp.DoomBuilder.VisualModes
 {
-	/// <summary>
-	/// This class provides the camera in Visual Mode
-	/// </summary>
+	// This class provides the camera in Visual Mode
 	public class VisualCamera
 	{
 		#region ================== Constants

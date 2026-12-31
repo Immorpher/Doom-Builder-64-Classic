@@ -47,7 +47,6 @@
     <PlatformTarget>x86</PlatformTarget>
     <UseVSHostingProcess>false</UseVSHostingProcess>
     <ErrorReport>prompt</ErrorReport>
-    <DocumentationFile>..\..\Build\Builder.xml</DocumentationFile>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x86' ">
     <OutputPath>..\..\Build\</OutputPath>
@@ -57,7 +56,6 @@
     <PlatformTarget>x86</PlatformTarget>
     <UseVSHostingProcess>false</UseVSHostingProcess>
     <ErrorReport>prompt</ErrorReport>
-    <DocumentationFile>..\..\Build\Builder.xml</DocumentationFile>
     <WarningLevel>3</WarningLevel>
   </PropertyGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
@@ -159,6 +157,7 @@
     <Compile Include="Geometry\CurveTools.cs" />
     <Compile Include="Geometry\InterpolationTools.cs" />
     <Compile Include="Geometry\DrawnVertex.cs" />
+    <Compile Include="Geometry\GeometryBounds.cs" />
     <Compile Include="Geometry\LabelPositionInfo.cs" />
     <Compile Include="Geometry\LinedefsTracePath.cs" />
     <Compile Include="Geometry\LinedefAngleSorter.cs" />
@@ -772,6 +771,7 @@
     <Compile Include="VisualModes\IVisualPickable.cs" />
     <Compile Include="General\BinaryHeap.cs" />
     <Compile Include="Geometry\ProjectedFrustum2D.cs" />
+    <Compile Include="Geometry\GridLineStepper.cs" />
     <Compile Include="IO\DeserializerStream.cs" />
     <Compile Include="IO\IReadWriteStream.cs" />
     <Compile Include="IO\SerializerStream.cs" />

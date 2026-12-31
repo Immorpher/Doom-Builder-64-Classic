@@ -64,7 +64,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This runs the check
 		public override void Run()
 		{
-			Dictionary<Linedef, Linedef> donelines = new Dictionary<Linedef, Linedef>();
+			HashSet<Linedef> donelines = new HashSet<Linedef>();
 			BlockMap<BlockEntry> blockmap = BuilderPlug.Me.ErrorCheckForm.BlockMap;
 			int progress = 0;
 			int stepprogress = 0;
@@ -85,12 +85,12 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				for(int i = 0; i < count; i++)
 				{
 					Linedef l = lines[first + i];
-					if(!donelines.ContainsKey(l))
+					if(!donelines.Contains(l))
 					{
 						foreach(Linedef d in matches[i])
 						{
 							SubmitResult(new ResultLineOverlapping(l, d));
-							donelines[d] = d;
+							donelines.Add(d);
 						}
 					}
 					try { Thread.Sleep(0); }
@@ -109,13 +109,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			List<Linedef> matches = new List<Linedef>();
 			// And go for all the linedefs that could overlap
 			List<BlockEntry> blocks = blockmap.GetLineBlocks(l.Start.Position, l.End.Position);
-			Dictionary<Linedef, Linedef> doneblocklines = new Dictionary<Linedef, Linedef>(blocks.Count * 3);
+			HashSet<Linedef> doneblocklines = new HashSet<Linedef>();
 			foreach(BlockEntry b in blocks)
 			{
 				foreach(Linedef d in b.Lines)
 				{
 					// Not the same line and not already checked
-					if(!object.ReferenceEquals(l, d) && !doneblocklines.ContainsKey(d))
+					if(!object.ReferenceEquals(l, d) && doneblocklines.Add(d))
 					{
 						float lu, du;
 
@@ -142,9 +142,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 								}
 							}
 						}
-
-						// Checked
-						doneblocklines.Add(d, d);
 					}
 				}
 			}

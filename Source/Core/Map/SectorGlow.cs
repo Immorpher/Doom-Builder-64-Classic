@@ -8,25 +8,23 @@ using System.Collections.Generic;
 
 namespace CodeImp.DoomBuilder.Map
 {
-	/// <summary>
-	/// Simulates the Doom 64 light sector specials the same way the game does (p_lights.c, p_spec.c):
-	///   1   = Light Blinks (randomly)           T_LightFlash
-	///   2   = Light Strobe (0.5 sec)            T_StrobeFlash
-	///   3   = Light Strobe (1 sec)              T_StrobeFlash
-	///   8   = Light Glows (normal)              T_Glow
-	///   9   = Light Glows (slow)                T_Glow
-	///   11  = Light Glows (randomly)            T_Glow
-	///   17  = Light Flickers (randomly)         T_FireFlicker
-	///   202 = Bright Light Strobe (0.1 sec)     T_StrobeFlash
-	///   204 = Light Strobe (0.3 sec)            T_StrobeFlash
-	///   205 = Sequence Starter                  T_SequenceGlow
-	///   206 = Light Strobe (3 sec)              T_StrobeFlash
-	///   208 = Bright Light Strobe (0.2 sec)     T_StrobeFlash
-	/// A thinker is run 30 times per second (the game's tick rate) and changes a per-sector "light level"
-	/// that is ADDED to the texture color when rendering (G_CC_D64COMB07 in the Doom 64 RE source).
-	///
-	/// The editor does not keep any of this state in the map; it is purely for display in the 3D mode.
-	/// </summary>
+	// Simulates the Doom 64 light sector specials the same way the game does (p_lights.c, p_spec.c):
+	//   1   = Light Blinks (randomly)           T_LightFlash
+	//   2   = Light Strobe (0.5 sec)            T_StrobeFlash
+	//   3   = Light Strobe (1 sec)              T_StrobeFlash
+	//   8   = Light Glows (normal)              T_Glow
+	//   9   = Light Glows (slow)                T_Glow
+	//   11  = Light Glows (randomly)            T_Glow
+	//   17  = Light Flickers (randomly)         T_FireFlicker
+	//   202 = Bright Light Strobe (0.1 sec)     T_StrobeFlash
+	//   204 = Light Strobe (0.3 sec)            T_StrobeFlash
+	//   205 = Sequence Starter                  T_SequenceGlow
+	//   206 = Light Strobe (3 sec)              T_StrobeFlash
+	//   208 = Bright Light Strobe (0.2 sec)     T_StrobeFlash
+	// A thinker is run 30 times per second (the game's tick rate) and changes a per-sector "light level"
+	// that is ADDED to the texture color when rendering (G_CC_D64COMB07 in the Doom 64 RE source).
+	//
+	// The editor does not keep any of this state in the map; it is purely for display in the 3D mode.
 	internal static class SectorGlow
 	{
 		#region ================== Constants
@@ -336,9 +334,7 @@ namespace CodeImp.DoomBuilder.Map
 
 		#region ================== Properties
 
-		/// <summary>
-		/// Turns the light effects on or off. When off, all sectors are drawn without the additive glow.
-		/// </summary>
+		// Turns the light effects on or off. When off, all sectors are drawn without the additive glow.
 		public static bool Enabled
 		{
 			get { return enabled; }

@@ -427,9 +427,7 @@ namespace CodeImp.DoomBuilder.Editing
 		
 		#region ================== Actions
 		
-		/// <summary>
-		/// This cancels the current mode.
-		/// </summary>
+		// This cancels the current mode.
 		[BeginAction("cancelmode")]
 		public void CancelMode()
 		{
@@ -441,9 +439,7 @@ namespace CodeImp.DoomBuilder.Editing
 			}
 		}
 		
-		/// <summary>
-		/// This accepts the changes in the current mode.
-		/// </summary>
+		// This accepts the changes in the current mode.
 		[BeginAction("acceptmode")]
 		public void AcceptMode()
 		{

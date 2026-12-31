@@ -117,14 +117,10 @@ namespace CodeImp.DoomBuilder.VisualModes
 		public VisualBlockEntry GetBlock(Point p)
 		{
 			ulong k = GetBlockKey(p);
-			if(blockmap.ContainsKey(k))
-			{
-				return blockmap[k];
-			}
-			else
-			{
-				return (blockmap[k] = new VisualBlockEntry());
-			}
+			VisualBlockEntry block;
+			if(!blockmap.TryGetValue(k, out block))
+				blockmap.Add(k, block = new VisualBlockEntry());
+			return block;
 		}
 		
 		// This clears the blockmap
@@ -164,6 +160,18 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// This does the same, but fills the given list (which is cleared first) instead of creating a new one
 		public List<VisualBlockEntry> GetFrustumRange(ProjectedFrustum2D frustum, List<VisualBlockEntry> entries)
 		{
+			return GetFrustumRange(frustum, entries, true);
+		}
+
+		// Rendering only reads existing geometry. Do not populate the sparse grid
+		// with empty cells merely because the camera can see them.
+		internal List<VisualBlockEntry> GetExistingFrustumRange(ProjectedFrustum2D frustum, List<VisualBlockEntry> entries)
+		{
+			return GetFrustumRange(frustum, entries, false);
+		}
+
+		private List<VisualBlockEntry> GetFrustumRange(ProjectedFrustum2D frustum, List<VisualBlockEntry> entries, bool create)
+		{
 			entries.Clear();
 			
 			// Make square range from frustum circle
@@ -176,7 +184,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			
 			// Go through the range to make a list
 			int entriescount = (rb.X - lt.X) * (rb.Y - lt.Y);
-			if(entries.Capacity < entriescount) entries.Capacity = entriescount;
+			if(create && entries.Capacity < entriescount) entries.Capacity = entriescount;
 			for(int x = lt.X; x <= rb.X; x++)
 			{
 				for(int y = lt.Y; y <= rb.Y; y++)
@@ -187,7 +195,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 					if(Vector2D.DistanceSq(frustum.Center, blockcenter) < blockfrustumdistance2)
 					{
 						// Add the block if the block circle is inside the frustum
-						if(frustum.IntersectCircle(blockcenter, BLOCK_RADIUS)) entries.Add(GetBlock(block));
+						if(frustum.IntersectCircle(blockcenter, BLOCK_RADIUS))
+							CollectBlock(block, entries, create);
 					}
 				}
 			}
@@ -199,84 +208,68 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// This returns all blocks along the given line
 		public List<VisualBlockEntry> GetLineBlocks(Vector2D v1, Vector2D v2)
 		{
-			float deltax, deltay;
-			float posx, posy;
-			Point pos, end;
-			int dirx, diry;
-			
-			// Estimate number of blocks we will go through and create list
 			int entriescount = (int)(Vector2D.ManhattanDistance(v1, v2) * 2.0f) / BLOCK_SIZE;
 			List<VisualBlockEntry> entries = new List<VisualBlockEntry>(entriescount);
+			WalkLineBlocks(v1, v2, entries, null, true);
+			return entries;
+		}
 
-			// Find start and end block
-			pos = GetBlockCoordinates(v1);
-			end = GetBlockCoordinates(v2);
+		// Picking reads the cells along a ray but does not need to create empty ones.
+		internal List<VisualBlockEntry> GetExistingLineBlocks(Vector2D v1, Vector2D v2)
+		{
+			List<VisualBlockEntry> entries = new List<VisualBlockEntry>();
+			WalkLineBlocks(v1, v2, entries, null, false);
+			return entries;
+		}
 
-			// Add this block
-			entries.Add(GetBlock(pos));
-
-			// Moving outside the block?
-			if(pos != end)
+		private void CollectBlock(Point p, List<VisualBlockEntry> entries, bool create)
+		{
+			if(create)
+				entries.Add(GetBlock(p));
+			else
 			{
-				// Calculate current block edges
-				float cl = pos.X * BLOCK_SIZE;
-				float cr = (pos.X + 1) * BLOCK_SIZE;
-				float ct = pos.Y * BLOCK_SIZE;
-				float cb = (pos.Y + 1) * BLOCK_SIZE;
+				VisualBlockEntry block;
+				if(blockmap.TryGetValue(GetBlockKey(p), out block)) entries.Add(block);
+			}
+		}
 
-				// Line directions
-				dirx = Math.Sign(v2.x - v1.x);
-				diry = Math.Sign(v2.y - v1.y);
+		private void WalkLineBlocks(Vector2D v1, Vector2D v2, List<VisualBlockEntry> entries, Linedef line, bool create)
+		{
+			Point pos = GetBlockCoordinates(v1);
+			Point end = GetBlockCoordinates(v2);
 
-				// Calculate offset and delta movement over x
-				if(dirx >= 0)
-				{
-					posx = (cr - v1.x) / (v2.x - v1.x);
-					deltax = BLOCK_SIZE / (v2.x - v1.x);
-				}
-				else
-				{
-					// Calculate offset and delta movement over x
-					posx = (v1.x - cl) / (v1.x - v2.x);
-					deltax = BLOCK_SIZE / (v1.x - v2.x);
-				}
-
-				// Calculate offset and delta movement over y
-				if(diry >= 0)
-				{
-					posy = (cb - v1.y) / (v2.y - v1.y);
-					deltay = BLOCK_SIZE / (v2.y - v1.y);
-				}
-				else
-				{
-					posy = (v1.y - ct) / (v1.y - v2.y);
-					deltay = BLOCK_SIZE / (v1.y - v2.y);
-				}
-
-				// Continue while not reached the end
-				while(pos != end)
-				{
-					// Check in which direction to move
-					if(posx < posy)
-					{
-						// Move horizontally
-						posx += deltax;
-						if(pos.X != end.X) pos.X += dirx;
-					}
-					else
-					{
-						// Move vertically
-						posy += deltay;
-						if(pos.Y != end.Y) pos.Y += diry;
-					}
-
-					// Add lines to this block
-					entries.Add(GetBlock(pos));
-				}
+			// Preserve the original insertion fast paths for straight block rows.
+			// Queries retain their original general stepping arithmetic.
+			if(line != null && pos.Y == end.Y)
+			{
+				int dirx = Math.Sign(v2.x - v1.x);
+				for(int x = pos.X; x != end.X; x += dirx)
+					GetBlock(new Point(x, pos.Y)).Lines.Add(line);
+				GetBlock(end).Lines.Add(line);
+				return;
+			}
+			if(line != null && pos.X == end.X)
+			{
+				int diry = Math.Sign(v2.y - v1.y);
+				for(int y = pos.Y; y != end.Y; y += diry)
+					GetBlock(new Point(pos.X, y)).Lines.Add(line);
+				GetBlock(end).Lines.Add(line);
+				return;
 			}
 
-			// Return list
-			return entries;
+			VisitLineBlock(pos, entries, line, create);
+			if(pos != end)
+			{
+				GridLineStepper stepper = new GridLineStepper(pos, end, v1, v2, BLOCK_SIZE, line != null);
+				while(stepper.MoveNext(ref pos))
+					VisitLineBlock(pos, entries, line, create);
+			}
+		}
+
+		private void VisitLineBlock(Point p, List<VisualBlockEntry> entries, Linedef line, bool create)
+		{
+			if(entries != null) CollectBlock(p, entries, create);
+			else GetBlock(p).Lines.Add(line);
 		}
 
 		// This puts a thing in the blockmap
@@ -331,117 +324,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// This puts a single linedef in all blocks it crosses
 		public void AddLinedef(Linedef line)
 		{
-			Vector2D v1, v2;
-			float deltax, deltay;
-			float posx, posy;
-			Point pos, end;
-			int dirx, diry;
-			
-			// Get coordinates
-			v1 = line.Start.Position;
-			v2 = line.End.Position;
-			
-			// Find start and end block
-			pos = GetBlockCoordinates(v1);
-			end = GetBlockCoordinates(v2);
-			
-			// Horizontal straight line?
-			if(pos.Y == end.Y)
-			{
-				// Simple loop
-				dirx = Math.Sign(v2.x - v1.x);
-				for(int x = pos.X; x != end.X; x += dirx)
-				{
-					GetBlock(new Point(x, pos.Y)).Lines.Add(line);
-				}
-				GetBlock(end).Lines.Add(line);
-			}
-			// Vertical straight line?
-			else if(pos.X == end.X)
-			{
-				// Simple loop
-				diry = Math.Sign(v2.y - v1.y);
-				for(int y = pos.Y; y != end.Y; y += diry)
-				{
-					GetBlock(new Point(pos.X, y)).Lines.Add(line);
-				}
-				GetBlock(end).Lines.Add(line);
-			}
-			else
-			{
-				// Add lines to this block
-				GetBlock(pos).Lines.Add(line);
-				
-				// Moving outside the block?
-				if(pos != end)
-				{
-					// Calculate current block edges
-					float cl = pos.X * BLOCK_SIZE;
-					float cr = (pos.X + 1) * BLOCK_SIZE;
-					float ct = pos.Y * BLOCK_SIZE;
-					float cb = (pos.Y + 1) * BLOCK_SIZE;
-					
-					// Line directions
-					dirx = Math.Sign(v2.x - v1.x);
-					diry = Math.Sign(v2.y - v1.y);
-					
-					// Calculate offset and delta movement over x
-					if(dirx == 0)
-					{
-						posx = float.MaxValue;
-						deltax = float.MaxValue;
-					}
-					else if(dirx > 0)
-					{
-						posx = (cr - v1.x) / (v2.x - v1.x);
-						deltax = BLOCK_SIZE / (v2.x - v1.x);
-					}
-					else
-					{
-						// Calculate offset and delta movement over x
-						posx = (v1.x - cl) / (v1.x - v2.x);
-						deltax = BLOCK_SIZE / (v1.x - v2.x);
-					}
-					
-					// Calculate offset and delta movement over y
-					if(diry == 0)
-					{
-						posy = float.MaxValue;
-						deltay = float.MaxValue;
-					}
-					else if(diry > 0)
-					{
-						posy = (cb - v1.y) / (v2.y - v1.y);
-						deltay = BLOCK_SIZE / (v2.y - v1.y);
-					}
-					else
-					{
-						posy = (v1.y - ct) / (v1.y - v2.y);
-						deltay = BLOCK_SIZE / (v1.y - v2.y);
-					}
-					
-					// Continue while not reached the end
-					while(pos != end)
-					{
-						// Check in which direction to move
-						if(posx < posy)
-						{
-							// Move horizontally
-							posx += deltax;
-							if(pos.X != end.X) pos.X += dirx;
-						}
-						else
-						{
-							// Move vertically
-							posy += deltay;
-							if(pos.Y != end.Y) pos.Y += diry;
-						}
-						
-						// Add lines to this block
-						GetBlock(pos).Lines.Add(line);
-					}
-				}
-			}
+			WalkLineBlocks(line.Start.Position, line.End.Position, null, line, true);
 		}
 		
 		#endregion

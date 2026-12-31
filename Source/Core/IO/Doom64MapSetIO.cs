@@ -37,6 +37,13 @@ namespace CodeImp.DoomBuilder.IO
 	{
 		#region ================== Constants
 
+		private const int THING_SIZE = 14;
+		private const int VERTEX_SIZE = 8;
+		private const int LINEDEF_SIZE = 16;
+		private const int SIDEDEF_SIZE = 12;
+		private const int SECTOR_SIZE = 24;
+		private const int LIGHT_SIZE = 6;
+
 		#endregion
 
 		#region ================== Constructor / Disposer
@@ -45,15 +52,6 @@ namespace CodeImp.DoomBuilder.IO
 		public Doom64MapSetIO(WAD wad, MapManager manager) : base(wad, manager)
 		{
 		}
-
-        #endregion
-
-        #region ================== Variables
-
-        internal List<Lights> light;
-        internal List<bool> lightOwnerTagZero; // styd: true if the entry at this position was first written by a sector with Sector.Tag == 0 — only such entries are safe to reuse for other Tag==0 sectors' untagged colors
-        internal List<int> lightOriginalIndex; // styd: originalIndex of the Lights value that first created each entry in `light` during this save pass, or -1 if it had none. See AddLightGetIndex().
-        internal Dictionary<Sector, int[]> sectorWrittenIndices; // styd
 
         #endregion
 
@@ -89,142 +87,87 @@ namespace CodeImp.DoomBuilder.IO
 
         #region ================== Light Functions
 
-        // styd: replaces AddLight + GetLight — each slot gets its own unique index
-        internal int AddLightGetIndex(Sector s, Lights slight)
+        // Compare only the fields the native light writer has always compared.
+        // Alpha and the sector's own tag are not part of a LIGHTS matching key.
+        private struct LightSlotKey : IEquatable<LightSlotKey>
         {
-            Lights l = slight;
+            private readonly int originalIndex;
+            private readonly ulong colorTag;
 
-            if (l.isDirect && l.color.r == l.color.g && l.color.r == l.color.b && l.tag == 0)
-                return l.color.r;
-
-            // styd: if this color has a known physical LIGHTS-lump position - either
-            // loaded from an existing WAD, or requested manually via the "Index" field in
-            // Edit Sector > Lights (matching DEX Editor's "Light NNN" field) - and another
-            // entry already written during this save pass came from that EXACT same
-            // position, reuse it. This restores/creates exact physical sharing between
-            // sectors regardless of their Sector.Tag - confirmed necessary on map23 and
-            // map29, where Sector_CopyLightsAndInterpolate targets several
-            // differently-tagged sectors that need to share one LIGHTS entry so that
-            // P_UpdateLightThinker's in-place mutation of that slot (p_lights.c) is visible
-            // on all of them at once. This is a stronger, fact-based signal than the tag
-            // heuristics below - it can't reintroduce the map02 regression described there
-            // (sectors wrongly merged just for having matching colors) because it only
-            // merges entries that share a VERIFIED or EXPLICITLY REQUESTED position, never
-            // a coincidence.
-            if (l.hasOriginalIndex)
+            internal LightSlotKey(int originalIndex, ulong colorTag)
             {
-                for (int i = 0; i < light.Count; i++)
-                {
-                    if (lightOriginalIndex[i] == l.originalIndex &&
-                        light[i].color.r == l.color.r &&
-                        light[i].color.g == l.color.g &&
-                        light[i].color.b == l.color.b &&
-                        light[i].tag == l.tag)
-                    {
-                        return 256 + i;
-                    }
-                }
+                this.originalIndex = originalIndex;
+                this.colorTag = colorTag;
             }
 
-            // styd: deduplicate identical tagged inputs (RGB+tag) unconditionally — safe regardless
-            // of which sector owns them, since P_ChangeLightByTag/SetLightID always walks every entry
-            // matching a given light-tag (P_FindLightFromLightTag), so sharing a physical index between
-            // multiple sectors carrying the same light-tag is the correct, intended behavior.
-            if (l.tag != 0)
+            public bool Equals(LightSlotKey other)
             {
-                for (int i = 0; i < light.Count; i++)
-                {
-                    Lights existing = light[i];
-                    if (existing.tag == l.tag &&
-                        existing.color.r == l.color.r &&
-                        existing.color.g == l.color.g &&
-                        existing.color.b == l.color.b)
-                    {
-                        return 256 + i;
-                    }
-                }
+                return originalIndex == other.originalIndex && colorTag == other.colorTag;
             }
-            // styd: deliberately NOT deduplicating coincidentally-identical untagged (tag
-            // == 0) colors across different sectors anymore, even when both are Tag == 0.
-            // This used to shrink the LIGHTS lump by merging colors the original compiler
-            // (DEX/blam) had left as separate, unrelated entries - functionally harmless
-            // (confirmed in-game on map29), but it meant a re-saved, untouched map no
-            // longer matched the original LIGHTS lump byte-for-byte. Dylan asked for exact
-            // fidelity to the original compiler's output instead: every color now gets its
-            // own fresh entry unless it's explicitly linked to another one, either because
-            // it was loaded from (or manually pointed at, via the Index field) the same
-            // physical slot (see the hasOriginalIndex block above), or because it shares a
-            // real light tag (the l.tag != 0 block above, which stays - that one is a
-            // functional requirement of P_FindLightFromLightTag, not a size optimization).
-            /*else if (s.Tag == 0)
-            {
-                for (int i = 0; i < light.Count; i++)
-                {
-                    if (lightOwnerTagZero[i] &&
-                        light[i].tag == 0 &&
-                        light[i].color.r == l.color.r &&
-                        light[i].color.g == l.color.g &&
-                        light[i].color.b == l.color.b)
-                    {
-                        return 256 + i;
-                    }
-                }
-            }*/
 
-            int index = light.Count;
-            light.Add(l);
-            lightOwnerTagZero.Add(s.Tag == 0);
-            lightOriginalIndex.Add(l.hasOriginalIndex ? l.originalIndex : -1);
-            return 256 + index;
+            public override bool Equals(object obj)
+            {
+                return obj is LightSlotKey && Equals((LightSlotKey)obj);
+            }
+
+            public override int GetHashCode()
+            {
+                return unchecked((originalIndex * 397) ^ colorTag.GetHashCode());
+            }
         }
 
-        /*internal void AddLight(Sector s, Lights slight)
+        // Only lives during one write. Keep entries in creation order; the
+        // dictionaries are never enumerated to determine the native lump order.
+        private sealed class LightWriteTable
         {
-            Lights l;
+            internal readonly List<Lights> Entries = new List<Lights>();
+            internal readonly List<int> OriginalIndices = new List<int>();
+            private readonly Dictionary<LightSlotKey, int> originalSlots = new Dictionary<LightSlotKey, int>();
+            private readonly Dictionary<ulong, int> taggedColors = new Dictionary<ulong, int>();
 
-            l = slight;
-            if(s.Tag != 0)
-                l.tag = (short)s.Tag;
-            slight = l;
+            private static ulong ColorTag(Lights light)
+            {
+                return ((ulong)unchecked((ushort)light.tag) << 24) |
+                       ((ulong)light.color.r << 16) |
+                       ((ulong)light.color.g << 8) | (ulong)light.color.b;
+            }
 
-            if (slight.color.r == slight.color.g &&
-                slight.color.r == slight.color.b &&
-                slight.tag == 0)
-                return;
+            internal int Add(Lights light)
+            {
+                // Direct grayscale values do not consume a LIGHTS entry.
+                if(light.isDirect && light.color.r == light.color.g &&
+                   light.color.r == light.color.b && light.tag == 0)
+                    return light.color.r;
 
-            if (!light.Contains(slight))
-                light.Add(slight);
+                ulong colorTag = ColorTag(light);
+                int index;
+                int originalIndex = light.hasOriginalIndex ? light.originalIndex : -1;
+                LightSlotKey slot = new LightSlotKey(originalIndex, colorTag);
+
+                // Preserve exact physical sharing first, even between sectors with
+                // different tags (important for MAP23/MAP29 interpolation).
+                // A requested index with changed RGB/tag must not match an
+                // unrelated entry; coincidental sharing broke MAP02 fidelity.
+                if(light.hasOriginalIndex && originalSlots.TryGetValue(slot, out index))
+                    return 256 + index;
+
+                // Tagged colors can share the earliest identical RGB+tag entry:
+                // native light-tag actions affect every entry with that tag.
+                if(light.tag != 0 && taggedColors.TryGetValue(colorTag, out index))
+                    return 256 + index;
+
+                // Never merge unrelated untagged colors just because their RGB
+                // values happen to match. Preserve the earliest physical match
+                // (including the old -1 sentinel for fresh entries) in each index.
+                index = Entries.Count;
+                Entries.Add(light);
+                OriginalIndices.Add(originalIndex);
+                if(light.hasOriginalIndex || !originalSlots.ContainsKey(slot))
+                    originalSlots.Add(slot, index);
+                if(light.tag != 0) taggedColors.Add(colorTag, index);
+                return 256 + index;
+            }
         }
-
-        internal UInt16 GetLight(Sector s, Lights slight)
-        {
-            UInt16 i = 0;
-            Lights lgt;
-
-            lgt = slight;
-            lgt.tag = (short)s.Tag;
-            slight = lgt;
-
-            if (slight.color.r == slight.color.g &&
-                slight.color.r == slight.color.b)
-            {
-                return slight.color.r;
-            }
-
-            foreach (Lights l in light)
-            {
-                if (l.color.r == slight.color.r &&
-                    l.color.g == slight.color.g &&
-                    l.color.b == slight.color.b &&
-                    l.tag == slight.tag)
-                {
-                    return (UInt16)(256 + i);
-                }
-                i++;
-            }
-
-            return 0;
-        }*/
 
         #endregion
 
@@ -410,7 +353,7 @@ namespace CodeImp.DoomBuilder.IO
 			
 			// Prepare to read the items
 			mem = new MemoryStream(lump.Stream.ReadAllBytes());
-            num = (int)lump.Stream.Length / 14;
+            num = (int)lump.Stream.Length / THING_SIZE;
             Dictionary<int, Thing> link = new Dictionary<int, Thing>(num);
 			reader = new BinaryReader(mem);
 			
@@ -463,7 +406,7 @@ namespace CodeImp.DoomBuilder.IO
 
 			// Prepare to read the items
 			mem = new MemoryStream(lump.Stream.ReadAllBytes());
-			num = (int)lump.Stream.Length / 8;
+			num = (int)lump.Stream.Length / VERTEX_SIZE;
 			reader = new BinaryReader(mem);
 
 			// Create lookup table
@@ -522,8 +465,8 @@ namespace CodeImp.DoomBuilder.IO
 			// Prepare to read the items
 			mem = new MemoryStream(lump.Stream.ReadAllBytes());
             lightmem = new MemoryStream(lightlump.Stream.ReadAllBytes());
-			num = (int)lump.Stream.Length / 24;
-            lightnum = (int)lightlump.Stream.Length / 6;
+			num = (int)lump.Stream.Length / SECTOR_SIZE;
+            lightnum = (int)lightlump.Stream.Length / LIGHT_SIZE;
 			reader = new BinaryReader(mem);
             lightreader = new BinaryReader(lightmem);
 
@@ -541,8 +484,7 @@ namespace CodeImp.DoomBuilder.IO
                 lightColors[i].tag = (short)lightreader.ReadUInt16();
 
                 // styd: remember which physical LIGHTS-lump slot this entry came from, so
-                // AddLightGetIndex() can restore the exact original sharing on save - see
-                // its comment for the full reasoning.
+                // the light writer can restore the exact original sharing on save.
                 lightColors[i].originalIndex = i;
                 lightColors[i].hasOriginalIndex = true;
             }
@@ -623,9 +565,9 @@ namespace CodeImp.DoomBuilder.IO
 			// Prepare to read the items
 			linedefsmem = new MemoryStream(linedefslump.Stream.ReadAllBytes());
 			sidedefsmem = new MemoryStream(sidedefslump.Stream.ReadAllBytes());
-			num = (int)linedefslump.Stream.Length / 16;
+			num = (int)linedefslump.Stream.Length / LINEDEF_SIZE;
             Dictionary<int, Linedef> linelink = new Dictionary<int, Linedef>(num);
-			numsides = (int)sidedefslump.Stream.Length / 12;
+			numsides = (int)sidedefslump.Stream.Length / SIDEDEF_SIZE;
 			readline = new BinaryReader(linedefsmem);
 			readside = new BinaryReader(sidedefsmem);
 
@@ -683,8 +625,8 @@ namespace CodeImp.DoomBuilder.IO
 						if(s1 != ushort.MaxValue)
 						{
 							// Read front sidedef
-							sidedefsmem.Seek(s1 * 12, SeekOrigin.Begin);
-							if((s1 * 12L) <= (sidedefsmem.Length - 12L))
+							sidedefsmem.Seek(s1 * SIDEDEF_SIZE, SeekOrigin.Begin);
+							if(((long)s1 * SIDEDEF_SIZE) <= (sidedefsmem.Length - SIDEDEF_SIZE))
 							{
 								offsetx = readside.ReadInt16();
 								offsety = readside.ReadInt16();
@@ -719,8 +661,8 @@ namespace CodeImp.DoomBuilder.IO
 						if(s2 != ushort.MaxValue)
 						{
 							// Read back sidedef
-							sidedefsmem.Seek(s2 * 12, SeekOrigin.Begin);
-							if((s2 * 12L) <= (sidedefsmem.Length - 12L))
+							sidedefsmem.Seek(s2 * SIDEDEF_SIZE, SeekOrigin.Begin);
+							if(((long)s2 * SIDEDEF_SIZE) <= (sidedefsmem.Length - SIDEDEF_SIZE))
 							{
 								offsetx = readside.ReadInt16();
 								offsety = readside.ReadInt16();
@@ -825,9 +767,9 @@ namespace CodeImp.DoomBuilder.IO
 		// This writes a MapSet to the file
 		public override void Write(MapSet map, string mapname, int position)
 		{
-			Dictionary<Vertex, int> vertexids = new Dictionary<Vertex,int>();
-			Dictionary<Sidedef, int> sidedefids = new Dictionary<Sidedef,int>();
-			Dictionary<Sector, int> sectorids = new Dictionary<Sector,int>();
+			Dictionary<Vertex, int> vertexids = new Dictionary<Vertex, int>(map.Vertices.Count);
+			Dictionary<Sidedef, int> sidedefids = new Dictionary<Sidedef, int>(map.Sidedefs.Count);
+			Dictionary<Sector, int> sectorids = new Dictionary<Sector, int>(map.Sectors.Count);
 
 			BuildTextureHashLookups();
 
@@ -841,8 +783,8 @@ namespace CodeImp.DoomBuilder.IO
 			// Write lumps to wad (note the backwards order because they
 			// are all inserted at position+1 when not found)
             //WriteMacros(map, position, manager.Config.MapLumpNames);
-            WriteLights(map, position, manager.Config.MapLumpNames);
-			WriteSectors(map, position, manager.Config.MapLumpNames);
+            Dictionary<Sector, int[]> lightindices = WriteLights(map, position, manager.Config.MapLumpNames);
+			WriteSectors(map, position, manager.Config.MapLumpNames, lightindices);
 			WriteVertices(map, position, manager.Config.MapLumpNames);
 			WriteSidedefs(map, position, manager.Config.MapLumpNames, sectorids);
 			WriteLinedefs(map, position, manager.Config.MapLumpNames, sidedefids, vertexids);
@@ -888,17 +830,28 @@ namespace CodeImp.DoomBuilder.IO
             mem.Flush();
         }*/
 
+		// Replace a map lump at its existing directory position; missing lumps
+		// keep the original insertion rule immediately after the map header.
+		private void WriteNativeLump(string name, int position, IDictionary maplumps, MemoryStream mem)
+		{
+			int insertpos = MapManager.RemoveSpecificLump(wad, name, position, MapManager.TEMP_MAP_HEADER, maplumps);
+			if(insertpos == -1) insertpos = position + 1;
+			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
+
+			Lump lump = wad.Insert(name, insertpos, (int)mem.Length);
+			lump.Stream.Seek(0, SeekOrigin.Begin);
+			mem.WriteTo(lump.Stream);
+		}
+
 		// This writes the THINGS to WAD file
 		private void WriteThings(MapSet map, int position, IDictionary maplumps)
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			Lump lump;
-			int insertpos;
 			int flags;
 			
 			// Create memory to write to
-			mem = new MemoryStream();
+			mem = new MemoryStream(checked(map.Things.Count * THING_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
 			
 			// Go for all things
@@ -913,7 +866,6 @@ namespace CodeImp.DoomBuilder.IO
 				}
 
 				// Write properties to stream
-				// Write properties to stream
 				writer.Write((Int16)RoundToShort(t.Position.x));
 				writer.Write((Int16)RoundToShort(t.Position.y));
 				writer.Write((Int16)RoundToShort(t.Position.z));
@@ -923,15 +875,7 @@ namespace CodeImp.DoomBuilder.IO
                 writer.Write((short)t.Tag);
 			}
 			
-			// Find insert position and remove old lump
-			insertpos = MapManager.RemoveSpecificLump(wad, "THINGS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-			if(insertpos == -1) insertpos = position + 1;
-			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-			
-			// Create the lump from memory
-			lump = wad.Insert("THINGS", insertpos, (int)mem.Length);
-			lump.Stream.Seek(0, SeekOrigin.Begin);
-			mem.WriteTo(lump.Stream);
+			WriteNativeLump("THINGS", position, maplumps, mem);
 		}
 
 		// This writes the VERTEXES to WAD file
@@ -939,11 +883,9 @@ namespace CodeImp.DoomBuilder.IO
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			Lump lump;
-			int insertpos;
 
 			// Create memory to write to
-			mem = new MemoryStream();
+			mem = new MemoryStream(checked(map.Vertices.Count * VERTEX_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
 
 			// Go for all vertices
@@ -954,15 +896,7 @@ namespace CodeImp.DoomBuilder.IO
 				writer.Write(ToFixed16(v.Position.y));
 			}
 
-			// Find insert position and remove old lump
-			insertpos = MapManager.RemoveSpecificLump(wad, "VERTEXES", position, MapManager.TEMP_MAP_HEADER, maplumps);
-			if(insertpos == -1) insertpos = position + 1;
-			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-			// Create the lump from memory
-			lump = wad.Insert("VERTEXES", insertpos, (int)mem.Length);
-			lump.Stream.Seek(0, SeekOrigin.Begin);
-			mem.WriteTo(lump.Stream);
+			WriteNativeLump("VERTEXES", position, maplumps, mem);
 		}
 
 		// This writes the LINEDEFS to WAD file
@@ -970,13 +904,11 @@ namespace CodeImp.DoomBuilder.IO
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			Lump lump;
 			ushort sid;
-			int insertpos;
             uint flags;
 			
 			// Create memory to write to
-			mem = new MemoryStream();
+			mem = new MemoryStream(checked(map.Linedefs.Count * LINEDEF_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
 
 			// Go for all lines
@@ -1008,15 +940,7 @@ namespace CodeImp.DoomBuilder.IO
 				writer.Write(sid);
 			}
 
-			// Find insert position and remove old lump
-			insertpos = MapManager.RemoveSpecificLump(wad, "LINEDEFS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-			if(insertpos == -1) insertpos = position + 1;
-			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-			// Create the lump from memory
-			lump = wad.Insert("LINEDEFS", insertpos, (int)mem.Length);
-			lump.Stream.Seek(0, SeekOrigin.Begin);
-			mem.WriteTo(lump.Stream);
+			WriteNativeLump("LINEDEFS", position, maplumps, mem);
 		}
 
 		// This writes the SIDEDEFS to WAD file
@@ -1024,12 +948,10 @@ namespace CodeImp.DoomBuilder.IO
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			Lump lump;
             int low, mid, top;
-			int insertpos;
 
 			// Create memory to write to
-			mem = new MemoryStream();
+			mem = new MemoryStream(checked(map.Sidedefs.Count * SIDEDEF_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
 
 			// Go for all sidedefs
@@ -1043,61 +965,33 @@ namespace CodeImp.DoomBuilder.IO
                 low = (int)GetTextureHashToWrite(sd.LowTexture, sd.HashTexLow);
                 mid = (int)GetTextureHashToWrite(sd.MiddleTexture, sd.HashTexMid);
 
-                /*foreach (TextureIndexInfo tp in General.Map.Config.D64TextureIndex)
-                {
-                    if (sd.HighTexture == tp.Title)
-                        top = tp.Index;
-
-                    if (sd.LowTexture == tp.Title)
-                        low = tp.Index;
-
-                    if (sd.MiddleTexture == tp.Title)
-                        mid = tp.Index;
-                }*/
-
                 writer.Write((Int16)top);
                 writer.Write((Int16)low);
                 writer.Write((Int16)mid);
 				writer.Write((UInt16)sectorids[sd.Sector]);
 			}
 
-			// Find insert position and remove old lump
-			insertpos = MapManager.RemoveSpecificLump(wad, "SIDEDEFS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-			if(insertpos == -1) insertpos = position + 1;
-			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-			// Create the lump from memory
-			lump = wad.Insert("SIDEDEFS", insertpos, (int)mem.Length);
-			lump.Stream.Seek(0, SeekOrigin.Begin);
-			mem.WriteTo(lump.Stream);
+			WriteNativeLump("SIDEDEFS", position, maplumps, mem);
         }
 
         // This writes the LIGHTS to WAD file
-        private void WriteLights(MapSet map, int position, IDictionary maplumps)
+        private Dictionary<Sector, int[]> WriteLights(MapSet map, int position, IDictionary maplumps)
         {
             MemoryStream mem;
             BinaryWriter writer;
-            Lump lump;
-            int insertpos;
 
-            // Create memory to write to
-            mem = new MemoryStream();
-            writer = new BinaryWriter(mem, WAD.ENCODING);
-
-            light = new List<Lights>();
-            lightOwnerTagZero = new List<bool>();
-            lightOriginalIndex = new List<int>();
-            sectorWrittenIndices = new Dictionary<Sector, int[]>();
+            LightWriteTable table = new LightWriteTable();
+            Dictionary<Sector, int[]> sectorWrittenIndices = new Dictionary<Sector, int[]>(map.Sectors.Count);
 
             // styd: construct indices properly — each slot = unique entry
             foreach (Sector s in map.Sectors)
             {
                 int[] indices = new int[5];
-                indices[0] = AddLightGetIndex(s, s.FloorColor);
-                indices[1] = AddLightGetIndex(s, s.CeilColor);
-                indices[2] = AddLightGetIndex(s, s.ThingColor);
-                indices[3] = AddLightGetIndex(s, s.TopColor);
-                indices[4] = AddLightGetIndex(s, s.LowerColor);
+                indices[0] = table.Add(s.FloorColor);
+                indices[1] = table.Add(s.CeilColor);
+                indices[2] = table.Add(s.ThingColor);
+                indices[3] = table.Add(s.TopColor);
+                indices[4] = table.Add(s.LowerColor);
                 sectorWrittenIndices[s] = indices;
             }
 
@@ -1108,6 +1002,8 @@ namespace CodeImp.DoomBuilder.IO
             // position (freshly created sectors, or colors manually re-pointed via the
             // Index field) are placed after all the ones that do have one, keeping their
             // relative creation order among themselves.
+            List<Lights> light = table.Entries;
+            List<int> lightOriginalIndex = table.OriginalIndices;
             int[] order = new int[light.Count];
             for (int i = 0; i < order.Length; i++)
                 order[i] = i;
@@ -1123,14 +1019,8 @@ namespace CodeImp.DoomBuilder.IO
             });
 
             int[] remap = new int[light.Count];
-            List<Lights> sortedLight = new List<Lights>(light.Count);
             for (int newIndex = 0; newIndex < order.Length; newIndex++)
-            {
-                int oldIndex = order[newIndex];
-                remap[oldIndex] = newIndex;
-                sortedLight.Add(light[oldIndex]);
-            }
-            light = sortedLight;
+                remap[order[newIndex]] = newIndex;
 
             foreach (Sector s in map.Sectors)
             {
@@ -1142,8 +1032,12 @@ namespace CodeImp.DoomBuilder.IO
                 }
             }
 
-            foreach (Lights l in light)
+            mem = new MemoryStream(checked(light.Count * LIGHT_SIZE));
+            writer = new BinaryWriter(mem, WAD.ENCODING);
+
+            foreach (int oldIndex in order)
             {
+                Lights l = light[oldIndex];
                 // Write properties to stream
                 writer.Write((byte)l.color.r);
                 writer.Write((byte)l.color.g);
@@ -1152,29 +1046,20 @@ namespace CodeImp.DoomBuilder.IO
                 writer.Write((UInt16)l.tag);
             }
 
-            // Find insert position and remove old lump
-            insertpos = MapManager.RemoveSpecificLump(wad, "LIGHTS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-            if (insertpos == -1) insertpos = position + 1;
-            if (insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-            // Create the lump from memory
-            lump = wad.Insert("LIGHTS", insertpos, (int)mem.Length);
-            lump.Stream.Seek(0, SeekOrigin.Begin);
-            mem.WriteTo(lump.Stream);
+            WriteNativeLump("LIGHTS", position, maplumps, mem);
+            return sectorWrittenIndices;
         }
 
         // This writes the SECTORS to WAD file
-        private void WriteSectors(MapSet map, int position, IDictionary maplumps)
+        private void WriteSectors(MapSet map, int position, IDictionary maplumps, Dictionary<Sector, int[]> sectorWrittenIndices)
 		{
 			MemoryStream mem;
 			BinaryWriter writer;
-			Lump lump;
             int flr, ceil;
-			int insertpos;
             int flags;
 
 			// Create memory to write to
-			mem = new MemoryStream();
+			mem = new MemoryStream(checked(map.Sectors.Count * SECTOR_SIZE));
 			writer = new BinaryWriter(mem, WAD.ENCODING);
 
 			// Go for all sectors
@@ -1186,15 +1071,6 @@ namespace CodeImp.DoomBuilder.IO
 
                 flr = (int)GetTextureHashToWrite(s.FloorTexture, s.HashFloor);
                 ceil = (int)GetTextureHashToWrite(s.CeilTexture, s.HashCeiling);
-
-                /*foreach (TextureIndexInfo tp in General.Map.Config.D64TextureIndex)
-                {
-                    if (s.FloorTexture == tp.Title)
-                        flr = tp.Index;
-
-                    if (s.CeilTexture == tp.Title)
-                        ceil = tp.Index;
-                }*/
 
                 writer.Write((Int16)flr);
                 writer.Write((Int16)ceil);
@@ -1221,15 +1097,7 @@ namespace CodeImp.DoomBuilder.IO
                 writer.Write((UInt16)flags);
 			}
 
-			// Find insert position and remove old lump
-			insertpos = MapManager.RemoveSpecificLump(wad, "SECTORS", position, MapManager.TEMP_MAP_HEADER, maplumps);
-			if(insertpos == -1) insertpos = position + 1;
-			if(insertpos > wad.Lumps.Count) insertpos = wad.Lumps.Count;
-
-			// Create the lump from memory
-			lump = wad.Insert("SECTORS", insertpos, (int)mem.Length);
-			lump.Stream.Seek(0, SeekOrigin.Begin);
-			mem.WriteTo(lump.Stream);
+			WriteNativeLump("SECTORS", position, maplumps, mem);
 		}
 
         // This writes the MACROS to WAD file

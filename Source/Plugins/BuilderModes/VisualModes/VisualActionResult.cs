@@ -38,9 +38,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 {
 	public struct VisualActionResult
 	{
-		/// <summary>
-		/// Status description to show after action hasbeen performed. Set to null to show no message.
-		/// </summary>
+		// Status description to show after action hasbeen performed. Set to null to show no message.
 		public string displaystatus;
 	}
 }

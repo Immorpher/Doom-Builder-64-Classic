@@ -191,7 +191,6 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// 
 		// This creates visual geometry that is bound to a sidedef. This geometry is only visible when the sidedef is visible. It is automatically back-face culled during rendering and automatically XY intersection tested as well as back-face culled during object picking.
 		// 
-		// <param name="sd"></param>
 		public VisualGeometry(VisualSector vs, Sidedef sd)
 		{
 			this.sector = vs;

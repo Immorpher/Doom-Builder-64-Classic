@@ -44,7 +44,7 @@ namespace CodeImp.DoomBuilder.Map
         // styd: raw LIGHTS-lump index this value was loaded from, only meaningful when
         // hasOriginalIndex is true. Populated by Doom64MapSetIO.ReadSectors() from an
         // existing WAD, or set manually via the "Index" field in the Edit Sector > Lights
-        // tab (matching DEX Editor's "Light NNN" field). Used by AddLightGetIndex() to
+        // tab (matching DEX Editor's "Light NNN" field). Used by the light writer to
         // restore/request exact physical sharing between sectors on save, regardless of
         // their Sector.Tag.
         public int originalIndex;
@@ -61,7 +61,7 @@ namespace CodeImp.DoomBuilder.Map
             this.color.b = b;
             this.color.a = 255;
             this.tag = tag;
-            this.isDirect = (r == g) && (g == b) && (tag == 0);   // styd: matches AddLightGetIndex's own condition for treating this as a direct grayscale index — a colored or tagged value can never be a direct index, so GetDisplayIndex() correctly falls through to "" (fresh, will get its own LIGHTS entry on save) instead of misleadingly showing a raw color channel
+            this.isDirect = (r == g) && (g == b) && (tag == 0);   // styd: matches the light writer's condition for treating this as a direct grayscale index — a colored or tagged value can never be a direct index, so GetDisplayIndex() correctly falls through to "" (fresh, will get its own LIGHTS entry on save) instead of misleadingly showing a raw color channel
             this.originalIndex = -1;
             this.hasOriginalIndex = false;
         }

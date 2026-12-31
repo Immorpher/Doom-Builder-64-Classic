@@ -94,9 +94,7 @@ namespace CodeImp.DoomBuilder.Map
         public MapSet Map { get { return map; } }
 		public ICollection<Sidedef> Sidedefs { get { return sidedefs; } }
 
-		/// <summary>
-		/// An unique index that does not change when other sectors are removed.
-		/// </summary>
+		// An unique index that does not change when other sectors are removed.
 		public int FixedIndex { get { return fixedindex; } }
 		public int FloorHeight { get { return floorheight; } set { BeforePropsChange(); floorheight = value; } }
 		public int CeilHeight { get { return ceilheight; } set { BeforePropsChange(); ceilheight = value; } }
@@ -632,28 +630,13 @@ namespace CodeImp.DoomBuilder.Map
 		// This creates a bounding box rectangle
 		// This requires the sector triangulation to be up-to-date!
 		private RectangleF CreateBBox()
-        {
-            if(HasVirtualFlat) return virtualflatbounds;
-			// Setup
-			float left = float.MaxValue;
-			float top = float.MaxValue;
-			float right = float.MinValue;
-			float bottom = float.MinValue;
-			
-			// Go for vertices
-			foreach(Vector2D v in triangles.Vertices)
-			{
-				// Update rect
-				if(v.x < left) left = v.x;
-				if(v.y < top) top = v.y;
-				if(v.x > right) right = v.x;
-				if(v.y > bottom) bottom = v.y;
-			}
-			
-			// Return rectangle
-			return new RectangleF(left, top, right - left, bottom - top);
+		{
+			if(HasVirtualFlat) return virtualflatbounds;
+			GeometryBounds bounds = GeometryBounds.Empty();
+			foreach(Vector2D v in triangles.Vertices) bounds.Include(v);
+			return bounds.ToRectangle();
 		}
-		
+
 		// This joins the sector with another sector
 		// This sector will be disposed
 		public void Join(Sector other)

@@ -26,9 +26,7 @@ using System.Text;
 
 namespace CodeImp.DoomBuilder.Rendering
 {
-	/// <summary>
-	/// Presentation settings
-	/// </summary>
+	// Presentation settings
 	public class Presentation
 	{
 		// Constants for static instances
@@ -82,9 +80,7 @@ namespace CodeImp.DoomBuilder.Rendering
 		}
 	}
 
-	/// <summary>
-	/// Customizable Presentation
-	/// </summary>
+	// Customizable Presentation
 	public class CustomPresentation : Presentation
 	{
 		// Allow public adding

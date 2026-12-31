@@ -38,9 +38,7 @@ using CodeImp.DoomBuilder.Types;
 
 namespace CodeImp.DoomBuilder.Geometry
 {
-	/// <summary>
-	/// Tools to work with geometry.
-	/// </summary>
+	// Tools to work with geometry.
 	public static class Tools
 	{
 		#region ================== Structures
@@ -89,7 +87,7 @@ namespace CodeImp.DoomBuilder.Geometry
 
 		#region ================== Properties
 
-		/// <summary>When set to true, the walls (sidedefs) of newly created sectors are left untextured.</summary>
+		// When set to true, the walls (sidedefs) of newly created sectors are left untextured.
 		public static bool NoTexturesOnNewSectors { get { return notexturesonnewsectors; } set { notexturesonnewsectors = value; } }
 
 		#endregion
@@ -181,10 +179,8 @@ namespace CodeImp.DoomBuilder.Geometry
 			return nearest;
 		}
 
-		/// <summary>
-		/// This finds a potential sector at the given coordinates,
-		/// or returns null when a sector is not possible there.
-		/// </summary>
+		// This finds a potential sector at the given coordinates,
+		// or returns null when a sector is not possible there.
 		public static List<LinedefSide> FindPotentialSectorAt(Vector2D pos)
 		{
 			// Find the nearest line and determine side, then use the other method to create the sector
@@ -192,10 +188,8 @@ namespace CodeImp.DoomBuilder.Geometry
 			return l != null ? FindPotentialSectorAt(l, (l.SideOfLine(pos) <= 0)) : null;
 		}
 
-		/// <summary>
-		/// This finds a potential sector starting at the given line and side,
-		/// or returns null when sector is not possible.
-		/// </summary>
+		// This finds a potential sector starting at the given line and side,
+		// or returns null when sector is not possible.
 		public static List<LinedefSide> FindPotentialSectorAt(Linedef line, bool front)
 		{
 			if(!IsSectorBoundary(line)) return null;
@@ -217,51 +211,35 @@ namespace CodeImp.DoomBuilder.Geometry
 		private static void FindInnerLines(EarClipPolygon p, List<LinedefSide> alllines)
 		{
 			Vertex foundv;
-			bool vvalid, findmore;
+			bool findmore;
 			Linedef foundline;
 			float foundangle = 0f;
 			bool foundlinefront;
 			RectangleF bbox = p.CreateBBox();
 			
+			// Topology does not change during tracing. Keep the original map order,
+			// but collect eligible vertices only once and remember the used endpoints.
+			HashSet<Vertex> boundaryvertices = new HashSet<Vertex>();
+			AddBoundaryVertices(boundaryvertices, alllines);
+			List<Vertex> candidates = new List<Vertex>();
+			foundv = null;
+			foreach(Vertex v in General.Map.Map.Vertices)
+			{
+				Vector2D pos = v.Position;
+				if(pos.x >= bbox.Left && pos.x <= bbox.Right &&
+				   pos.y >= bbox.Top && pos.y <= bbox.Bottom &&
+				   !boundaryvertices.Contains(v) && HasSectorBoundary(v))
+				{
+					candidates.Add(v);
+					// Keep the last vertex on equal X, as the original scan did.
+					if((foundv == null || pos.x >= foundv.Position.x) && p.Intersect(pos))
+						foundv = v;
+				}
+			}
+
 			do
 			{
 				findmore = false;
-
-				// Go for all vertices to find the right-most vertex inside the polygon
-				foundv = null;
-				foreach(Vertex v in General.Map.Map.Vertices)
-				{
-					// Inside the polygon bounding box?
-					if((v.Position.x >= bbox.Left) && (v.Position.x <= bbox.Right) &&
-					   (v.Position.y >= bbox.Top) && (v.Position.y <= bbox.Bottom))
-					{
-						// More to the right?
-						if((foundv == null) || (v.Position.x >= foundv.Position.x))
-						{
-							// Vertex is inside the polygon?
-							if(p.Intersect(v.Position))
-							{
-								// Vertex has lines attached?
-								if(HasSectorBoundary(v))
-								{
-									// Go for all lines to see if the vertex is not of the polygon itsself
-									vvalid = true;
-									foreach(LinedefSide ls in alllines)
-									{
-										if((ls.Line.Start == v) || (ls.Line.End == v))
-										{
-											vvalid = false;
-											break;
-										}
-									}
-
-									// Valid vertex?
-									if(vvalid) foundv = v;
-								}
-							}
-						}
-					}
-				}
 
 				// Found a vertex inside the polygon?
 				if(foundv != null)
@@ -310,14 +288,39 @@ namespace CodeImp.DoomBuilder.Geometry
 						{
 							// Valid hole found!
 							alllines.AddRange(innerlines);
+							AddBoundaryVertices(boundaryvertices, innerlines);
 							p.InsertChild(innerpoly);
 							findmore = true;
 						}
 					}
 				}
+
+				// Re-evaluate polygon membership after each inserted hole, without
+				// rescanning the rest of the map or the already traced endpoints.
+				if(findmore)
+				{
+					foundv = null;
+					foreach(Vertex v in candidates)
+					{
+						if(boundaryvertices.Contains(v)) continue;
+						if((foundv == null || v.Position.x >= foundv.Position.x) &&
+						   p.Intersect(v.Position))
+							foundv = v;
+					}
+				}
 			}
 			// Continue until no more holes found
 			while(findmore);
+		}
+
+		// A traced linedef excludes both of its vertices from later inner-boundary searches.
+		private static void AddBoundaryVertices(HashSet<Vertex> vertices, IEnumerable<LinedefSide> lines)
+		{
+			foreach(LinedefSide side in lines)
+			{
+				vertices.Add(side.Line.Start);
+				vertices.Add(side.Line.End);
+			}
 		}
 
 		// This finds the outer lines of the sector as a polygon
@@ -416,31 +419,25 @@ namespace CodeImp.DoomBuilder.Geometry
 			while(true);
 		}
 
-		// <summary>
 		// This finds the closest path from one vertex to another.
 		// When turnatends is true, the algorithm will continue at the other side of the
 		// line when a dead end has been reached. Returns null when no path could be found.
-		// </summary>
 		//public static List<LinedefSide> FindClosestPath(Vertex start, float startangle, Vertex end, bool turnatends)
 		//{
 
 		//}
 
-		/// <summary>
-		/// This finds the closest path from the beginning of a line to the end of the line.
-		/// When turnatends is true, the algorithm will continue at the other side of the
-		/// line when a dead end has been reached. Returns null when no path could be found.
-		/// </summary>
+		// This finds the closest path from the beginning of a line to the end of the line.
+		// When turnatends is true, the algorithm will continue at the other side of the
+		// line when a dead end has been reached. Returns null when no path could be found.
 		public static List<LinedefSide> FindClosestPath(Linedef startline, bool startfront, bool turnatends)
 		{
 			return FindClosestPath(startline, startfront, startline, startfront, turnatends);
 		}
 		
-		/// <summary>
-		/// This finds the closest path from the beginning of a line to the end of the line.
-		/// When turnatends is true, the algorithm will continue at the other side of the
-		/// line when a dead end has been reached. Returns null when no path could be found.
-		/// </summary>
+		// This finds the closest path from the beginning of a line to the end of the line.
+		// When turnatends is true, the algorithm will continue at the other side of the
+		// line when a dead end has been reached. Returns null when no path could be found.
 		public static List<LinedefSide> FindClosestPath(Linedef startline, bool startfront, Linedef endline, bool endfront, bool turnatends)
 		{
 			if(!IsSectorBoundary(startline) || !IsSectorBoundary(endline)) return null;
@@ -866,6 +863,9 @@ namespace CodeImp.DoomBuilder.Geometry
 								// Check the distance
 								float distance = sd.Value.DistanceToSq(candidatepos, true);
 								smallestdist = Math.Min(smallestdist, distance);
+								// Additional boundaries can only reduce this minimum.
+								// Ties keep the earlier candidate, just as before.
+								if(smallestdist <= founddistance) break;
 							}
 							
 							// Keep this candidate if it is better than previous
@@ -920,11 +920,9 @@ namespace CodeImp.DoomBuilder.Geometry
 
 		#region ================== Drawing
 		
-		/// <summary>
-		/// This draws lines with the given points. Note that this tool removes any existing geometry
-		/// marks and marks the new lines and vertices when done. Also marks the sectors that were added.
-		/// Returns false when the drawing failed.
-		/// </summary>
+		// This draws lines with the given points. Note that this tool removes any existing geometry
+		// marks and marks the new lines and vertices when done. Also marks the sectors that were added.
+		// Returns false when the drawing failed.
 		public static bool DrawLines(IList<DrawnVertex> points)
 		{
 			List<Vertex> newverts = new List<Vertex>();
@@ -1797,9 +1795,7 @@ namespace CodeImp.DoomBuilder.Geometry
 		
 		#region ================== Tags and Actions
 		
-		/// <summary>
-		/// This removes all tags on the marked geometry.
-		/// </summary>
+		// This removes all tags on the marked geometry.
 		public static void RemoveMarkedTags()
 		{
 			General.Map.Map.ForAllTags<object>(RemoveTagHandler, true, null);
@@ -1811,9 +1807,7 @@ namespace CodeImp.DoomBuilder.Geometry
 			value = 0;
 		}
 		
-		/// <summary>
-		/// This renumbers all tags on the marked geometry.
-		/// </summary>
+		// This renumbers all tags on the marked geometry.
 		public static void RenumberMarkedTags()
 		{
 			Dictionary<int, int> tagsmap = new Dictionary<int, int>();
@@ -1854,9 +1848,7 @@ namespace CodeImp.DoomBuilder.Geometry
 				value = tagsmap[value];
 		}
 		
-		/// <summary>
-		/// This removes all actions on the marked geometry.
-		/// </summary>
+		// This removes all actions on the marked geometry.
 		public static void RemoveMarkedActions()
 		{
 			// Remove actions from things
@@ -1882,19 +1874,15 @@ namespace CodeImp.DoomBuilder.Geometry
 		
 		#region ================== Misc Exported Functions
 
-		/// <summary>
-		/// This performs a Hermite spline interpolation and returns the result position.
-		/// Where u (0 - 1) is the wanted position on the curve between p1 (using tangent t1) and p2 (using tangent t2).
-		/// </summary>
+		// This performs a Hermite spline interpolation and returns the result position.
+		// Where u (0 - 1) is the wanted position on the curve between p1 (using tangent t1) and p2 (using tangent t2).
 		public static Vector2D HermiteSpline(Vector2D p1, Vector2D t1, Vector2D p2, Vector2D t2, float u)
 		{
 			return D3DDevice.V2D(Vector2.Hermite(D3DDevice.V2(p1), D3DDevice.V2(t1), D3DDevice.V2(p2), D3DDevice.V2(t2), u));
 		}
 
-		/// <summary>
-		/// This performs a Hermite spline interpolation and returns the result position.
-		/// Where u (0 - 1) is the wanted position on the curve between p1 (using tangent t1) and p2 (using tangent t2).
-		/// </summary>
+		// This performs a Hermite spline interpolation and returns the result position.
+		// Where u (0 - 1) is the wanted position on the curve between p1 (using tangent t1) and p2 (using tangent t2).
 		public static Vector3D HermiteSpline(Vector3D p1, Vector3D t1, Vector3D p2, Vector3D t2, float u)
 		{
 			return D3DDevice.V3D(Vector3.Hermite(D3DDevice.V3(p1), D3DDevice.V3(t1), D3DDevice.V3(p2), D3DDevice.V3(t2), u));

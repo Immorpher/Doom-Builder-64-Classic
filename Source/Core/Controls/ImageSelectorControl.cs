@@ -72,9 +72,7 @@ namespace CodeImp.DoomBuilder.Controls
 		}
 	}
 
-	/// <summary>
-	/// Abstract control that provides a list of images.
-	/// </summary>
+	// Abstract control that provides a list of images.
 	public abstract partial class ImageSelectorControl : UserControl
 	{
 		#region ================== Variables

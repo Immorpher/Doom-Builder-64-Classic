@@ -9,9 +9,7 @@ using CodeImp.DoomBuilder.Rendering;
 
 namespace CodeImp.DoomBuilder.BuilderModes
 {
-	/// <summary>
-	/// A text label which displays arbitrary hint text in the middle of a rectangle/line, without any length or angle info.
-	/// </summary>
+	// A text label which displays arbitrary hint text in the middle of a rectangle/line, without any length or angle info.
 	public class HintLabel : LineLengthLabel
 	{
 		// The text to display

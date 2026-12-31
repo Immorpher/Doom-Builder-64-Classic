@@ -170,10 +170,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 			updategeo = false;
 		}
 
-		/// <summary>
-		/// This adds geometry for this sector. If the geometry inherits from VisualSidedef then it
-		/// will be added to the SidedefGeometry, otherwise it will be added as FixedGeometry.
-		/// </summary>
+		// This adds geometry for this sector. If the geometry inherits from VisualSidedef then it
+		// will be added to the SidedefGeometry, otherwise it will be added as FixedGeometry.
 		public void AddGeometry(VisualGeometry geo)
 		{
 			updategeo = true;
@@ -190,9 +188,7 @@ namespace CodeImp.DoomBuilder.VisualModes
 			}
 		}
 
-		/// <summary>
-		/// This removes all geometry.
-		/// </summary>
+		// This removes all geometry.
 		public void ClearGeometry()
 		{
 			allgeometry.Clear();

@@ -27,15 +27,11 @@ using System.Reflection;
 
 namespace CodeImp.DoomBuilder.Actions
 {
-	/// <summary>
-	/// This binds a method to an action which is then called when the action is started.
-	/// </summary>
+	// This binds a method to an action which is then called when the action is started.
 	public class BeginActionAttribute : ActionAttribute
 	{
-		/// <summary>
-		/// This binds a method to an action which is then called when the action is started.
-		/// </summary>
-		/// <param name="action">The action name as defined in Actions.cfg resource.</param>
+		// This binds a method to an action which is then called when the action is started.
+		// action: The action name as defined in Actions.cfg resource.
 		public BeginActionAttribute(string action) : base(action)
 		{
 		}

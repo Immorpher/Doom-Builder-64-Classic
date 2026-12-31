@@ -12,9 +12,7 @@ namespace CodeImp.DoomBuilder.Properties {
     using System;
     
     
-    /// <summary>
-    ///   Une classe de ressource fortement typée destinée, entre autres, à la consultation des chaînes localisées.
-    /// </summary>
+    //   Une classe de ressource fortement typée destinée, entre autres, à la consultation des chaînes localisées.
     // Cette classe a été générée automatiquement par la classe StronglyTypedResourceBuilder
     // à l'aide d'un outil, tel que ResGen ou Visual Studio.
     // Pour ajouter ou supprimer un membre, modifiez votre fichier .ResX, puis réexécutez ResGen
@@ -32,9 +30,7 @@ namespace CodeImp.DoomBuilder.Properties {
         internal Resources() {
         }
         
-        /// <summary>
-        ///   Retourne l'instance ResourceManager mise en cache utilisée par cette classe.
-        /// </summary>
+        //   Retourne l'instance ResourceManager mise en cache utilisée par cette classe.
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
         internal static global::System.Resources.ResourceManager ResourceManager {
             get {
@@ -46,10 +42,8 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Remplace la propriété CurrentUICulture du thread actuel pour toutes
-        ///   les recherches de ressources à l'aide de cette classe de ressource fortement typée.
-        /// </summary>
+        //   Remplace la propriété CurrentUICulture du thread actuel pour toutes
+        //   les recherches de ressources à l'aide de cette classe de ressource fortement typée.
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
         internal static global::System.Globalization.CultureInfo Culture {
             get {
@@ -60,9 +54,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Angle {
             get {
                 object obj = ResourceManager.GetObject("Angle", resourceCulture);
@@ -70,9 +62,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap CLogo {
             get {
                 object obj = ResourceManager.GetObject("CLogo", resourceCulture);
@@ -80,9 +70,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ColorPick {
             get {
                 object obj = ResourceManager.GetObject("ColorPick", resourceCulture);
@@ -90,9 +78,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Copy {
             get {
                 object obj = ResourceManager.GetObject("Copy", resourceCulture);
@@ -100,9 +86,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Cut {
             get {
                 object obj = ResourceManager.GetObject("Cut", resourceCulture);
@@ -110,9 +94,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ErrorLarge {
             get {
                 object obj = ResourceManager.GetObject("ErrorLarge", resourceCulture);
@@ -120,9 +102,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Failed {
             get {
                 object obj = ResourceManager.GetObject("Failed", resourceCulture);
@@ -130,9 +110,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap File {
             get {
                 object obj = ResourceManager.GetObject("File", resourceCulture);
@@ -140,9 +118,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Filter {
             get {
                 object obj = ResourceManager.GetObject("Filter", resourceCulture);
@@ -150,9 +126,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Folder {
             get {
                 object obj = ResourceManager.GetObject("Folder", resourceCulture);
@@ -160,9 +134,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Grid2 {
             get {
                 object obj = ResourceManager.GetObject("Grid2", resourceCulture);
@@ -170,9 +142,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Grid2_arrowup {
             get {
                 object obj = ResourceManager.GetObject("Grid2_arrowup", resourceCulture);
@@ -180,9 +150,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Grid4 {
             get {
                 object obj = ResourceManager.GetObject("Grid4", resourceCulture);
@@ -190,9 +158,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Help {
             get {
                 object obj = ResourceManager.GetObject("Help", resourceCulture);
@@ -200,9 +166,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Hourglass {
             get {
                 object obj = ResourceManager.GetObject("Hourglass", resourceCulture);
@@ -210,9 +174,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap KnownTextureSet {
             get {
                 object obj = ResourceManager.GetObject("KnownTextureSet", resourceCulture);
@@ -220,9 +182,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap List {
             get {
                 object obj = ResourceManager.GetObject("List", resourceCulture);
@@ -230,9 +190,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap List_Images {
             get {
                 object obj = ResourceManager.GetObject("List_Images", resourceCulture);
@@ -240,9 +198,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap mergegeometry2 {
             get {
                 object obj = ResourceManager.GetObject("mergegeometry2", resourceCulture);
@@ -250,9 +206,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap FullBrightness {
             get {
                 object obj = ResourceManager.GetObject("FullBrightness", resourceCulture);
@@ -260,9 +214,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap MissingTexture {
             get {
                 object obj = ResourceManager.GetObject("MissingTexture", resourceCulture);
@@ -270,9 +222,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Monster2 {
             get {
                 object obj = ResourceManager.GetObject("Monster2", resourceCulture);
@@ -280,9 +230,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Monster3 {
             get {
                 object obj = ResourceManager.GetObject("Monster3", resourceCulture);
@@ -290,9 +238,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap NewMap {
             get {
                 object obj = ResourceManager.GetObject("NewMap", resourceCulture);
@@ -300,9 +246,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap OpenMap {
             get {
                 object obj = ResourceManager.GetObject("OpenMap", resourceCulture);
@@ -310,9 +254,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Paste {
             get {
                 object obj = ResourceManager.GetObject("Paste", resourceCulture);
@@ -320,9 +262,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap PasteSpecial {
             get {
                 object obj = ResourceManager.GetObject("PasteSpecial", resourceCulture);
@@ -330,9 +270,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Prefab {
             get {
                 object obj = ResourceManager.GetObject("Prefab", resourceCulture);
@@ -340,9 +278,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Prefab2 {
             get {
                 object obj = ResourceManager.GetObject("Prefab2", resourceCulture);
@@ -350,9 +286,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Properties {
             get {
                 object obj = ResourceManager.GetObject("Properties", resourceCulture);
@@ -360,9 +294,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Question {
             get {
                 object obj = ResourceManager.GetObject("Question", resourceCulture);
@@ -370,9 +302,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Redo {
             get {
                 object obj = ResourceManager.GetObject("Redo", resourceCulture);
@@ -380,9 +310,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap SaveMap {
             get {
                 object obj = ResourceManager.GetObject("SaveMap", resourceCulture);
@@ -390,9 +318,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Script2 {
             get {
                 object obj = ResourceManager.GetObject("Script2", resourceCulture);
@@ -400,9 +326,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ScriptCompile {
             get {
                 object obj = ResourceManager.GetObject("ScriptCompile", resourceCulture);
@@ -410,9 +334,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Byte[].
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Byte[].
         internal static byte[] ScriptConstant {
             get {
                 object obj = ResourceManager.GetObject("ScriptConstant", resourceCulture);
@@ -420,9 +342,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Byte[].
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Byte[].
         internal static byte[] ScriptError {
             get {
                 object obj = ResourceManager.GetObject("ScriptError", resourceCulture);
@@ -430,9 +350,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ScriptHelp {
             get {
                 object obj = ResourceManager.GetObject("ScriptHelp", resourceCulture);
@@ -440,9 +358,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Byte[].
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Byte[].
         internal static byte[] ScriptKeyword {
             get {
                 object obj = ResourceManager.GetObject("ScriptKeyword", resourceCulture);
@@ -450,9 +366,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Splash3_small {
             get {
                 object obj = ResourceManager.GetObject("Splash3_small", resourceCulture);
@@ -460,9 +374,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Splash3_trans {
             get {
                 object obj = ResourceManager.GetObject("Splash3_trans", resourceCulture);
@@ -470,9 +382,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status0 {
             get {
                 object obj = ResourceManager.GetObject("Status0", resourceCulture);
@@ -480,9 +390,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status1 {
             get {
                 object obj = ResourceManager.GetObject("Status1", resourceCulture);
@@ -490,9 +398,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status10 {
             get {
                 object obj = ResourceManager.GetObject("Status10", resourceCulture);
@@ -500,9 +406,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status11 {
             get {
                 object obj = ResourceManager.GetObject("Status11", resourceCulture);
@@ -510,9 +414,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status12 {
             get {
                 object obj = ResourceManager.GetObject("Status12", resourceCulture);
@@ -520,9 +422,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Status2 {
             get {
                 object obj = ResourceManager.GetObject("Status2", resourceCulture);
@@ -530,9 +430,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Test {
             get {
                 object obj = ResourceManager.GetObject("Test", resourceCulture);
@@ -540,9 +438,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized resource of type System.Drawing.Bitmap.
-        /// </summary>
+        //   Looks up a localized resource of type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap InfoLine {
             get {
                 object obj = ResourceManager.GetObject("InfoLine", resourceCulture);
@@ -550,9 +446,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Undo {
             get {
                 object obj = ResourceManager.GetObject("Undo", resourceCulture);
@@ -560,9 +454,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap UnknownImage {
             get {
                 object obj = ResourceManager.GetObject("UnknownImage", resourceCulture);
@@ -570,9 +462,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewColorCeiling {
             get {
                 object obj = ResourceManager.GetObject("ViewColorCeiling", resourceCulture);
@@ -580,9 +470,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewColorFloor {
             get {
                 object obj = ResourceManager.GetObject("ViewColorFloor", resourceCulture);
@@ -590,9 +478,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewColorThing {
             get {
                 object obj = ResourceManager.GetObject("ViewColorThing", resourceCulture);
@@ -600,9 +486,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewNormal {
             get {
                 object obj = ResourceManager.GetObject("ViewNormal", resourceCulture);
@@ -610,9 +494,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewTextureCeiling {
             get {
                 object obj = ResourceManager.GetObject("ViewTextureCeiling", resourceCulture);
@@ -620,9 +502,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap ViewTextureFloor {
             get {
                 object obj = ResourceManager.GetObject("ViewTextureFloor", resourceCulture);
@@ -630,9 +510,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Warning {
             get {
                 object obj = ResourceManager.GetObject("Warning", resourceCulture);
@@ -640,9 +518,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap WarningLarge {
             get {
                 object obj = ResourceManager.GetObject("WarningLarge", resourceCulture);
@@ -650,9 +526,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap WarningOff {
             get {
                 object obj = ResourceManager.GetObject("WarningOff", resourceCulture);
@@ -660,9 +534,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Zoom {
             get {
                 object obj = ResourceManager.GetObject("Zoom", resourceCulture);
@@ -670,9 +542,7 @@ namespace CodeImp.DoomBuilder.Properties {
             }
         }
         
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
+        //   Recherche une ressource localisée de type System.Drawing.Bitmap.
         internal static System.Drawing.Bitmap Zoom_arrowup {
             get {
                 object obj = ResourceManager.GetObject("Zoom_arrowup", resourceCulture);

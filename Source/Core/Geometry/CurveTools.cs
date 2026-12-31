@@ -3,9 +3,7 @@ using System.Collections.Generic;
 
 namespace CodeImp.DoomBuilder.Geometry
 {
-	/// <summary>
-	/// mxd. Tools to work with curves.
-	/// </summary>
+	// mxd. Tools to work with curves.
 	public static class CurveTools
 	{
 		//mxd. Ported from Cubic Bezier curve tools by Andy Woodruff (http://cartogrammar.com/source/CubicBezier.as)
