@@ -735,16 +735,8 @@ namespace CodeImp.DoomBuilder.Map
 			// Copy front sidedef if exists
 			if(front != null)
 			{
-				nsd = map.CreateSidedef(nl, true, front.Sector);
+				nsd = CopySplitSidedef(nl, true, front);
 				if(nsd == null) return null;
-				front.CopyPropertiesTo(nsd);
-                if(EnhancedSurfaceEditor.Active)
-                {
-                    nsd.HashTexHigh = front.HashTexHigh;
-                    nsd.HashTexMid = front.HashTexMid;
-                    nsd.HashTexLow = front.HashTexLow;
-                }
-				nsd.Marked = front.Marked;
 
 				// Make texture offset adjustments
 				nsd.OffsetX += (int)Vector2D.Distance(this.start.Position, this.end.Position);
@@ -753,17 +745,9 @@ namespace CodeImp.DoomBuilder.Map
 			// Copy back sidedef if exists
 			if(back != null)
 			{
-				nsd = map.CreateSidedef(nl, false, back.Sector);
+				nsd = CopySplitSidedef(nl, false, back);
 				if(nsd == null) return null;
-				back.CopyPropertiesTo(nsd);
-                if(EnhancedSurfaceEditor.Active)
-                {
-                    nsd.HashTexHigh = back.HashTexHigh;
-                    nsd.HashTexMid = back.HashTexMid;
-                    nsd.HashTexLow = back.HashTexLow;
-                }
-				nsd.Marked = back.Marked;
-				
+
 				// Make texture offset adjustments
 				back.OffsetX += (int)Vector2D.Distance(nl.start.Position, nl.end.Position);
 			}
@@ -776,6 +760,22 @@ namespace CodeImp.DoomBuilder.Map
 			return nl;
 		}
 		
+		// Both split sides inherit the same properties, including Doom 64 texture hashes.
+		private Sidedef CopySplitSidedef(Linedef line, bool isfront, Sidedef source)
+		{
+			Sidedef side = map.CreateSidedef(line, isfront, source.Sector);
+			if(side == null) return null;
+			source.CopyPropertiesTo(side);
+			if(EnhancedSurfaceEditor.Active)
+			{
+				side.HashTexHigh = source.HashTexHigh;
+				side.HashTexMid = source.HashTexMid;
+				side.HashTexLow = source.HashTexLow;
+			}
+			side.Marked = source.Marked;
+			return side;
+		}
+
 		// This joins the line with another line
 		// This line will be disposed
 		// Returns false when the operation could not be completed
@@ -805,134 +805,59 @@ namespace CodeImp.DoomBuilder.Map
 			{
 				// The other has no sidedefs, so it has no influence
 				// Copy my sidedefs to the other
-				if(this.Start == other.Start)
-				{
-					if(!JoinChangeSidedefs(other, true, front)) return false;
-					if(!JoinChangeSidedefs(other, false, back)) return false;
-				}
-				else
-				{
-					if(!JoinChangeSidedefs(other, false, front)) return false;
-					if(!JoinChangeSidedefs(other, true, back)) return false;
-				}
+				bool sameDirection = (this.Start == other.Start);
+				if(!JoinChangeSidedefs(other, sameDirection, front)) return false;
+				if(!JoinChangeSidedefs(other, !sameDirection, back)) return false;
 
 				// Copy my properties to the other
 				this.CopyPropertiesTo(other);
 			}
 			else
 			{
-				// Compare front sectors
+				// Resolve the target side and its replacement first. Keep the
+				// original sector-match priority ahead of the direction fallback.
+				bool targetfront;
+				bool sourcefront;
 				if((l1fs != null) && (l1fs == l2fs))
 				{
-					// Copy textures
-					if(other.front != null) other.front.AddTexturesTo(this.back);
-					if(this.front != null) this.front.AddTexturesTo(other.back);
-
-					// Change sidedefs
-					if(!JoinChangeSidedefs(other, true, back)) return false;
+					targetfront = true;
+					sourcefront = false;
 				}
-				// Compare back sectors
 				else if((l1bs != null) && (l1bs == l2bs))
 				{
-					// Copy textures
-					if(other.back != null) other.back.AddTexturesTo(this.front);
-					if(this.back != null) this.back.AddTexturesTo(other.front);
-
-					// Change sidedefs
-					if(!JoinChangeSidedefs(other, false, front)) return false;
+					targetfront = false;
+					sourcefront = true;
 				}
-				// Compare front and back
 				else if((l1fs != null) && (l1fs == l2bs))
 				{
-					// Copy textures
-					if(other.front != null) other.front.AddTexturesTo(this.front);
-					if(this.back != null) this.back.AddTexturesTo(other.back);
-
-					// Change sidedefs
-					if(!JoinChangeSidedefs(other, true, front)) return false;
+					targetfront = true;
+					sourcefront = true;
 				}
-				// Compare back and front
 				else if((l1bs != null) && (l1bs == l2fs))
 				{
-					// Copy textures
-					if(other.back != null) other.back.AddTexturesTo(this.back);
-					if(this.front != null) this.front.AddTexturesTo(other.front);
-
-					// Change sidedefs
-					if(!JoinChangeSidedefs(other, false, back)) return false;
+					targetfront = false;
+					sourcefront = false;
+				}
+				else if(other.back != null && this.back == null)
+				{
+					targetfront = (other.start != this.end);
+					sourcefront = true;
 				}
 				else
 				{
-					// Other line single sided?
-					if(other.back == null)
-					{
-						// This line with its back to the other?
-						if(this.start == other.end)
-						{
-							// Copy textures
-							if(other.back != null) other.back.AddTexturesTo(this.front);
-							if(this.back != null) this.back.AddTexturesTo(other.front);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, false, front)) return false;
-						}
-						else
-						{
-							// Copy textures
-							if(other.back != null) other.back.AddTexturesTo(this.back);
-							if(this.front != null) this.front.AddTexturesTo(other.front);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, false, back)) return false;
-						}
-					}
-					// This line single sided?
-					else if(this.back == null)
-					{
-						// Other line with its back to this?
-						if(other.start == this.end)
-						{
-							// Copy textures
-							if(other.back != null) other.back.AddTexturesTo(this.front);
-							if(this.back != null) this.back.AddTexturesTo(other.front);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, false, front)) return false;
-						}
-						else
-						{
-							// Copy textures
-							if(other.front != null) other.front.AddTexturesTo(this.front);
-							if(this.back != null) this.back.AddTexturesTo(other.back);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, true, front)) return false;
-						}
-					}
-					else
-					{
-						// This line with its back to the other?
-						if(this.start == other.end)
-						{
-							// Copy textures
-							if(other.back != null) other.back.AddTexturesTo(this.front);
-							if(this.back != null) this.back.AddTexturesTo(other.front);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, false, front)) return false;
-						}
-						else
-						{
-							// Copy textures
-							if(other.back != null) other.back.AddTexturesTo(this.back);
-							if(this.front != null) this.front.AddTexturesTo(other.front);
-
-							// Change sidedefs
-							if(!JoinChangeSidedefs(other, false, back)) return false;
-						}
-					}
+					targetfront = false;
+					sourcefront = (this.start == other.end);
 				}
-				
+
+				// Copy textures in the original order before replacing the side.
+				Sidedef targetside = targetfront ? other.front : other.back;
+				Sidedef sourceside = sourcefront ? this.front : this.back;
+				Sidedef targetopposite = targetfront ? other.back : other.front;
+				Sidedef sourceopposite = sourcefront ? this.back : this.front;
+				if(targetside != null) targetside.AddTexturesTo(sourceside);
+				if(sourceopposite != null) sourceopposite.AddTexturesTo(targetopposite);
+				if(!JoinChangeSidedefs(other, targetfront, sourceside)) return false;
+
 				// Apply single/double sided flags if the double-sided-ness changed
 				if( (!l1was2s && ((other.Front != null) && (other.Back != null))) ||
 					(l1was2s && ((other.Front == null) || (other.Back == null))) )
@@ -964,15 +889,9 @@ namespace CodeImp.DoomBuilder.Map
 			Sidedef sd;
 			
 			// Change sidedefs
-			if(front)
-			{
-				if(target.front != null) target.front.Dispose();
-			}
-			else
-			{
-				if(target.back != null) target.back.Dispose();
-			}
-			
+			Sidedef oldside = front ? target.front : target.back;
+			if(oldside != null) oldside.Dispose();
+
 			if(newside != null)
 			{
 				sd = map.CreateSidedef(target, front, newside.Sector);

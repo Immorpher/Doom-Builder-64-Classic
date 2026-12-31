@@ -1902,6 +1902,30 @@ namespace CodeImp.DoomBuilder.Map
 
 		#region ================== Stitching
 
+		private void GetStitchVertices(out ICollection<Vertex> moving, out ICollection<Vertex> fixeditems)
+		{
+			moving = new List<Vertex>();
+			fixeditems = new List<Vertex>(numvertices);
+			for(int i = 0; i < numvertices; i++)
+			{
+				Vertex v = vertices[i];
+				if(v.Marked) moving.Add(v);
+				else fixeditems.Add(v);
+			}
+		}
+
+		private void GetStitchLines(out ICollection<Linedef> moving, out ICollection<Linedef> fixeditems)
+		{
+			moving = new List<Linedef>();
+			fixeditems = new List<Linedef>(numlinedefs);
+			for(int i = 0; i < numlinedefs; i++)
+			{
+				Linedef l = linedefs[i];
+				if(l.Start.Marked || l.End.Marked) moving.Add(l);
+				else fixeditems.Add(l);
+			}
+		}
+
 		/// <summary>
 		/// Stitches marked geometry with non-marked geometry. Returns false when the operation failed.
 		/// </summary>
@@ -1914,16 +1938,11 @@ namespace CodeImp.DoomBuilder.Map
 			ICollection<Vertex> fixedverts;
 			RectangleF editarea;
 
-			// Find vertices
-			movingverts = General.Map.Map.GetMarkedVertices(true);
-			fixedverts = General.Map.Map.GetMarkedVertices(false);
-			
-			// Find lines that moved during the drag
-			movinglines = LinedefsFromMarkedVertices(false, true, true);
-			
-			// Find all non-moving lines
-			fixedlines = LinedefsFromMarkedVertices(true, false, false);
-			
+			// Moving and fixed lists are complementary. Collect each pair
+			// in one pass, preserving the normal map order.
+			General.Map.Map.GetStitchVertices(out movingverts, out fixedverts);
+			GetStitchLines(out movinglines, out fixedlines);
+
 			// Determine area in which we are editing
 			editarea = MapSet.CreateArea(movinglines);
 			editarea = MapSet.IncreaseArea(editarea, movingverts);
@@ -1931,33 +1950,40 @@ namespace CodeImp.DoomBuilder.Map
 			
 			// Join nearby vertices
 			BeginAddRemove();
-			MapSet.JoinVertices(fixedverts, movingverts, true, MapSet.STITCH_DISTANCE);
-			EndAddRemove();
-			
+			try
+			{
+				MapSet.JoinVertices(fixedverts, movingverts, true, MapSet.STITCH_DISTANCE);
+			}
+			finally
+			{
+				EndAddRemove();
+			}
+
 			// Update cached values of lines because we need their length/angle
 			Update(true, false);
 
 			BeginAddRemove();
-			
-			// Split moving lines with unselected vertices
-			nearbyfixedverts = MapSet.FilterByArea(fixedverts, ref editarea);
-			if(!MapSet.SplitLinesByVertices(movinglines, nearbyfixedverts, MapSet.STITCH_DISTANCE, movinglines))
-				return false;
-			
-			// Split non-moving lines with selected vertices
-			fixedlines = MapSet.FilterByArea(fixedlines, ref editarea);
-			if(!MapSet.SplitLinesByVertices(fixedlines, movingverts, MapSet.STITCH_DISTANCE, movinglines))
-				return false;
-			
-			// Remove looped linedefs
-			MapSet.RemoveLoopedLinedefs(movinglines);
-			
-			// Join overlapping lines
-			if(!MapSet.JoinOverlappingLines(movinglines))
-				return false;
-			
-			EndAddRemove();
-			
+			try
+			{
+				// Split moving lines with unselected vertices
+				nearbyfixedverts = MapSet.FilterByArea(fixedverts, ref editarea);
+				if(!MapSet.SplitLinesByVertices(movinglines, nearbyfixedverts, MapSet.STITCH_DISTANCE, movinglines))
+					return false;
+
+				// Split non-moving lines with selected vertices
+				fixedlines = MapSet.FilterByArea(fixedlines, ref editarea);
+				if(!MapSet.SplitLinesByVertices(fixedlines, movingverts, MapSet.STITCH_DISTANCE, movinglines))
+					return false;
+
+				MapSet.RemoveLoopedLinedefs(movinglines);
+				if(!MapSet.JoinOverlappingLines(movinglines))
+					return false;
+			}
+			finally
+			{
+				EndAddRemove();
+			}
+
 			return true;
 		}
 		
@@ -2014,112 +2040,63 @@ namespace CodeImp.DoomBuilder.Map
 			return count;
 		}
 
+		// Search the vertex's adjacency list in its original order.
+		private static Linedef FindOverlappingLine(Linedef line, Vertex vertex, Vertex opposite)
+		{
+			foreach(Linedef other in vertex.Linedefs)
+				if((opposite == other.End || opposite == other.Start) &&
+				   line != other && Tools.IsSectorBoundary(other))
+					return other;
+			return null;
+		}
+
 		/// <summary>This joins overlapping lines together. Returns false when the operation failed.</summary>
 		public static bool JoinOverlappingLines(ICollection<Linedef> lines)
 		{
 			bool joined;
-			
 			do
 			{
-				// No joins yet
 				joined = false;
-
-				// Go for all the lines
 				foreach(Linedef l1 in lines)
 				{
-					// Preserve collision-only guides even if an ordinary line
-					// (or another guide with different references) overlaps them.
+					// Preserve collision-only guides even if a boundary overlaps them.
 					if(!Tools.IsSectorBoundary(l1)) continue;
-					// Check if these vertices have lines that overlap
-					foreach(Linedef l2 in l1.Start.Linedefs)
-					{
-						// Sharing vertices?
-						if((l1.End == l2.End) ||
-						   (l1.End == l2.Start))
-						{
-							// Not the same line?
-							if(l1 != l2 && Tools.IsSectorBoundary(l2))
-							{
-								bool oppositedirection = (l1.End == l2.Start);
-								bool l2marked = l2.Marked;
-								
-								// Merge these two linedefs
-								while(lines.Remove(l2)) ;
-								if(!l2.Join(l1)) return false;
-								
-								// If l2 was marked as new geometry, we have to make sure
-								// that l1's FrontInterior is correct for the drawing procedure
-								if(l2marked)
-								{
-									l1.FrontInterior = l2.FrontInterior ^ oppositedirection;
-								}
-								// If l1 is marked as new geometry, we may need to flip it to preserve
-								// orientation of the original geometry, and update its FrontInterior
-								else if(l1.Marked)
-								{
-									if(oppositedirection)
-									{
-										l1.FlipVertices();		// This also flips FrontInterior
-										l1.FlipSidedefs();
-									}
-								}
-								
-								joined = true;
-								break;
-							}
-						}
-					}
-					
-					// Will have to restart when joined
-					if(joined) break;
-					
-					// Check if these vertices have lines that overlap
-					foreach(Linedef l2 in l1.End.Linedefs)
-					{
-						// Sharing vertices?
-						if((l1.Start == l2.End) ||
-						   (l1.Start == l2.Start))
-						{
-							// Not the same line?
-							if(l1 != l2 && Tools.IsSectorBoundary(l2))
-							{
-								bool oppositedirection = (l1.Start == l2.End);
-								bool l2marked = l2.Marked;
-								
-								// Merge these two linedefs
-								while(lines.Remove(l2)) ;
-								if(!l2.Join(l1)) return false;
 
-								// If l2 was marked as new geometry, we have to make sure
-								// that l1's FrontInterior is correct for the drawing procedure
-								if(l2marked)
-								{
-									l1.FrontInterior = l2.FrontInterior ^ oppositedirection;
-								}
-								// If l1 is marked as new geometry, we may need to flip it to preserve
-								// orientation of the original geometry, and update its FrontInterior
-								else if(l1.Marked)
-								{
-									if(oppositedirection)
-									{
-										l1.FlipVertices();		// This also flips FrontInterior
-										l1.FlipSidedefs();
-									}
-								}
-
-								joined = true;
-								break;
-							}
-						}
+					Linedef l2 = FindOverlappingLine(l1, l1.Start, l1.End);
+					bool oppositedirection;
+					if(l2 != null)
+					{
+						oppositedirection = (l1.End == l2.Start);
 					}
-					
-					// Will have to restart when joined
-					if(joined) break;
+					else
+					{
+						l2 = FindOverlappingLine(l1, l1.End, l1.Start);
+						if(l2 == null) continue;
+						oppositedirection = (l1.Start == l2.End);
+					}
+
+					bool l2marked = l2.Marked;
+					while(lines.Remove(l2)) ;
+					if(!l2.Join(l1)) return false;
+
+					// Preserve drawing interior and the direction of original geometry.
+					if(l2marked)
+					{
+						l1.FrontInterior = l2.FrontInterior ^ oppositedirection;
+					}
+					else if(l1.Marked && oppositedirection)
+					{
+						l1.FlipVertices();	// This also flips FrontInterior
+						l1.FlipSidedefs();
+					}
+
+					// Joining changes adjacency; restart in the original order.
+					joined = true;
+					break;
 				}
 			}
 			while(joined);
 
-			// Return result
 			return true;
 		}
 
@@ -2165,6 +2142,15 @@ namespace CodeImp.DoomBuilder.Map
 		public static int JoinVertices(ICollection<Vertex> set1, ICollection<Vertex> set2, bool keepsecond, float joindist)
 		{
 			float joindist2 = joindist * joindist;
+			int exactjoins;
+			// Only use exact matching for a sub-unit radius, on sufficiently large
+			// lists of distinct vertices with integral Doom 64 coordinates.
+			// Fractional geometry and larger radii keep the original tolerance scan.
+			if(joindist2 >= 0f && joindist2 < 1f && set1.Count >= 8 && set2.Count >= 8 &&
+			   (long)set1.Count * set2.Count >= 4096 &&
+			   TryJoinIntegralVertices(set1 as List<Vertex>, set2 as List<Vertex>, keepsecond, out exactjoins))
+				return exactjoins;
+
 			int joinsdone = 0;
 			bool joined;
 
@@ -2185,27 +2171,8 @@ namespace CodeImp.DoomBuilder.Map
 							// Check if not the same vertex
 							if(v1 != v2)
 							{
-								// Move the second vertex to match the first
-								v2.Move(v1.Position);
-								
-								// Check which one to keep
-								if(keepsecond)
-								{
-									// Join the first into the second
-									// Second is kept, first is removed
-									v1.Join(v2);
-									set1.Remove(v1);
-									set2.Remove(v1);
-								}
-								else
-								{
-									// Join the second into the first
-									// First is kept, second is removed
-									v2.Join(v1);
-									set1.Remove(v2);
-									set2.Remove(v2);
-								}
-								
+								JoinVertexPair(set1, set2, v1, v2, keepsecond);
+
 								// Count the join
 								joinsdone++;
 								joined = true;
@@ -2222,6 +2189,89 @@ namespace CodeImp.DoomBuilder.Map
 
 			// Return result
 			return joinsdone;
+		}
+
+		// The same join, movement and collection removal order for both search paths.
+		private static void JoinVertexPair(ICollection<Vertex> set1, ICollection<Vertex> set2,
+			Vertex v1, Vertex v2, bool keepsecond)
+		{
+			v2.Move(v1.Position);
+			Vertex removed = keepsecond ? v1 : v2;
+			removed.Join(keepsecond ? v2 : v1);
+			set1.Remove(removed);
+			set2.Remove(removed);
+		}
+
+		// Pack signed 16-bit whole coordinates without rounding fractional vertices.
+		private static bool TryGetIntegralVertexKey(Vertex vertex, out int key)
+		{
+			key = 0;
+			if(vertex == null || vertex.IsDisposed) return false;
+			Vector2D p = vertex.Position;
+			if(!(p.x >= short.MinValue && p.x <= short.MaxValue &&
+			     p.y >= short.MinValue && p.y <= short.MaxValue)) return false;
+			if(p.x != (int)p.x || p.y != (int)p.y) return false;
+			key = ((int)p.x << 16) | ((int)p.y & 0xffff);
+			return true;
+		}
+
+		private static bool TryJoinIntegralVertices(List<Vertex> set1, List<Vertex> set2,
+			bool keepsecond, out int joinsdone)
+		{
+			joinsdone = 0;
+			if(set1 == null || set2 == null) return false;
+
+			// Validate both lists before changing any geometry. Duplicate objects
+			// (as opposed to distinct vertices at the same point) use the old path.
+			HashSet<Vertex> seen = new HashSet<Vertex>();
+			int key;
+			foreach(Vertex v in set1)
+				if(!TryGetIntegralVertexKey(v, out key) || !seen.Add(v)) return false;
+
+			seen.Clear();
+			Dictionary<int, LinkedList<Vertex>> byposition = new Dictionary<int, LinkedList<Vertex>>();
+			foreach(Vertex v in set2)
+			{
+				if(!TryGetIntegralVertexKey(v, out key) || !seen.Add(v)) return false;
+				LinkedList<Vertex> bucket;
+				if(!byposition.TryGetValue(key, out bucket))
+				{
+					bucket = new LinkedList<Vertex>();
+					byposition.Add(key, bucket);
+				}
+				bucket.AddLast(v);
+			}
+
+			// Exact joins never move a survivor to a different position, so a
+			// previously checked vertex cannot acquire a new matching partner.
+			// Keep the original first-list order and the second-list order in each bucket.
+			foreach(Vertex v1 in set1.ToArray())
+			{
+				if(v1.IsDisposed) continue;
+				TryGetIntegralVertexKey(v1, out key);
+				LinkedList<Vertex> bucket;
+				if(!byposition.TryGetValue(key, out bucket)) continue;
+
+				while(bucket.First != null)
+				{
+					LinkedListNode<Vertex> candidate = bucket.First;
+					if(candidate.Value == v1) candidate = candidate.Next;
+					if(candidate == null) break;
+
+					Vertex v2 = candidate.Value;
+					JoinVertexPair(set1, set2, v1, v2, keepsecond);
+					if(keepsecond)
+					{
+						bucket.Remove(v1);
+						joinsdone++;
+						break;
+					}
+
+					bucket.Remove(candidate);
+					joinsdone++;
+				}
+			}
+			return true;
 		}
 
 		/// <summary>This corrects lines that have a back sidedef but no front sidedef by flipping them. Returns the number of flips made.</summary>
