@@ -797,7 +797,6 @@
       <DependentUpon>ScriptEditorPanel.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Resources\Lexers.cfg" />
-    <None Include="Resources\ViewBrightness.png" />
     <None Include="Resources\ViewTextureCeiling.png" />
     <None Include="Resources\ViewTextureFloor.png" />
     <None Include="Resources\ViewNormal.png" />

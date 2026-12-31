@@ -74,9 +74,7 @@ namespace CodeImp.DoomBuilder.Windows
             this.tag = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
             this.newtag = new System.Windows.Forms.Button();
             this.groupeffect = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
-            this.brightness = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
             this.browseeffect = new System.Windows.Forms.Button();
-            this.label9 = new System.Windows.Forms.Label();
             this.effect = new CodeImp.DoomBuilder.Controls.ActionSelectorControl();
             this.cancel = new System.Windows.Forms.Button();
             this.apply = new System.Windows.Forms.Button();
@@ -642,9 +640,7 @@ namespace CodeImp.DoomBuilder.Windows
             // 
             this.groupeffect.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.groupeffect.Controls.Add(this.brightness);
             this.groupeffect.Controls.Add(this.browseeffect);
-            this.groupeffect.Controls.Add(this.label9);
             this.groupeffect.Controls.Add(this.effect);
             this.groupeffect.Controls.Add(label8);
             this.groupeffect.Location = new System.Drawing.Point(221, 177);
@@ -653,18 +649,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.groupeffect.TabIndex = 1;
             this.groupeffect.TabStop = false;
             this.groupeffect.Text = " Effects ";
-            // 
-            // brightness
-            // 
-            this.brightness.AllowDecimal = false;
-            this.brightness.AllowNegative = false;
-            this.brightness.AllowRelative = true;
-            this.brightness.ButtonStep = 8;
-            this.brightness.Location = new System.Drawing.Point(89, 61);
-            this.brightness.Name = "brightness";
-            this.brightness.Size = new System.Drawing.Size(73, 24);
-            this.brightness.StepValues = null;
-            this.brightness.TabIndex = 24;
             // 
             // browseeffect
             // 
@@ -678,15 +662,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.browseeffect.Text = " ";
             this.browseeffect.UseVisualStyleBackColor = true;
             this.browseeffect.Click += new System.EventHandler(this.browseeffect_Click);
-            // 
-            // label9
-            // 
-            this.label9.AutoSize = true;
-            this.label9.Location = new System.Drawing.Point(21, 66);
-            this.label9.Name = "label9";
-            this.label9.Size = new System.Drawing.Size(62, 14);
-            this.label9.TabIndex = 2;
-            this.label9.Text = "Brightness:";
             // 
             // effect
             // 
@@ -815,11 +790,9 @@ namespace CodeImp.DoomBuilder.Windows
 		private System.Windows.Forms.Label sectorheightlabel;
 		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox ceilingheight;
 		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox floorheight;
-		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox brightness;
 		private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox tag;
         private System.Windows.Forms.GroupBox settingsgroup;
         private CodeImp.DoomBuilder.Controls.CheckboxArrayControl flags;
-        private System.Windows.Forms.Label label9;
         private System.Windows.Forms.GroupBox groupeffect;
         private System.Windows.Forms.GroupBox groupfloorceiling;
         private System.Windows.Forms.GroupBox groupBox1;

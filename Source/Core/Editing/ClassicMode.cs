@@ -800,7 +800,7 @@ namespace CodeImp.DoomBuilder.Editing
 			SetViewMode(ViewMode.Normal);
 		}
 
-		[BeginAction("viewmodebrightness", BaseAction = true)]
+		// Legacy plugin compatibility; no editor action is registered for this mode.
 		protected virtual void ViewModeBrightness()
 		{
 			// Scalar sector brightness is not a Doom 64 view mode.

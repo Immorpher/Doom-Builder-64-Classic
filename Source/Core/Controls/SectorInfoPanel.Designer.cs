@@ -33,9 +33,7 @@ namespace CodeImp.DoomBuilder.Controls
             System.Windows.Forms.Label label3;
             System.Windows.Forms.Label label2;
             System.Windows.Forms.Label label1;
-            this.brightLabel = new System.Windows.Forms.Label();
             this.sectorinfo = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
-            this.brightness = new System.Windows.Forms.Label();
             this.height = new System.Windows.Forms.Label();
             this.tag = new System.Windows.Forms.Label();
             this.floor = new System.Windows.Forms.Label();
@@ -78,15 +76,6 @@ namespace CodeImp.DoomBuilder.Controls
             this.floorpanel.SuspendLayout();
             this.lightInfo.SuspendLayout();
             this.SuspendLayout();
-            // 
-            // brightLabel
-            // 
-            this.brightLabel.AutoSize = true;
-            this.brightLabel.Location = new System.Drawing.Point(111, 77);
-            this.brightLabel.Name = "brightLabel";
-            this.brightLabel.Size = new System.Drawing.Size(62, 14);
-            this.brightLabel.TabIndex = 14;
-            this.brightLabel.Text = "Brightness:";
             // 
             // label5
             // 
@@ -135,8 +124,6 @@ namespace CodeImp.DoomBuilder.Controls
             // 
             // sectorinfo
             // 
-            this.sectorinfo.Controls.Add(this.brightness);
-            this.sectorinfo.Controls.Add(this.brightLabel);
             this.sectorinfo.Controls.Add(this.height);
             this.sectorinfo.Controls.Add(label5);
             this.sectorinfo.Controls.Add(this.tag);
@@ -153,15 +140,6 @@ namespace CodeImp.DoomBuilder.Controls
             this.sectorinfo.TabIndex = 2;
             this.sectorinfo.TabStop = false;
             this.sectorinfo.Text = " Sector ";
-            // 
-            // brightness
-            // 
-            this.brightness.AutoSize = true;
-            this.brightness.Location = new System.Drawing.Point(177, 77);
-            this.brightness.Name = "brightness";
-            this.brightness.Size = new System.Drawing.Size(13, 14);
-            this.brightness.TabIndex = 17;
-            this.brightness.Text = "0";
             // 
             // height
             // 
@@ -507,7 +485,6 @@ namespace CodeImp.DoomBuilder.Controls
 
         #endregion
 
-        private System.Windows.Forms.Label brightness;
         private System.Windows.Forms.Label height;
         private System.Windows.Forms.Label tag;
         private System.Windows.Forms.Label floor;
@@ -520,7 +497,6 @@ namespace CodeImp.DoomBuilder.Controls
         private System.Windows.Forms.Label floorname;
         private System.Windows.Forms.Panel floortex;
         private System.Windows.Forms.GroupBox sectorinfo;
-        private System.Windows.Forms.Label brightLabel;
         private System.Windows.Forms.GroupBox lightInfo;
         private System.Windows.Forms.Label label8;
         private System.Windows.Forms.Panel uppercolor;

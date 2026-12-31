@@ -573,16 +573,6 @@ namespace CodeImp.DoomBuilder.Properties {
         /// <summary>
         ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
         /// </summary>
-        internal static System.Drawing.Bitmap ViewBrightness {
-            get {
-                object obj = ResourceManager.GetObject("ViewBrightness", resourceCulture);
-                return ((System.Drawing.Bitmap)(obj));
-            }
-        }
-        
-        /// <summary>
-        ///   Recherche une ressource localisée de type System.Drawing.Bitmap.
-        /// </summary>
         internal static System.Drawing.Bitmap ViewColorCeiling {
             get {
                 object obj = ResourceManager.GetObject("ViewColorCeiling", resourceCulture);

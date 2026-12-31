@@ -77,16 +77,11 @@ namespace CodeImp.DoomBuilder.Windows
             foreach (KeyValuePair<string, string> lf in General.Map.Config.SectorFlags)
                 flags.Add(lf.Value, lf.Key);
 
-            brightness.Hide();
-            label9.Hide();
             groupeffect.Height = Math.Max(effect.Bottom, browseeffect.Bottom) + browseeffect.Margin.Bottom + browseeffect.Height / 2;
 			
 			// Initialize image selectors
 			floortex.Initialize();
 			ceilingtex.Initialize();
-
-			// Set steps for brightness field
-			brightness.StepValues = General.Map.Config.BrightnessLevels;
 
             // villsa
             groupBox1.Visible = true;
@@ -169,7 +164,6 @@ namespace CodeImp.DoomBuilder.Windows
 
 			// Effects
 			effect.Value = sc.Effect;
-			brightness.Text = sc.Brightness.ToString();
 
 			// Floor/ceiling
 			floorheight.Text = sc.FloorHeight.ToString();
@@ -202,7 +196,6 @@ namespace CodeImp.DoomBuilder.Windows
 
 				// Effects
 				if(s.Effect != effect.Value) effect.Empty = true;
-				if(s.Brightness.ToString() != brightness.Text) brightness.Text = "";
 
 				// Floor/Ceiling
 				if(s.FloorHeight.ToString() != floorheight.Text) floorheight.Text = "";
@@ -359,13 +352,6 @@ namespace CodeImp.DoomBuilder.Windows
 				return;
 			}
 
-			// Verify the brightness
-			if((brightness.GetResult(0) < General.Map.FormatInterface.MinBrightness) || (brightness.GetResult(0) > General.Map.FormatInterface.MaxBrightness))
-			{
-				General.ShowWarningMessage("Sector brightness must be between " + General.Map.FormatInterface.MinBrightness + " and " + General.Map.FormatInterface.MaxBrightness + ".", MessageBoxButtons.OK);
-				return;
-			}
-			
 			// Make undo
 			if(sectors.Count > 1) undodesc = sectors.Count + " sectors";
 			General.Map.UndoRedo.CreateUndo("Edit " + undodesc);
@@ -393,7 +379,6 @@ namespace CodeImp.DoomBuilder.Windows
 
 				// Effects
 				if(!effect.Empty) s.Effect = effect.Value;
-				s.Brightness = General.Clamp(brightness.GetResult(s.Brightness), General.Map.FormatInterface.MinBrightness, General.Map.FormatInterface.MaxBrightness);
 
 				// Floor/Ceiling
 				s.FloorHeight = floorheight.GetResult(s.FloorHeight);

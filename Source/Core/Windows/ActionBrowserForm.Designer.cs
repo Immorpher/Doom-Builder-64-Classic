@@ -28,82 +28,14 @@ namespace CodeImp.DoomBuilder.Windows
 		/// </summary>
 		private void InitializeComponent()
 		{
-            System.Windows.Forms.Label label1;
-            System.Windows.Forms.Label label2;
-            System.Windows.Forms.Label label3;
-            System.Windows.Forms.Label label4;
-            System.Windows.Forms.Label label5;
-            System.Windows.Forms.Label label6;
             this.cancel = new System.Windows.Forms.Button();
             this.apply = new System.Windows.Forms.Button();
             this.actions = new System.Windows.Forms.TreeView();
             this.tabs = new CodeImp.DoomBuilder.Windows.ThemeTabControl();
             this.tabactions = new System.Windows.Forms.TabPage();
-            this.prefixespanel = new System.Windows.Forms.Panel();
-            label1 = new System.Windows.Forms.Label();
-            label2 = new System.Windows.Forms.Label();
-            label3 = new System.Windows.Forms.Label();
-            label4 = new System.Windows.Forms.Label();
-            label5 = new System.Windows.Forms.Label();
-            label6 = new System.Windows.Forms.Label();
             this.tabs.SuspendLayout();
             this.tabactions.SuspendLayout();
-            this.prefixespanel.SuspendLayout();
             this.SuspendLayout();
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Location = new System.Drawing.Point(27, 0);
-            label1.Name = "label1";
-            label1.Size = new System.Drawing.Size(60, 14);
-            label1.TabIndex = 21;
-            label1.Text = "S = Switch";
-            // 
-            // label2
-            // 
-            label2.AutoSize = true;
-            label2.Location = new System.Drawing.Point(140, 0);
-            label2.Name = "label2";
-            label2.Size = new System.Drawing.Size(77, 14);
-            label2.TabIndex = 22;
-            label2.Text = "W = Walk over";
-            // 
-            // label3
-            // 
-            label3.AutoSize = true;
-            label3.Location = new System.Drawing.Point(269, 0);
-            label3.Name = "label3";
-            label3.Size = new System.Drawing.Size(63, 14);
-            label3.TabIndex = 23;
-            label3.Text = "G = Gunfire";
-            // 
-            // label4
-            // 
-            label4.AutoSize = true;
-            label4.Location = new System.Drawing.Point(27, 16);
-            label4.Name = "label4";
-            label4.Size = new System.Drawing.Size(49, 14);
-            label4.TabIndex = 24;
-            label4.Text = "D = Door";
-            // 
-            // label5
-            // 
-            label5.AutoSize = true;
-            label5.Location = new System.Drawing.Point(140, 16);
-            label5.Name = "label5";
-            label5.Size = new System.Drawing.Size(80, 14);
-            label5.TabIndex = 25;
-            label5.Text = "R = Repeatable";
-            // 
-            // label6
-            // 
-            label6.AutoSize = true;
-            label6.Location = new System.Drawing.Point(269, 16);
-            label6.Name = "label6";
-            label6.Size = new System.Drawing.Size(74, 14);
-            label6.TabIndex = 26;
-            label6.Text = "1 = Once only";
             // 
             // cancel
             // 
@@ -134,9 +66,9 @@ namespace CodeImp.DoomBuilder.Windows
                         | System.Windows.Forms.AnchorStyles.Left)
                         | System.Windows.Forms.AnchorStyles.Right)));
             this.actions.HideSelection = false;
-            this.actions.Location = new System.Drawing.Point(6, 52);
+            this.actions.Location = new System.Drawing.Point(6, 12);
             this.actions.Name = "actions";
-            this.actions.Size = new System.Drawing.Size(379, 351);
+            this.actions.Size = new System.Drawing.Size(379, 391);
             this.actions.TabIndex = 0;
             this.actions.DoubleClick += new System.EventHandler(this.actions_DoubleClick);
             // 
@@ -159,7 +91,6 @@ namespace CodeImp.DoomBuilder.Windows
             // tabactions
             // 
             this.tabactions.Controls.Add(this.actions);
-            this.tabactions.Controls.Add(this.prefixespanel);
             this.tabactions.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.tabactions.Location = new System.Drawing.Point(4, 23);
             this.tabactions.Name = "tabactions";
@@ -168,19 +99,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.tabactions.TabIndex = 0;
             this.tabactions.Text = "Predefined Actions";
             this.tabactions.UseVisualStyleBackColor = true;
-            // 
-            // prefixespanel
-            // 
-            this.prefixespanel.Controls.Add(label6);
-            this.prefixespanel.Controls.Add(label5);
-            this.prefixespanel.Controls.Add(label4);
-            this.prefixespanel.Controls.Add(label3);
-            this.prefixespanel.Controls.Add(label2);
-            this.prefixespanel.Controls.Add(label1);
-            this.prefixespanel.Location = new System.Drawing.Point(7, 12);
-            this.prefixespanel.Name = "prefixespanel";
-            this.prefixespanel.Size = new System.Drawing.Size(378, 34);
-            this.prefixespanel.TabIndex = 27;
             // 
             // ActionBrowserForm
             // 
@@ -201,11 +119,8 @@ namespace CodeImp.DoomBuilder.Windows
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Edit Action";
-            this.Load += new System.EventHandler(this.ActionBrowserForm_Load);
             this.tabs.ResumeLayout(false);
             this.tabactions.ResumeLayout(false);
-            this.prefixespanel.ResumeLayout(false);
-            this.prefixespanel.PerformLayout();
             this.ResumeLayout(false);
 
 		}
@@ -217,6 +132,5 @@ namespace CodeImp.DoomBuilder.Windows
 		private System.Windows.Forms.TreeView actions;
 		private System.Windows.Forms.TabControl tabs;
 		private System.Windows.Forms.TabPage tabactions;
-        private System.Windows.Forms.Panel prefixespanel;
 	}
 }

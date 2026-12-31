@@ -46,10 +46,6 @@ namespace CodeImp.DoomBuilder.Controls
 			string effectinfo = "";
 			int sheight = s.CeilHeight - s.FloorHeight;
 
-            // villsa
-            brightness.Hide();
-            brightLabel.Hide();
-
 			// Lookup effect description in config
 			if(General.Map.Config.SectorEffects.ContainsKey(s.Effect))
 				effectinfo = General.Map.Config.SectorEffects[s.Effect].ToString();
@@ -65,7 +61,6 @@ namespace CodeImp.DoomBuilder.Controls
 			floor.Text = s.FloorHeight.ToString();
 			tag.Text = s.Tag.ToString();
 			height.Text = sheight.ToString();
-			brightness.Text = s.Brightness.ToString();
 			floorname.Text = s.FloorTexture;
 			ceilingname.Text = s.CeilTexture;
 			General.DisplayZoomedImage(floortex, General.Map.Data.GetFlatImage(s.FloorTexture).GetPreview());

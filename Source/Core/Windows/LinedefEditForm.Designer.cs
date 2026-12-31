@@ -40,17 +40,8 @@ namespace CodeImp.DoomBuilder.Windows
             System.Windows.Forms.Label label10;
             System.Windows.Forms.Label label11;
             System.Windows.Forms.Label label12;
-            System.Windows.Forms.GroupBox groupBox1;
-            System.Windows.Forms.GroupBox groupBox2;
             System.Windows.Forms.Label switchtexturelbl;
             System.Windows.Forms.Label displayswitchlbl;
-            this.mdelete = new System.Windows.Forms.Button();
-            this.maction = new System.Windows.Forms.Button();
-            this.mbatch = new System.Windows.Forms.Button();
-            this.mtree = new System.Windows.Forms.TreeView();
-            this.mapplytag = new System.Windows.Forms.Button();
-            this.mtag = new CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox();
-            this.mtagbutton = new System.Windows.Forms.Button();
             this.cancel = new System.Windows.Forms.Button();
             this.apply = new System.Windows.Forms.Button();
             this.actiongroup = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
@@ -59,7 +50,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.newtag = new System.Windows.Forms.Button();
             this.settingsgroup = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.flags = new CodeImp.DoomBuilder.Controls.CheckboxArrayControl();
-            this.checkBox1 = new System.Windows.Forms.CheckBox();
             this.switchsetupbox = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             this.chkSwitchTextureLower = new System.Windows.Forms.CheckBox();
             this.chkSwitchDisplayLower = new System.Windows.Forms.CheckBox();
@@ -94,7 +84,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.backlow = new CodeImp.DoomBuilder.Controls.TextureSelectorControl();
             this.backmid = new CodeImp.DoomBuilder.Controls.TextureSelectorControl();
             this.backhigh = new CodeImp.DoomBuilder.Controls.TextureSelectorControl();
-            this.tabmacros = new System.Windows.Forms.TabPage();
             label2 = new System.Windows.Forms.Label();
             taglabel = new System.Windows.Forms.Label();
             label3 = new System.Windows.Forms.Label();
@@ -107,12 +96,8 @@ namespace CodeImp.DoomBuilder.Windows
             label10 = new System.Windows.Forms.Label();
             label11 = new System.Windows.Forms.Label();
             label12 = new System.Windows.Forms.Label();
-            groupBox1 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
-            groupBox2 = new CodeImp.DoomBuilder.Windows.ThemeGroupBox();
             switchtexturelbl = new System.Windows.Forms.Label();
             displayswitchlbl = new System.Windows.Forms.Label();
-            groupBox1.SuspendLayout();
-            groupBox2.SuspendLayout();
             this.actiongroup.SuspendLayout();
             this.settingsgroup.SuspendLayout();
             this.switchsetupbox.SuspendLayout();
@@ -123,7 +108,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.splitter.SuspendLayout();
             this.frontgroup.SuspendLayout();
             this.backgroup.SuspendLayout();
-            this.tabmacros.SuspendLayout();
             this.SuspendLayout();
             // 
             // label2
@@ -234,125 +218,6 @@ namespace CodeImp.DoomBuilder.Windows
             label12.TabIndex = 16;
             label12.Text = "Sector Index:";
             // 
-            // groupBox1
-            // 
-            groupBox1.Controls.Add(this.mdelete);
-            groupBox1.Controls.Add(this.maction);
-            groupBox1.Controls.Add(this.mbatch);
-            groupBox1.Controls.Add(this.mtree);
-            groupBox1.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            groupBox1.Location = new System.Drawing.Point(8, 8);
-            groupBox1.Name = "groupBox1";
-            groupBox1.Size = new System.Drawing.Size(533, 313);
-            groupBox1.TabIndex = 0;
-            groupBox1.TabStop = false;
-            groupBox1.Text = "Macro Tree";
-            // 
-            // mdelete
-            // 
-            this.mdelete.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.mdelete.Location = new System.Drawing.Point(189, 276);
-            this.mdelete.Name = "mdelete";
-            this.mdelete.Size = new System.Drawing.Size(76, 23);
-            this.mdelete.TabIndex = 6;
-            this.mdelete.Text = "Delete";
-            this.mdelete.UseVisualStyleBackColor = true;
-            this.mdelete.Click += new System.EventHandler(this.mdelete_Click);
-            // 
-            // maction
-            // 
-            this.maction.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.maction.Location = new System.Drawing.Point(108, 276);
-            this.maction.Name = "maction";
-            this.maction.Size = new System.Drawing.Size(76, 23);
-            this.maction.TabIndex = 5;
-            this.maction.Text = "Add Action";
-            this.maction.UseVisualStyleBackColor = true;
-            this.maction.Click += new System.EventHandler(this.maction_Click);
-            // 
-            // mbatch
-            // 
-            this.mbatch.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.mbatch.Location = new System.Drawing.Point(26, 276);
-            this.mbatch.Name = "mbatch";
-            this.mbatch.Size = new System.Drawing.Size(76, 23);
-            this.mbatch.TabIndex = 4;
-            this.mbatch.Text = "New Batch";
-            this.mbatch.UseVisualStyleBackColor = true;
-            this.mbatch.Click += new System.EventHandler(this.mbatch_Click);
-            // 
-            // mtree
-            // 
-            this.mtree.Location = new System.Drawing.Point(6, 19);
-            this.mtree.Name = "mtree";
-            this.mtree.Size = new System.Drawing.Size(521, 251);
-            this.mtree.TabIndex = 0;
-            // 
-            // groupBox2
-            // 
-            groupBox2.Controls.Add(this.mapplytag);
-            groupBox2.Controls.Add(this.mtag);
-            groupBox2.Controls.Add(this.mtagbutton);
-            groupBox2.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            groupBox2.Location = new System.Drawing.Point(8, 327);
-            groupBox2.Name = "groupBox2";
-            groupBox2.Size = new System.Drawing.Size(533, 73);
-            groupBox2.TabIndex = 10;
-            groupBox2.TabStop = false;
-            groupBox2.Text = "Set Tag";
-            // 
-            // mapplytag
-            // 
-            this.mapplytag.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.mapplytag.Location = new System.Drawing.Point(26, 31);
-            this.mapplytag.Name = "mapplytag";
-            this.mapplytag.Size = new System.Drawing.Size(76, 23);
-            this.mapplytag.TabIndex = 12;
-            this.mapplytag.Text = "Apply Tag";
-            this.mapplytag.UseVisualStyleBackColor = true;
-            this.mapplytag.Click += new System.EventHandler(this.mapplytag_Click);
-            // 
-            // mtag
-            // 
-            this.mtag.AllowDecimal = false;
-            this.mtag.AllowNegative = true;
-            this.mtag.AllowRelative = true;
-            this.mtag.ButtonStep = 1;
-            this.mtag.Location = new System.Drawing.Point(108, 30);
-            this.mtag.Name = "mtag";
-            this.mtag.Size = new System.Drawing.Size(75, 24);
-            this.mtag.StepValues = null;
-            this.mtag.TabIndex = 11;
-            // 
-            // mtagbutton
-            // 
-            this.mtagbutton.Font = new System.Drawing.Font("Arial", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.mtagbutton.Location = new System.Drawing.Point(189, 31);
-            this.mtagbutton.Name = "mtagbutton";
-            this.mtagbutton.Size = new System.Drawing.Size(76, 23);
-            this.mtagbutton.TabIndex = 10;
-            this.mtagbutton.Text = "New Tag";
-            this.mtagbutton.UseVisualStyleBackColor = true;
-            this.mtagbutton.Click += new System.EventHandler(this.mtagbutton_Click);
-            // 
-            // switchtexturelbl
-            // 
-            switchtexturelbl.AutoSize = true;
-            switchtexturelbl.Location = new System.Drawing.Point(12, 45);
-            switchtexturelbl.Name = "switchtexturelbl";
-            switchtexturelbl.Size = new System.Drawing.Size(83, 14);
-            switchtexturelbl.TabIndex = 20;
-            switchtexturelbl.Text = "Switch Texture:";
-            // 
-            // displayswitchlbl
-            // 
-            displayswitchlbl.AutoSize = true;
-            displayswitchlbl.Location = new System.Drawing.Point(12, 22);
-            displayswitchlbl.Name = "displayswitchlbl";
-            displayswitchlbl.Size = new System.Drawing.Size(82, 14);
-            displayswitchlbl.TabIndex = 19;
-            displayswitchlbl.Text = "Switch Display:";
-            // 
             // cancel
             // 
             this.cancel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
@@ -448,15 +313,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.flags.Name = "flags";
             this.flags.Size = new System.Drawing.Size(333, 182);
             this.flags.TabIndex = 0;
-            // 
-            // checkBox1
-            // 
-            this.checkBox1.Location = new System.Drawing.Point(0, 0);
-            this.checkBox1.Name = "checkBox1";
-            this.checkBox1.Size = new System.Drawing.Size(104, 24);
-            this.checkBox1.TabIndex = 0;
-            this.checkBox1.Text = "checkBox1";
-            this.checkBox1.UseVisualStyleBackColor = true;
             // 
             // switchsetupbox
             // 
@@ -872,18 +728,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.backhigh.TabIndex = 4;
             this.backhigh.TextureName = "";
             // 
-            // tabmacros
-            // 
-            this.tabmacros.Controls.Add(groupBox2);
-            this.tabmacros.Controls.Add(groupBox1);
-            this.tabmacros.Location = new System.Drawing.Point(4, 23);
-            this.tabmacros.Name = "tabmacros";
-            this.tabmacros.Size = new System.Drawing.Size(549, 673);
-            this.tabmacros.TabIndex = 3;
-            this.tabmacros.Tag = "3";
-            this.tabmacros.Text = "Macros";
-            this.tabmacros.UseVisualStyleBackColor = true;
-            // 
             // LinedefEditForm
             // 
             this.AcceptButton = this.apply;
@@ -910,8 +754,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Edit Linedef";
             this.HelpRequested += new System.Windows.Forms.HelpEventHandler(this.LinedefEditForm_HelpRequested);
-            groupBox1.ResumeLayout(false);
-            groupBox2.ResumeLayout(false);
             this.actiongroup.ResumeLayout(false);
             this.actiongroup.PerformLayout();
             this.settingsgroup.ResumeLayout(false);
@@ -930,7 +772,6 @@ namespace CodeImp.DoomBuilder.Windows
             this.frontgroup.PerformLayout();
             this.backgroup.ResumeLayout(false);
             this.backgroup.PerformLayout();
-            this.tabmacros.ResumeLayout(false);
             this.ResumeLayout(false);
 
 		}
@@ -942,7 +783,6 @@ namespace CodeImp.DoomBuilder.Windows
 		private System.Windows.Forms.GroupBox actiongroup;
 		private System.Windows.Forms.GroupBox settingsgroup;
 		private CodeImp.DoomBuilder.Controls.CheckboxArrayControl flags;
-		private System.Windows.Forms.CheckBox checkBox1;
 		private System.Windows.Forms.Button browseaction;
 		private CodeImp.DoomBuilder.Controls.ActionSelectorControl action;
 		private System.Windows.Forms.Button newtag;
@@ -973,14 +813,6 @@ namespace CodeImp.DoomBuilder.Windows
         private System.Windows.Forms.CheckBox activationtypeshoot;
         private System.Windows.Forms.CheckBox activationtypecross;
         private System.Windows.Forms.CheckBox activationtypeuse;
-        private System.Windows.Forms.TabPage tabmacros;
-        private System.Windows.Forms.TreeView mtree;
-        private System.Windows.Forms.Button mapplytag;
-        private CodeImp.DoomBuilder.Controls.ButtonsNumericTextbox mtag;
-        private System.Windows.Forms.Button mtagbutton;
-        private System.Windows.Forms.Button mdelete;
-        private System.Windows.Forms.Button maction;
-        private System.Windows.Forms.Button mbatch;
         private System.Windows.Forms.GroupBox switchsetupbox;
         private System.Windows.Forms.CheckBox chkSwitchTextureLower;
         private System.Windows.Forms.CheckBox chkSwitchDisplayLower;
