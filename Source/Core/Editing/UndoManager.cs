@@ -702,8 +702,6 @@ namespace CodeImp.DoomBuilder.Editing
 							foreach(Thing t in General.Map.Map.Things) if(t.Marked) t.UpdateConfiguration();
 							General.Map.ThingsFilter.Update();
 							General.Map.Data.UpdateUsedTextures();
-							General.MainWindow.RefreshInfo();
-							General.MainWindow.RedrawDisplay();
 							
 							// Map changed!
 							General.Map.IsChanged = true;
@@ -711,6 +709,12 @@ namespace CodeImp.DoomBuilder.Editing
 							// Done
 							General.Editing.Mode.OnUndoEnd();
 							General.Plugins.OnUndoEnd();
+
+							// The editing mode may still have cached visual geometry
+							// referencing disposed map elements until its end hook.
+							// Refresh the info panel and draw only after that rebuild.
+							General.MainWindow.RefreshInfo();
+							General.MainWindow.RedrawDisplay();
 
 							// Update interface
 							dobackgroundwork = true;
@@ -844,8 +848,6 @@ namespace CodeImp.DoomBuilder.Editing
 							foreach(Thing t in General.Map.Map.Things) if(t.Marked) t.UpdateConfiguration();
 							General.Map.ThingsFilter.Update();
 							General.Map.Data.UpdateUsedTextures();
-							General.MainWindow.RefreshInfo();
-							General.MainWindow.RedrawDisplay();
 							
 							// Map changed!
 							General.Map.IsChanged = true;
@@ -853,6 +855,12 @@ namespace CodeImp.DoomBuilder.Editing
 							// Done
 							General.Editing.Mode.OnRedoEnd();
 							General.Plugins.OnRedoEnd();
+
+							// The editing mode may still have cached visual geometry
+							// referencing disposed map elements until its end hook.
+							// Refresh the info panel and draw only after that rebuild.
+							General.MainWindow.RefreshInfo();
+							General.MainWindow.RedrawDisplay();
 
 							// Update interface
 							dobackgroundwork = true;
@@ -1184,6 +1192,8 @@ namespace CodeImp.DoomBuilder.Editing
 			int sindex; ds.rInt(out sindex);
 			//LogRecordInfo("PLY: Setting sidedef " + index + " sector " + sindex);
 			Sector sc = (sindex >= 0) ? General.Map.Map.GetSectorByIndex(sindex) : null;
+			// The old sector can survive the reassignment and still own stale visual geometry.
+			if(sd.Sector != null) sd.Sector.Marked = true;
 			sd.SetSector(sc);
 			sd.Marked = true;
 			if(sc != null) sc.Marked = true;

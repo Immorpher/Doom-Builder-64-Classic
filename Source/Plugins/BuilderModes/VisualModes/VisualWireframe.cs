@@ -44,9 +44,19 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			lines.Add(new WorldVertex(x2, y2, z2, color, 0f, 0f));
 		}
 
+		// A visual object can briefly outlive its map geometry during editing.
+		private static bool HasLiveEndpoints(Linedef l)
+		{
+			return l != null && !l.IsDisposed &&
+			       l.Start != null && !l.Start.IsDisposed &&
+			       l.End != null && !l.End.IsDisposed;
+		}
+
 		// Adds a rectangular frame along a linedef between two heights
 		public static void AddWallFrame(List<WorldVertex> lines, Linedef l, float bottom, float top)
 		{
+			if(!HasLiveEndpoints(l)) return;
+
 			int c = GetLinedefColor(l);
 			float x1 = l.Start.Position.x;
 			float y1 = l.Start.Position.y;
@@ -62,9 +72,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Traces the outline of a sector at a height, along its linedefs
 		public static void AddSectorOutline(List<WorldVertex> lines, Sector s, float z)
 		{
+			if(s == null || s.IsDisposed || s.Sidedefs == null) return;
+
 			foreach(Sidedef sd in s.Sidedefs)
 			{
+				if(sd == null || sd.IsDisposed) continue;
 				Linedef l = sd.Line;
+				if(!HasLiveEndpoints(l)) continue;
 				AddLine(lines, l.Start.Position.x, l.Start.Position.y, z, l.End.Position.x, l.End.Position.y, z, GetLinedefColor(l));
 			}
 		}

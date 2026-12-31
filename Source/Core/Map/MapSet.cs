@@ -2566,135 +2566,116 @@ namespace CodeImp.DoomBuilder.Map
 			foreach(Thing t in things) t.SnapToAccuracy();
 		}
 
+		// Only positive signed 16-bit tags are allocated automatically in Doom 64.
+		// A bit per candidate avoids a dictionary entry for every used tag.
+		private static void MarkUsedTag(BitArray usedtags, int tag)
+		{
+			if(tag > 0 && tag < usedtags.Length) usedtags[tag] = true;
+		}
+
+		// Null includes both marked and unmarked geometry in a single pass.
+		private BitArray CollectUsedTags(bool? marked)
+		{
+			BitArray usedtags = new BitArray(General.Map.FormatInterface.MaxTag + 1);
+			for(int i = 0; i < numsectors; i++)
+				if(!marked.HasValue || sectors[i].Marked == marked.Value)
+					MarkUsedTag(usedtags, sectors[i].Tag);
+			for(int i = 0; i < numthings; i++)
+				if(!marked.HasValue || things[i].Marked == marked.Value)
+					MarkUsedTag(usedtags, things[i].Tag);
+			for(int i = 0; i < numlinedefs; i++)
+				if(!marked.HasValue || linedefs[i].Marked == marked.Value)
+					MarkUsedTag(usedtags, linedefs[i].Tag);
+			return usedtags;
+		}
+
+		private static int FindUnusedTag(BitArray usedtags, int start)
+		{
+			for(int i = start; i < usedtags.Length; i++)
+				if(!usedtags[i]) return i;
+			return 0;
+		}
+
 		/// <summary>This returns the next unused tag number.</summary>
 		public int GetNewTag()
 		{
-			Dictionary<int, bool> usedtags = new Dictionary<int, bool>();
-			ForAllTags(NewTagHandler, false, usedtags);
-			ForAllTags(NewTagHandler, true, usedtags);
-			
-			// Now find the first unused index
-			for(int i = 1; i <= General.Map.FormatInterface.MaxTag; i++)
-				if(!usedtags.ContainsKey(i)) return i;
-			
-			// All tags used!
-			return 0;
+			return FindUnusedTag(CollectUsedTags(null), 1);
 		}
 
 		/// <summary>This returns the next tag number that is unused by the map and is not in the given extra set of used tags.</summary>
 		public int GetNewTag(ICollection<int> extrausedtags)
 		{
-			Dictionary<int, bool> usedtags = new Dictionary<int, bool>();
-			ForAllTags(NewTagHandler, false, usedtags);
-			ForAllTags(NewTagHandler, true, usedtags);
-			foreach(int t in extrausedtags) usedtags[t] = true;
-			
-			// Now find the first unused index
-			for(int i = 1; i <= General.Map.FormatInterface.MaxTag; i++)
-				if(!usedtags.ContainsKey(i)) return i;
-			
-			// All tags used!
-			return 0;
+			BitArray usedtags = CollectUsedTags(null);
+			foreach(int tag in extrausedtags) MarkUsedTag(usedtags, tag);
+			return FindUnusedTag(usedtags, 1);
 		}
 
-		/// <summary>This returns the next unused tag number within the marked geometry.</summary>
+		/// <summary>This returns the next unused tag number within the specified marked or unmarked geometry.</summary>
 		public int GetNewTag(bool marked)
 		{
-			Dictionary<int, bool> usedtags = new Dictionary<int, bool>();
-			ForAllTags(NewTagHandler, marked, usedtags);
-
-			// Now find the first unused index
-			for(int i = 1; i <= General.Map.FormatInterface.MaxTag; i++)
-				if(!usedtags.ContainsKey(i)) return i;
-
-			// All tags used!
-			return 0;
+			return FindUnusedTag(CollectUsedTags(marked), 1);
 		}
 
-		/// <summary>This returns the next unused tag number.</summary>
+		/// <summary>This returns up to count unused tag numbers.</summary>
 		public List<int> GetMultipleNewTags(int count)
 		{
-			List<int> newtags = new List<int>(count);
-			if(count > 0)
-			{
-				Dictionary<int, bool> usedtags = new Dictionary<int, bool>();
-				ForAllTags(NewTagHandler, false, usedtags);
-				ForAllTags(NewTagHandler, true, usedtags);
-				
-				// Find unused tags and add them
-				for(int i = 1; i <= General.Map.FormatInterface.MaxTag; i++)
-				{
-					if(!usedtags.ContainsKey(i))
-					{
-						newtags.Add(i);
-						if(newtags.Count == count) break;
-					}
-				}
-			}
-			
-			return newtags;
+			return CollectNewTags(count, null);
 		}
 
-		/// <summary>This returns the next unused tag number within the marked geometry.</summary>
+		/// <summary>This returns up to count unused tag numbers within the specified marked or unmarked geometry.</summary>
 		public List<int> GetMultipleNewTags(int count, bool marked)
 		{
-			List<int> newtags = new List<int>(count);
-			if(count > 0)
-			{
-				Dictionary<int, bool> usedtags = new Dictionary<int, bool>();
-				ForAllTags(NewTagHandler, marked, usedtags);
-
-				// Find unused tags and add them
-				for(int i = 1; i <= General.Map.FormatInterface.MaxTag; i++)
-				{
-					if(!usedtags.ContainsKey(i))
-					{
-						newtags.Add(i);
-						if(newtags.Count == count) break;
-					}
-				}
-			}
-			
-			return newtags;
+			return CollectNewTags(count, marked);
 		}
 
-		// Handler for finding a new tag
-		private void NewTagHandler(MapElement element, bool actionargument, UniversalType type, ref int value, Dictionary<int, bool> usedtags)
+		private List<int> CollectNewTags(int count, bool? marked)
 		{
-			usedtags[value] = true;
+			List<int> newtags = new List<int>(count);
+			if(count == 0) return newtags;
+
+			BitArray usedtags = CollectUsedTags(marked);
+			int start = 1;
+			while(newtags.Count < count)
+			{
+				int tag = FindUnusedTag(usedtags, start);
+				if(tag == 0) break;
+				newtags.Add(tag);
+				start = tag + 1;
+			}
+			return newtags;
 		}
 
 		/// <summary>This calls a function for all tag fields in the marked or unmarked geometry. The obj parameter can be anything you wish to pass on to your TagHandler function.</summary>
 		public void ForAllTags<T>(TagHandler<T> handler, bool marked, T obj)
 		{
-			// Remove tags from sectors
-			foreach(Sector s in sectors)
-				if(s.Marked == marked)
-				{
-					int tag = s.Tag;
-					handler(s, false, UniversalType.SectorTag, ref tag, obj);
-					if(tag != s.Tag) s.Tag = tag;
-				}
-			
-			// Remove tags from things
-			foreach(Thing t in things)
-				if(t.Marked == marked)
-				{
-					int tag = t.Tag;
-					handler(t, false, UniversalType.ThingTag, ref tag, obj);
-					if(tag != t.Tag) t.Tag = tag;
-				}
+			for(int i = 0; i < numsectors; i++)
+			{
+				Sector s = sectors[i];
+				if(s.Marked != marked) continue;
+				int tag = s.Tag;
+				handler(s, false, UniversalType.SectorTag, ref tag, obj);
+				if(tag != s.Tag) s.Tag = tag;
+			}
 
-			// Remove tags from linedefs
-			foreach(Linedef l in linedefs)
-				if(l.Marked == marked)
-				{
-					int tag = l.Tag;
-					handler(l, false, UniversalType.LinedefTag, ref tag, obj);
-					if(tag != l.Tag) l.Tag = tag;
-				}
+			for(int i = 0; i < numthings; i++)
+			{
+				Thing t = things[i];
+				if(t.Marked != marked) continue;
+				int tag = t.Tag;
+				handler(t, false, UniversalType.ThingTag, ref tag, obj);
+				if(tag != t.Tag) t.Tag = tag;
+			}
+
+			for(int i = 0; i < numlinedefs; i++)
+			{
+				Linedef l = linedefs[i];
+				if(l.Marked != marked) continue;
+				int tag = l.Tag;
+				handler(l, false, UniversalType.LinedefTag, ref tag, obj);
+				if(tag != l.Tag) l.Tag = tag;
+			}
 		}
-		
+
 		/// <summary>This makes a list of lines related to marked vertices.
 		/// A line is unstable when one vertex is marked and the other isn't.</summary>
 		public ICollection<Linedef> LinedefsFromMarkedVertices(bool includeunselected, bool includestable, bool includeunstable)

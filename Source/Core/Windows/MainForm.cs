@@ -2742,6 +2742,14 @@ namespace CodeImp.DoomBuilder.Windows
 		// This refreshes info
 		public void RefreshInfo()
 		{
+			// Undo/redo may have deleted the object shown in the info panel.
+			MapElement element = lastinfoobject as MapElement;
+			if(element != null && element.IsDisposed)
+			{
+				HideInfo();
+				return;
+			}
+
 			if(lastinfoobject is Vertex) ShowVertexInfo(lastinfoobject as Vertex);
 			else if(lastinfoobject is Linedef) ShowLinedefInfo(lastinfoobject as Linedef);
 			else if(lastinfoobject is Sector) ShowSectorInfo(lastinfoobject as Sector);

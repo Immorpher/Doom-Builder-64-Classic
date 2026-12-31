@@ -15,7 +15,7 @@ namespace CodeImp.DoomBuilder.TagRange
 	{
 		private UniversalType selectiontype;
 		private int selectioncount;
-		Dictionary<int, bool> usedtags;
+		private HashSet<int> usedtags;
 		
 		public int SelectionCount { get { return selectioncount; } }
 		
@@ -89,18 +89,21 @@ namespace CodeImp.DoomBuilder.TagRange
 			itemcountlabel.Text = selectioncount.ToString();
 			
 			// Find out which tags are used
-			usedtags = new Dictionary<int, bool>();
+			usedtags = new HashSet<int>();
 			General.Map.Map.ForAllTags(TagHandler, false, usedtags);
 			
 			// Find the first unused tag to use as range start
-			int starttag = General.Map.Map.GetNewTag();
-			rangestart.Text = starttag.ToString();
+			// Marks were cleared above, so the existing set already covers the whole map.
+			int maxtag = General.Map.FormatInterface.MaxTag;
+			int starttag = 1;
+			while(starttag <= maxtag && usedtags.Contains(starttag)) starttag++;
+			rangestart.Text = (starttag <= maxtag ? starttag : 0).ToString();
 		}
 		
 		// Handler for finding a new tag
-		private void TagHandler(MapElement element, bool actionargument, UniversalType type, ref int value, Dictionary<int, bool> usedtags)
+		private void TagHandler(MapElement element, bool actionargument, UniversalType type, ref int value, HashSet<int> usedtags)
 		{
-			usedtags[value] = true;
+			usedtags.Add(value);
 		}
 		
 		// This creates a range
@@ -122,7 +125,7 @@ namespace CodeImp.DoomBuilder.TagRange
 				if(skipusedtags)
 				{
 					// Find next unused tag
-					while(usedtags.ContainsKey(starttag))
+					while(usedtags.Contains(starttag))
 					{
 						if(starttag == General.Map.FormatInterface.MaxTag)
 						{
@@ -135,13 +138,14 @@ namespace CodeImp.DoomBuilder.TagRange
 				}
 				else
 				{
-					tagsused |= usedtags.ContainsKey(starttag);
+					tagsused |= usedtags.Contains(starttag);
 				}
 				
 				newtags.Add(starttag);
 				
-				if(starttag < General.Map.FormatInterface.MaxTag)
-					starttag++;
+				// Increment past the last valid tag so another requested item is rejected,
+				// rather than silently giving multiple items the same maximum tag.
+				starttag++;
 			}
 			
 			return newtags;

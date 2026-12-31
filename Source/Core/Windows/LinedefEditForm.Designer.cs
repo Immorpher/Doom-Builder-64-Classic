@@ -218,6 +218,24 @@ namespace CodeImp.DoomBuilder.Windows
             label12.TabIndex = 16;
             label12.Text = "Sector Index:";
             // 
+            // switchtexturelbl
+            //
+            switchtexturelbl.AutoSize = true;
+            switchtexturelbl.Location = new System.Drawing.Point(12, 45);
+            switchtexturelbl.Name = "switchtexturelbl";
+            switchtexturelbl.Size = new System.Drawing.Size(83, 14);
+            switchtexturelbl.TabIndex = 20;
+            switchtexturelbl.Text = "Switch Texture:";
+            //
+            // displayswitchlbl
+            //
+            displayswitchlbl.AutoSize = true;
+            displayswitchlbl.Location = new System.Drawing.Point(12, 22);
+            displayswitchlbl.Name = "displayswitchlbl";
+            displayswitchlbl.Size = new System.Drawing.Size(82, 14);
+            displayswitchlbl.TabIndex = 19;
+            displayswitchlbl.Text = "Switch Display:";
+            //
             // cancel
             // 
             this.cancel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));

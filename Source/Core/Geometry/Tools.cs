@@ -1823,6 +1823,13 @@ namespace CodeImp.DoomBuilder.Geometry
 			
 			// Get new tags that are unique within unmarked geometry
 			List<int> newtags = General.Map.Map.GetMultipleNewTags(tagsmap.Count, false);
+			if(newtags.Count != tagsmap.Count)
+			{
+				// Do not partially renumber or index past the available tag list.
+				General.ShowWarningMessage("There are not enough unused tags to renumber the pasted geometry. Its original tags have been kept.",
+					System.Windows.Forms.MessageBoxButtons.OK);
+				return;
+			}
 			
 			// Map the old tags with the new tags
 			int index = 0;
