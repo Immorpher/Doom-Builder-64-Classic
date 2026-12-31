@@ -107,7 +107,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 				Vector2D rb = new Vector2D(t.Position.x + blockingsize, t.Position.y + blockingsize);
 
 				// Go for all the lines to see if this thing is stucked
-				List<BlockEntry> blocks = blockmap.GetSquareRange(new RectangleF(lt.x, lt.y, (rb.x - lt.x), (rb.y - lt.y)));
+				List<BlockEntry> blocks = blockmap.GetSquareRangeWithLines(new RectangleF(lt.x, lt.y, (rb.x - lt.x), (rb.y - lt.y)));
 				HashSet<Linedef> doneblocklines = new HashSet<Linedef>();
 				foreach(BlockEntry b in blocks)
 				{

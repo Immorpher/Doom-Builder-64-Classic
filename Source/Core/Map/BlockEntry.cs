@@ -19,6 +19,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
 using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
@@ -51,22 +52,29 @@ namespace CodeImp.DoomBuilder.Map
 		
 		#region ================== Properties
 		
-		public List<Linedef> Lines { get { return lines; } }
-		public List<Thing> Things { get { return things; } }
-		public List<Sector> Sectors { get { return sectors; } }
-		
+		// Allocate each collection only when it is first used.
+		public List<Linedef> Lines { get { return GetList(ref lines); } }
+		public List<Thing> Things { get { return GetList(ref things); } }
+		public List<Sector> Sectors { get { return GetList(ref sectors); } }
+		internal bool HasLines { get { return lines != null && lines.Count != 0; } }
+
 		#endregion
 		
-		#region ================== Constructor
-		
-		// Constructor for empty block
-		public BlockEntry()
+		#region ================== Methods
+
+		// The grid is built before analysis workers start, but public reads can
+		// also request an empty collection concurrently. Publish just one list.
+		private static List<T> GetList<T>(ref List<T> list)
 		{
-			lines = new List<Linedef>(2);
-			things = new List<Thing>(2);
-			sectors = new List<Sector>(2);
+			List<T> current = list;
+			if(current == null)
+			{
+				List<T> created = new List<T>(2);
+				current = Interlocked.CompareExchange(ref list, created, null) ?? created;
+			}
+			return current;
 		}
-		
+
 		#endregion
 	}
 }

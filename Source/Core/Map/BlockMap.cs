@@ -19,6 +19,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
 using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
@@ -161,16 +162,23 @@ namespace CodeImp.DoomBuilder.Map
 			return Math.Min(Math.Max(y, 0), size.Height - 1);
 		}
 		
-		// This clears the blockmap
+		// This clears the blockmap without allocating unused cells.
 		public virtual void Clear()
 		{
-			for(int x = 0; x < size.Width; x++)
+			Array.Clear(blockmap, 0, blockmap.Length);
+		}
+
+		// Public lookups still return an independent, mutable block at each
+		// coordinate. Concurrent readers can safely materialize an empty cell.
+		private BE GetOrCreateBlock(int x, int y)
+		{
+			BE block = blockmap[x, y];
+			if(block == null)
 			{
-				for(int y = 0; y < size.Height; y++)
-				{
-					blockmap[x, y] = new BE();
-				}
+				BE created = new BE();
+				block = Interlocked.CompareExchange(ref blockmap[x, y], created, null) ?? created;
 			}
+			return block;
 		}
 
 		// This returns a blocks at the given coordinates, if any
@@ -179,11 +187,22 @@ namespace CodeImp.DoomBuilder.Map
 		{
 			// Calculate block coordinates
 			Point p = GetBlockCoordinates(pos);
-			return IsInRange(p) ? blockmap[p.X, p.Y] : null;
+			return IsInRange(p) ? GetOrCreateBlock(p.X, p.Y) : null;
 		}
 
 		// This returns a range of blocks in a square
 		public virtual List<BE> GetSquareRange(RectangleF rect)
+		{
+			return GetSquareRange(rect, false);
+		}
+
+		// Read-only analysis queries do not need blocks without linedefs.
+		public List<BE> GetSquareRangeWithLines(RectangleF rect)
+		{
+			return GetSquareRange(rect, true);
+		}
+
+		private List<BE> GetSquareRange(RectangleF rect, bool linesonly)
 		{
 			// Calculate block coordinates
 			Point lt = GetBlockCoordinates(new Vector2D(rect.Left, rect.Top));
@@ -200,7 +219,7 @@ namespace CodeImp.DoomBuilder.Map
 			{
 				for(int y = lt.Y; y <= rb.Y; y++)
 				{
-					entries.Add(blockmap[x, y]);
+					AddQueryBlock(x, y, entries, linesonly);
 				}
 			}
 			
@@ -211,15 +230,25 @@ namespace CodeImp.DoomBuilder.Map
 		// This returns all blocks along the given line
 		public virtual List<BE> GetLineBlocks(Vector2D v1, Vector2D v2)
 		{
+			return GetLineBlocks(v1, v2, false);
+		}
+
+		public List<BE> GetLineBlocksWithLines(Vector2D v1, Vector2D v2)
+		{
+			return GetLineBlocks(v1, v2, true);
+		}
+
+		private List<BE> GetLineBlocks(Vector2D v1, Vector2D v2, bool linesonly)
+		{
 			int entriescount = (int)(Vector2D.ManhattanDistance(v1, v2) * 2.0f) / blocksize;
 			List<BE> entries = new List<BE>(entriescount);
-			WalkLineBlocks(v1, v2, entries, null);
+			WalkLineBlocks(v1, v2, entries, null, linesonly);
 			return entries;
 		}
 
 		// Insertion and lookup share the same bounded traversal, without allocating
 		// a temporary list when building the blockmap.
-		private void WalkLineBlocks(Vector2D v1, Vector2D v2, List<BE> entries, Linedef line)
+		private void WalkLineBlocks(Vector2D v1, Vector2D v2, List<BE> entries, Linedef line, bool linesonly)
 		{
 			Point pos = GetBlockCoordinates(v1);
 			Point end = GetBlockCoordinates(v2);
@@ -235,9 +264,9 @@ namespace CodeImp.DoomBuilder.Map
 					int dirx = Math.Sign(v2.x - v1.x);
 					if(dirx != 0)
 						for(int x = pos.X; x != end.X; x += dirx)
-							VisitLineBlock(x, pos.Y, entries, line);
+							VisitLineBlock(x, pos.Y, entries, line, linesonly);
 
-					VisitLineBlock(end.X, end.Y, entries, line);
+					VisitLineBlock(end.X, end.Y, entries, line, linesonly);
 				}
 			}
 			else if(pos.X == end.X)
@@ -249,27 +278,36 @@ namespace CodeImp.DoomBuilder.Map
 					int diry = Math.Sign(v2.y - v1.y);
 					if(diry != 0)
 						for(int y = pos.Y; y != end.Y; y += diry)
-							VisitLineBlock(pos.X, y, entries, line);
+							VisitLineBlock(pos.X, y, entries, line, linesonly);
 
-					VisitLineBlock(end.X, end.Y, entries, line);
+					VisitLineBlock(end.X, end.Y, entries, line, linesonly);
 				}
 			}
 			else
 			{
-				if(IsInRange(pos)) VisitLineBlock(pos.X, pos.Y, entries, line);
+				if(IsInRange(pos)) VisitLineBlock(pos.X, pos.Y, entries, line, linesonly);
 				GridLineStepper stepper = new GridLineStepper(pos, end, v1, v2, blocksize, line != null);
 				while(stepper.MoveNext(ref pos))
 				{
-					if(IsInRange(pos)) VisitLineBlock(pos.X, pos.Y, entries, line);
+					if(IsInRange(pos)) VisitLineBlock(pos.X, pos.Y, entries, line, linesonly);
 				}
 			}
 		}
 
-		private void VisitLineBlock(int x, int y, List<BE> entries, Linedef line)
+		private void VisitLineBlock(int x, int y, List<BE> entries, Linedef line, bool linesonly)
 		{
-			BE block = blockmap[x, y];
-			if(entries != null) entries.Add(block);
-			else block.Lines.Add(line);
+			if(entries != null) AddQueryBlock(x, y, entries, linesonly);
+			else GetOrCreateBlock(x, y).Lines.Add(line);
+		}
+
+		private void AddQueryBlock(int x, int y, List<BE> entries, bool linesonly)
+		{
+			if(linesonly)
+			{
+				BE block = blockmap[x, y];
+				if(block != null && block.HasLines) entries.Add(block);
+			}
+			else entries.Add(GetOrCreateBlock(x, y));
 		}
 
 		// This puts a thing in the blockmap
@@ -282,7 +320,7 @@ namespace CodeImp.DoomBuilder.Map
 		public virtual void AddThing(Thing t)
 		{
 			Point p = GetBlockCoordinates(t.Position);
-			if(IsInRange(p)) blockmap[p.X, p.Y].Things.Add(t);
+			if(IsInRange(p)) GetOrCreateBlock(p.X, p.Y).Things.Add(t);
 		}
 
 		// This puts a secotr in the blockmap
@@ -303,7 +341,7 @@ namespace CodeImp.DoomBuilder.Map
 			{
 				for(int y = p1.Y; y <= p2.Y; y++)
 				{
-					blockmap[x, y].Sectors.Add(s);
+					GetOrCreateBlock(x, y).Sectors.Add(s);
 				}
 			}
 		}
@@ -317,7 +355,7 @@ namespace CodeImp.DoomBuilder.Map
 		// This puts a single linedef in all blocks it crosses
 		public virtual void AddLinedef(Linedef line)
 		{
-			WalkLineBlocks(line.Start.Position, line.End.Position, null, line);
+			WalkLineBlocks(line.Start.Position, line.End.Position, null, line, false);
 		}
 		
 		#endregion

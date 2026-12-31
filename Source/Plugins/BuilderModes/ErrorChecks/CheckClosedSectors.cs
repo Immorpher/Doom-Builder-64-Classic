@@ -89,81 +89,51 @@ namespace CodeImp.DoomBuilder.BuilderModes
             // the line between the two vertices has no side referencing the current sector,
             // then this falsely good vertex is added to the holes, too
 
-			// Go for all the sectors
-			foreach(Sector s in General.Map.Map.Sectors)
+			MapSet map = General.Map.Map;
+            EnhancedSurfaceEditor.OpenWallControlCheck openControls =
+                new EnhancedSurfaceEditor.OpenWallControlCheck(map);
+
+            // The lookup is local to this checker thread and map analysis run.
+			foreach(Sector s in map.Sectors)
 			{
-                List<Vertex> foundholes = new List<Vertex>();
                 Dictionary<Vertex, int> vertices = new Dictionary<Vertex, int>();
 
-                // look at each side that belongs to the current sector
-                foreach (Sidedef sd in s.Sidedefs)
+                // Keep the original start/end insertion order, regardless
+                // of which side of the line belongs to this sector.
+                foreach(Sidedef sd in s.Sidedefs)
                 {
-                    // Add the lines starting vertex to the Dictionary if it's not yet present
-                    if (!vertices.ContainsKey(sd.Line.Start))
-                    {
-                        vertices.Add(sd.Line.Start, 0);
-                    }
+                    MarkVertex(vertices, sd.Line.Start, sd.IsFront ? 1 : 2);
+                    MarkVertex(vertices, sd.Line.End, sd.IsFront ? 2 : 1);
+                }
 
-                    // Add the lines ending vertex to the Dictionary if it's not yet present
-                    if (!vertices.ContainsKey(sd.Line.End))
+                // Closed sectors need no hole collections. For open sectors
+                // keep the original reporting order but deduplicate in O(1).
+                List<Vertex> foundholes = null;
+                HashSet<Vertex> seen = null;
+                foreach(KeyValuePair<Vertex, int> kvp in vertices)
+                {
+                    if(kvp.Value == 3) continue;
+                    if(foundholes == null)
                     {
-                        vertices.Add(sd.Line.End, 0);
+                        foundholes = new List<Vertex>();
+                        seen = new HashSet<Vertex>();
                     }
+                    if(seen.Add(kvp.Key)) foundholes.Add(kvp.Key);
 
-                    // enable the 1 bit of the start vertex and the 2 bit of the end vertex of the side
-                    // This is from the sides point of view, where the side is always the "right" of line,
-                    // so start and end are flipped depending if the current side is the front of the
-                    // line or not
-                    if(sd.IsFront == true) {
-                        vertices[sd.Line.Start] |= 1;
-                        vertices[sd.Line.End] |= 2;
-                    }
-                    else
+                    // A good-looking opposite vertex may still be part of
+                    // a hole if the connecting line has no side in this sector.
+                    foreach(Linedef cl in kvp.Key.Linedefs)
                     {
-                        vertices[sd.Line.End] |= 1;
-                        vertices[sd.Line.Start] |= 2;
+                        if((cl.Front != null && cl.Front.Sector == s) ||
+                            (cl.Back != null && cl.Back.Sector == s)) continue;
+                        AddOppositeHole(vertices, foundholes, seen, cl.Start);
+                        AddOppositeHole(vertices, foundholes, seen, cl.End);
                     }
                 }
 
-                // look at all the vertices
-                foreach (KeyValuePair<Vertex, int> kvp in vertices)
-                {
-                    // only look at bad vertices
-                    if (kvp.Value != 3)
-                    {
-                        // add the current vertex to the holes list
-                        if (!foundholes.Contains(kvp.Key))
-                        {
-                            foundholes.Add(kvp.Key);
-                        }
-
-                        // this checks if any vertices slipped past the first test
-                        // look at all lines that share the current vertex
-                        foreach (Linedef cl in kvp.Key.Linedefs)
-                        {
-                            // the line does not has its front or back side referencing the current sector
-                            if (!((cl.Front != null && cl.Front.Sector == s) || (cl.Back != null && cl.Back.Sector == s)))
-                            {
-                                // if the opposite vertex of our current vertex is marked good something must be wrong,
-                                // since the above check tells us that the line bewtween the vertices has no side referencing
-                                // the current sector. So add the falsely marked vertex to the holes list
-                                if (vertices.ContainsKey(cl.Start) && vertices[cl.Start] == 3 && !foundholes.Contains(cl.Start))
-                                {
-                                    foundholes.Add(cl.Start);
-                                }
-
-                                if (vertices.ContainsKey(cl.End) && vertices[cl.End] == 3 && !foundholes.Contains(cl.End))
-                                {
-                                    foundholes.Add(cl.End);
-                                }
-                            }
-                        }
-                    }
-                }
-
-				// Add report when holes have been found
-				if(foundholes.Count > 0 && !EnhancedSurfaceEditor.IsOpenWallControl(s))
-					SubmitResult(new ResultSectorUnclosed(s, foundholes));
+                // Intentional open wall controls are not geometry errors.
+                if(foundholes != null && !openControls.Contains(s))
+                    SubmitResult(new ResultSectorUnclosed(s, foundholes));
 
 				// Handle thread interruption
 				try { Thread.Sleep(0); }
@@ -178,6 +148,21 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			}
 		}
 		
+        private static void MarkVertex(Dictionary<Vertex, int> vertices, Vertex vertex, int flags)
+        {
+            int value;
+            vertices.TryGetValue(vertex, out value);
+            vertices[vertex] = value | flags;
+        }
+
+        private static void AddOppositeHole(Dictionary<Vertex, int> vertices,
+            List<Vertex> holes, HashSet<Vertex> seen, Vertex vertex)
+        {
+            int value;
+            if(vertices.TryGetValue(vertex, out value) && value == 3 && seen.Add(vertex))
+                holes.Add(vertex);
+        }
+
 		#endregion
 	}
 }

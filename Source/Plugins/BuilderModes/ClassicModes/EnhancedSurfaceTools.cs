@@ -674,18 +674,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 
         private void Manage()
         {
-            List<EnhancedLink> links = new List<EnhancedLink>();
-            HashSet<string> seen = new HashSet<string>();
-            if(sectors)
-            {
-                foreach(Sector sector in General.Map.Map.GetSelectedSectors(true))
-                    AddLinks(links, seen, sector);
-            }
-            else
-            {
-                foreach(Linedef line in General.Map.Map.GetSelectedLinedefs(true))
-                    AddLinks(links, seen, line);
-            }
+            List<EnhancedLink> links = sectors ?
+                EnhancedSurfaceEditor.GetSelectionLinks(General.Map.Map.GetSelectedSectors(true)) :
+                EnhancedSurfaceEditor.GetSelectionLinks(General.Map.Map.GetSelectedLinedefs(true));
             using(Form form = Dialog("Surface Links"))
             {
                 FlowLayoutPanel content = Content(form);
@@ -706,10 +697,5 @@ namespace CodeImp.DoomBuilder.BuilderModes
             }
         }
 
-        private static void AddLinks(List<EnhancedLink> links, HashSet<string> seen, MapElement element)
-        {
-            foreach(EnhancedLink link in EnhancedSurfaceEditor.GetLinks(element))
-                if(seen.Add(link.ToString())) links.Add(link);
-        }
     }
 }

@@ -785,8 +785,10 @@ namespace CodeImp.DoomBuilder.BuilderModes
                     if(EnhancedSurfaceEditor.Active && l.EnhancedNoBsp && l.EnhancedNoBlockmap)
                     {
                         Sector control = l.Front == null ? null : l.Front.Sector;
-                        if(EnhancedSurfaceEditor.IsOpenWallControl(control) ||
-                            (l.Back != null && EnhancedSurfaceEditor.IsOpenWallControl(control = l.Back.Sector)))
+                        EnhancedSurfaceEditor.OpenWallControlCheck openControls =
+                            new EnhancedSurfaceEditor.OpenWallControlCheck(l.Map);
+                        if(openControls.Contains(control) ||
+                            (l.Back != null && openControls.Contains(control = l.Back.Sector)))
                         {
                             float range = BuilderPlug.Me.HighlightRange / renderer.Scale;
                             Sector target = l.DistanceToSq(mousemappos, true) <= range * range ? control : null;

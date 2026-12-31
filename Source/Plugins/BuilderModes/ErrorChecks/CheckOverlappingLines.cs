@@ -108,7 +108,7 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		{
 			List<Linedef> matches = new List<Linedef>();
 			// And go for all the linedefs that could overlap
-			List<BlockEntry> blocks = blockmap.GetLineBlocks(l.Start.Position, l.End.Position);
+			List<BlockEntry> blocks = blockmap.GetLineBlocksWithLines(l.Start.Position, l.End.Position);
 			HashSet<Linedef> doneblocklines = new HashSet<Linedef>();
 			foreach(BlockEntry b in blocks)
 			{

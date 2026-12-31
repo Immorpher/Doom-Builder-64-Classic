@@ -45,20 +45,22 @@ namespace CodeImp.DoomBuilder.Map
         // enumerating the geometry collections. Their active Count and
         // indexed MapSet getters remain valid. Resolve both passes before
         // making any further geometry changes, without unlocking the map.
-        private static List<EnhancedLink> Resolve<T>(int count, Func<int, T> getElement) where T : MapElement
+        private static List<EnhancedLink> Resolve<T>(int count, Func<int, T> getElement,
+            HashSet<string> donorFilter = null) where T : MapElement
         {
             Dictionary<string, T> donors = new Dictionary<string, T>();
             List<EnhancedLink> result = new List<EnhancedLink>();
             for(int i = 0; i < count; i++)
             {
                 T element = getElement(i);
-                if(element != null && !element.IsDisposed && element.EnhancedIdentity.Length != 0)
+                if(element != null && !element.IsDisposed && element.EnhancedIdentity.Length != 0 &&
+                    (donorFilter == null || donorFilter.Contains(element.EnhancedIdentity)))
                     donors[element.EnhancedIdentity] = element;
             }
             for(int i = 0; i < count; i++)
             {
                 T element = getElement(i);
-                if(element != null && !element.IsDisposed)
+                if(element != null && !element.IsDisposed && element.HasEnhancedReferences)
                     foreach(EnhancedReference reference in element.EnhancedReferences)
                     {
                         T donor;
@@ -74,9 +76,9 @@ namespace CodeImp.DoomBuilder.Map
             return Resolve<Sector>(map.Sectors.Count, map.GetSectorByIndex);
         }
 
-        private static List<EnhancedLink> ResolveLinedefs(MapSet map)
+        private static List<EnhancedLink> ResolveLinedefs(MapSet map, HashSet<string> donorFilter = null)
         {
-            return Resolve<Linedef>(map.Linedefs.Count, map.GetLinedefByIndex);
+            return Resolve<Linedef>(map.Linedefs.Count, map.GetLinedefByIndex, donorFilter);
         }
 
         // A renderer or other bulk consumer should resolve the map once, not
@@ -90,16 +92,103 @@ namespace CodeImp.DoomBuilder.Map
             return result;
         }
 
+        private static bool CanHaveLinks(MapElement element)
+        {
+            return element != null && !element.IsDisposed &&
+                (element.HasEnhancedReferences || element.EnhancedIdentity.Length != 0);
+        }
+
         public static List<EnhancedLink> GetLinks(MapElement element)
         {
             List<EnhancedLink> result = new List<EnhancedLink>();
-            if(!Active || element == null || element.IsDisposed) return result;
+            if(!Active || !CanHaveLinks(element)) return result;
             List<EnhancedLink> links = element is Sector ? ResolveSectors(General.Map.Map) :
                 ResolveLinedefs(General.Map.Map);
             foreach(EnhancedLink link in links)
                 if(link.Receptor == element || link.Donor == element) result.Add(link);
             return result;
         }
+
+        // An operation-local index preserves the original resolution order.
+        // Never retain it across a geometry change, undo, or modal dialog.
+        private sealed class LinkIndex
+        {
+            public readonly List<EnhancedLink> All;
+            private readonly Dictionary<MapElement, List<EnhancedLink>> byElement =
+                new Dictionary<MapElement, List<EnhancedLink>>();
+            private static readonly EnhancedLink[] Empty = new EnhancedLink[0];
+
+            public LinkIndex(List<EnhancedLink> links)
+            {
+                All = links;
+                foreach(EnhancedLink link in links)
+                {
+                    Add(link.Receptor, link);
+                    if(link.Donor != link.Receptor) Add(link.Donor, link);
+                }
+            }
+
+            private void Add(MapElement element, EnhancedLink link)
+            {
+                List<EnhancedLink> list;
+                if(!byElement.TryGetValue(element, out list))
+                {
+                    list = new List<EnhancedLink>();
+                    byElement.Add(element, list);
+                }
+                list.Add(link);
+            }
+
+            public IEnumerable<EnhancedLink> Get(MapElement element)
+            {
+                List<EnhancedLink> list;
+                return element != null && byElement.TryGetValue(element, out list) ?
+                    (IEnumerable<EnhancedLink>)list : Empty;
+            }
+
+            public bool IsDonor(MapElement element)
+            {
+                foreach(EnhancedLink link in Get(element))
+                    if(link.Donor == element) return true;
+                return false;
+            }
+        }
+
+        private sealed class SurfaceLookup
+        {
+            private LinkIndex sectors, walls;
+            public LinkIndex Sectors
+            {
+                get { return sectors ?? (sectors = new LinkIndex(ResolveSectors(General.Map.Map))); }
+            }
+            public LinkIndex Walls
+            {
+                get { return walls ?? (walls = new LinkIndex(ResolveLinedefs(General.Map.Map))); }
+            }
+
+            public IEnumerable<EnhancedLink> Get(MapElement element)
+            {
+                return element is Sector ? Sectors.Get(element) : Walls.Get(element);
+            }
+        }
+
+        // Keep the Surface Links dialog's selection order and original
+        // duplicate-display suppression without resolving the map per item.
+        public static List<EnhancedLink> GetSelectionLinks<T>(IEnumerable<T> selection) where T : MapElement
+        {
+            List<EnhancedLink> result = new List<EnhancedLink>();
+            if(!Active) return result;
+            SurfaceLookup lookup = new SurfaceLookup();
+            HashSet<string> seen = new HashSet<string>();
+            foreach(T element in selection)
+            {
+                if(!CanHaveLinks(element)) continue;
+                foreach(EnhancedLink link in lookup.Get(element))
+                    if(seen.Add(link.ToString())) result.Add(link);
+            }
+            return result;
+        }
+
         // Called by Linedef.Split, not a specific editing mode. The two
         // physical child lines have their original direction and sidedefs.
         // Split dedicated donor controls with the same relative parameter,
@@ -109,7 +198,18 @@ namespace CodeImp.DoomBuilder.Map
             if(!Active || first.Map != General.Map.Map || !first.HasEnhancedReferences)
                 return true;
 
-            List<EnhancedLink> links = ResolveLinedefs(first.Map);
+            // Only donors used by this receptor's wall links can affect
+            // the split. Resolve all their users before changing geometry.
+            HashSet<string> donorFilter = new HashSet<string>();
+            foreach(EnhancedReference reference in first.EnhancedReferences)
+                if(reference.Kind == EnhancedKind.Wall) donorFilter.Add(reference.Donor);
+            if(donorFilter.Count == 0) return true;
+
+            List<EnhancedLink> links = ResolveLinedefs(first.Map, donorFilter);
+            HashSet<MapElement> sharedDonors = new HashSet<MapElement>();
+            foreach(EnhancedLink link in links)
+                if(link.Receptor != first) sharedDonors.Add(link.Donor);
+
             Vector2D axis = second.End.Position - first.Start.Position;
             Vector2D displacement = first.End.Position - first.Start.Position;
             double lengthSquared = (double)axis.x * axis.x + (double)axis.y * axis.y;
@@ -123,9 +223,7 @@ namespace CodeImp.DoomBuilder.Map
             {
                 if(link.Receptor != first || link.Kind != EnhancedKind.Wall) continue;
                 Linedef donor = (Linedef)link.Donor;
-                bool shared = donor.HasEnhancedReferences;
-                foreach(EnhancedLink other in links)
-                    if(other.Donor == donor && other.Receptor != first) { shared = true; break; }
+                bool shared = donor.HasEnhancedReferences || sharedDonors.Contains(donor);
 
                 MapSet map = first.Map;
                 IMapSetIO io = General.Map.FormatInterface;
@@ -209,14 +307,13 @@ namespace CodeImp.DoomBuilder.Map
         // geometry. Existing relationships (including other surface kinds)
         // are left intact. Duplicate links are a no-op, including for undo.
         private static int LinkExisting<T>(ICollection<T> receptors, MapElement donor, EnhancedKind kind,
-            List<EnhancedLink> links) where T : MapElement
+            LinkIndex links) where T : MapElement
         {
-            Require(donor != null && !donor.IsDisposed &&
-                links.Exists(delegate(EnhancedLink link) { return link.Donor == donor && link.Kind == kind; }),
-                "The selected donor is no longer linked to a surface of this kind.");
             HashSet<MapElement> linked = new HashSet<MapElement>();
-            foreach(EnhancedLink link in links)
-                if(link.Donor == donor && link.Kind == kind) linked.Add(link.Receptor);
+            if(donor != null && !donor.IsDisposed)
+                foreach(EnhancedLink link in links.Get(donor))
+                    if(link.Donor == donor && link.Kind == kind) linked.Add(link.Receptor);
+            Require(linked.Count > 0, "The selected donor is no longer linked to a surface of this kind.");
             List<T> add = new List<T>();
             foreach(T receptor in receptors)
             {
@@ -236,17 +333,19 @@ namespace CodeImp.DoomBuilder.Map
             Require(kind == EnhancedKind.Floor || kind == EnhancedKind.Ceiling || kind == EnhancedKind.Volume,
                 "Select an existing sector surface.");
             int low, high;
-            SectorHeightRange(sectors, kind == EnhancedKind.Volume, out low, out high);
+            SurfaceLookup lookup = new SurfaceLookup();
+            SectorHeightRange(sectors, kind == EnhancedKind.Volume, lookup, out low, out high);
             // A volume shares caps only here. Explicit wall links remain
             // independent, because their orientation is mapper-controlled.
-            return LinkExisting(sectors, donor, kind, ResolveSectors(General.Map.Map));
+            return LinkExisting(sectors, donor, kind, lookup.Sectors);
         }
 
         public static int LinkExistingWallSurface(ICollection<Linedef> lines, Linedef donor)
         {
             int low, high;
-            WallHeightRange(lines, out low, out high);
-            return LinkExisting(lines, donor, EnhancedKind.Wall, ResolveLinedefs(General.Map.Map));
+            SurfaceLookup lookup = new SurfaceLookup();
+            WallHeightRange(lines, lookup, out low, out high);
+            return LinkExisting(lines, donor, EnhancedKind.Wall, lookup.Walls);
         }
 
         public static void RemoveLinks(ICollection<EnhancedLink> links)
@@ -259,8 +358,8 @@ namespace CodeImp.DoomBuilder.Map
             List<EnhancedLink> remove = new List<EnhancedLink>(links);
             HashSet<EnhancedReference> removing = new HashSet<EnhancedReference>();
             foreach(EnhancedLink link in links) removing.Add(link.Reference);
-            List<EnhancedLink> sectorLinks = ResolveSectors(General.Map.Map);
-            List<EnhancedLink> wallLinks = ResolveLinedefs(General.Map.Map);
+            SurfaceLookup lookup = new SurfaceLookup();
+            List<EnhancedLink> volumes = new List<EnhancedLink>();
             foreach(EnhancedLink link in links)
             {
                 if(link.Kind != EnhancedKind.Volume) continue;
@@ -268,17 +367,23 @@ namespace CodeImp.DoomBuilder.Map
                 foreach(Sidedef side in receptor.Sidedefs)
                 {
                     Sector adjacent = side.Other == null ? null : side.Other.Sector;
+                    volumes.Clear();
+                    AddReceptorVolumes(volumes, lookup.Sectors, receptor);
+                    if(adjacent != receptor) AddReceptorVolumes(volumes, lookup.Sectors, adjacent);
+
+                    // A shared internal edge has no wall donation.
+                    // Unlinking one receptor may expose an open side; that
+                    // is a valid mapper choice, not malformed WAD data.
                     bool internalEdge = false;
-                    foreach(EnhancedLink other in sectorLinks)
-                    {
-                        if(other.Kind != EnhancedKind.Volume || other.Receptor != adjacent || other.Donor != cap) continue;
-                        // A shared internal edge has no wall donation.
-                        // Unlinking one receptor may expose an open side; that
-                        // is a valid mapper choice, not malformed WAD data.
-                        internalEdge = true;
-                    }
+                    foreach(EnhancedLink other in volumes)
+                        if(other.Receptor == adjacent && other.Donor == cap)
+                        { internalEdge = true; break; }
                     if(internalEdge) continue;
-                    foreach(EnhancedLink wall in wallLinks)
+
+                    // The index preserves the original wall link order for
+                    // this edge. Volume checks need only its two receptors.
+                    IEnumerable<EnhancedLink> walls = lookup.Walls.Get(side.Line);
+                    foreach(EnhancedLink wall in walls)
                     {
                         if(wall.Receptor != side.Line || removing.Contains(wall.Reference)) continue;
                         Linedef donor = (Linedef)wall.Donor;
@@ -291,13 +396,11 @@ namespace CodeImp.DoomBuilder.Map
                             // this wall nor the cap has a direct association
                             // on the same boundary.
                             bool identified = false;
-                            foreach(EnhancedLink other in sectorLinks)
-                                if(other.Kind == EnhancedKind.Volume &&
-                                    (other.Receptor == receptor || other.Receptor == adjacent) &&
-                                    OwnsVolumeWall(donor, (Sector)other.Donor))
+                            foreach(EnhancedLink other in volumes)
+                                if(OwnsVolumeWall(donor, (Sector)other.Donor))
                                 { identified = true; break; }
                             if(!identified)
-                                foreach(EnhancedLink other in wallLinks)
+                                foreach(EnhancedLink other in walls)
                                     if(other.Receptor == side.Line && OwnsVolumeWall((Linedef)other.Donor, cap))
                                     { identified = true; break; }
                             if(identified) continue;
@@ -305,10 +408,9 @@ namespace CodeImp.DoomBuilder.Map
                         // Do not unlink a wall still used by another volume
                         // on either side of this physical boundary.
                         bool inUse = false;
-                        foreach(EnhancedLink other in sectorLinks)
+                        foreach(EnhancedLink other in volumes)
                         {
-                            if(other.Kind != EnhancedKind.Volume || removing.Contains(other.Reference) ||
-                                (other.Receptor != receptor && other.Receptor != adjacent)) continue;
+                            if(removing.Contains(other.Reference)) continue;
                             Sector otherCap = (Sector)other.Donor;
                             if(OwnsVolumeWall(donor, otherCap) || (!direct &&
                                 (MatchesVolume(donor.Front, otherCap) || MatchesVolume(donor.Back, otherCap))))
@@ -322,6 +424,12 @@ namespace CodeImp.DoomBuilder.Map
             foreach(EnhancedLink link in remove)
                 if(!link.Receptor.IsDisposed) link.Receptor.RemoveEnhancedReference(link.Reference);
             General.Map.IsChanged = true;
+        }
+
+        private static void AddReceptorVolumes(List<EnhancedLink> volumes, LinkIndex sectors, Sector receptor)
+        {
+            foreach(EnhancedLink link in sectors.Get(receptor))
+                if(link.Receptor == receptor && link.Kind == EnhancedKind.Volume) volumes.Add(link);
         }
 
         private static bool OwnsVolumeWall(Linedef donor, Sector cap)
@@ -345,22 +453,18 @@ namespace CodeImp.DoomBuilder.Map
             return string.IsNullOrEmpty(name) || name == "-" || name == "?" ||
                 string.Equals(name, "BLANK", StringComparison.OrdinalIgnoreCase);
         }
-        private static bool IsSurfaceDonor(MapElement element)
+        private static HashSet<Sector> WallControlSectors(List<EnhancedLink> walls)
         {
-            foreach(EnhancedLink link in GetLinks(element))
-                if(link.Donor == element) return true;
-            return false;
-        }
-        private static bool IsWallControl(Sector sector, List<EnhancedLink> walls)
-        {
+            HashSet<Sector> result = new HashSet<Sector>();
             foreach(EnhancedLink link in walls)
             {
                 Linedef line = (Linedef)link.Donor;
-                if((line.Front != null && line.Front.Sector == sector) ||
-                   (line.Back != null && line.Back.Sector == sector)) return true;
+                if(line.Front != null) result.Add(line.Front.Sector);
+                if(line.Back != null) result.Add(line.Back.Sector);
             }
-            return false;
+            return result;
         }
+
         private static List<HashSet<Sector>> Components(HashSet<Sector> selection)
         {
             HashSet<Sector> pending = new HashSet<Sector>(selection);
@@ -401,14 +505,14 @@ namespace CodeImp.DoomBuilder.Map
                 high = Math.Max(high, sector.CeilHeight);
             }
         }
-        private static HashSet<Sector> CheckSelection(ICollection<Sector> sectors)
+        private static HashSet<Sector> CheckSelection(ICollection<Sector> sectors, SurfaceLookup lookup)
         {
             Require(Active && sectors.Count > 0, "Select at least one receptor sector in Doom 64 Enhanced mode.");
             HashSet<Sector> selected = new HashSet<Sector>(sectors);
-            List<EnhancedLink> walls = ResolveLinedefs(General.Map.Map);
+            HashSet<Sector> controls = WallControlSectors(lookup.Walls.All);
             foreach(Sector sector in selected)
-                Require(!sector.IsDisposed && sector.Sidedefs.Count > 0 && !IsSurfaceDonor(sector) &&
-                    !IsWallControl(sector, walls), "Select physical receptor sectors, not Surface Sectors or wall controls.");
+                Require(!sector.IsDisposed && sector.Sidedefs.Count > 0 && !lookup.Sectors.IsDonor(sector) &&
+                    !controls.Contains(sector), "Select physical receptor sectors, not Surface Sectors or wall controls.");
             return selected;
         }
 
@@ -417,7 +521,13 @@ namespace CodeImp.DoomBuilder.Map
         // representable height, including coincident or inverted caps.
         public static void SectorHeightRange(ICollection<Sector> sectors, bool volume, out int low, out int high)
         {
-            HashSet<Sector> selected = CheckSelection(sectors);
+            SectorHeightRange(sectors, volume, new SurfaceLookup(), out low, out high);
+        }
+
+        private static void SectorHeightRange(ICollection<Sector> sectors, bool volume, SurfaceLookup lookup,
+            out int low, out int high)
+        {
+            HashSet<Sector> selected = CheckSelection(sectors, lookup);
             low = short.MinValue; high = short.MaxValue;
             int min = short.MaxValue, max = short.MinValue;
             foreach(Sector sector in selected)
@@ -687,41 +797,80 @@ namespace CodeImp.DoomBuilder.Map
             return result;
         }
 
-        // An open sector is intentional only if it consists exclusively of
-        // live wall donors omitted from both BSP and BLOCKMAP, with no cap
-        // relationship. Do not suppress diagnostics for arbitrary open rooms
-        // or No BSP collision guides.
+        // A lookup belongs to one read-only operation (for example a map
+        // analysis run). Build each set lazily and never retain it after edits.
+        public sealed class OpenWallControlCheck
+        {
+            private readonly MapSet map;
+            private HashSet<Linedef> wallDonors;
+            private HashSet<Sector> linkedSectors;
+
+            public OpenWallControlCheck(MapSet map)
+            {
+                this.map = map;
+            }
+
+            // An open sector is intentional only if it consists exclusively
+            // of live wall donors omitted from both BSP and BLOCKMAP.
+            // Keep the existing cap-identity check as well.
+            public bool Contains(Sector sector)
+            {
+                if(!Active || sector == null || sector.IsDisposed || sector.Map != map ||
+                    sector.Sidedefs.Count == 0) return false;
+
+                HashSet<Linedef> lines = new HashSet<Linedef>();
+                Dictionary<Vertex, int> degrees = new Dictionary<Vertex, int>();
+                foreach(Sidedef side in sector.Sidedefs)
+                {
+                    Linedef line = side.Line;
+                    if(!line.EnhancedNoBsp || !line.EnhancedNoBlockmap || line.EnhancedIdentity.Length == 0 ||
+                        line.Start == line.End) return false;
+                    if(!lines.Add(line)) continue;
+                    AddDegree(degrees, line.Start);
+                    AddDegree(degrees, line.End);
+                }
+                bool open = false;
+                foreach(int degree in degrees.Values) if(degree != 2) { open = true; break; }
+                if(!open) return false;
+
+                if(wallDonors == null)
+                {
+                    wallDonors = new HashSet<Linedef>();
+                    foreach(EnhancedLink link in ResolveLinedefs(map))
+                        if(link.Kind == EnhancedKind.Wall) wallDonors.Add((Linedef)link.Donor);
+                }
+                if(!wallDonors.IsSupersetOf(lines)) return false;
+
+                if(sector.EnhancedIdentity.Length != 0)
+                {
+                    if(linkedSectors == null)
+                    {
+                        linkedSectors = new HashSet<Sector>();
+                        foreach(EnhancedLink link in ResolveSectors(map))
+                        {
+                            linkedSectors.Add((Sector)link.Receptor);
+                            linkedSectors.Add((Sector)link.Donor);
+                        }
+                    }
+                    if(linkedSectors.Contains(sector)) return false;
+                }
+                return true;
+            }
+
+            private static void AddDegree(Dictionary<Vertex, int> degrees, Vertex vertex)
+            {
+                int degree;
+                degrees.TryGetValue(vertex, out degree);
+                degrees[vertex] = degree + 1;
+            }
+        }
+
+        // Retain the single-sector entry point for callers not doing a batch.
         public static bool IsOpenWallControl(Sector sector)
         {
-            if(!Active || sector == null || sector.IsDisposed || sector.Sidedefs.Count == 0) return false;
-            HashSet<Linedef> lines = new HashSet<Linedef>();
-            Dictionary<Vertex, int> degrees = new Dictionary<Vertex, int>();
-            foreach(Sidedef side in sector.Sidedefs)
-            {
-                Linedef line = side.Line;
-                if(!line.EnhancedNoBsp || !line.EnhancedNoBlockmap || line.EnhancedIdentity.Length == 0 ||
-                    line.Start == line.End) return false;
-                if(!lines.Add(line)) continue;
-                foreach(Vertex vertex in new Vertex[] { line.Start, line.End })
-                {
-                    int degree;
-                    degrees.TryGetValue(vertex, out degree);
-                    degrees[vertex] = degree + 1;
-                }
-            }
-            bool open = false;
-            foreach(int degree in degrees.Values) if(degree != 2) { open = true; break; }
-            if(!open) return false;
-            HashSet<Linedef> linked = new HashSet<Linedef>();
-            foreach(EnhancedLink link in ResolveLinedefs(sector.Map))
-                if(link.Kind == EnhancedKind.Wall && lines.Contains((Linedef)link.Donor))
-                    linked.Add((Linedef)link.Donor);
-            if(linked.Count != lines.Count) return false;
-            if(sector.EnhancedIdentity.Length != 0)
-                foreach(EnhancedLink link in ResolveSectors(sector.Map))
-                    if(link.Donor == sector || link.Receptor == sector) return false;
-            return true;
+            return sector != null && new OpenWallControlCheck(sector.Map).Contains(sector);
         }
+
         private static void Commit(string description, Action operation)
         {
             MapSet map = General.Map.Map;
@@ -769,9 +918,9 @@ namespace CodeImp.DoomBuilder.Map
             else low = high = min + best + (length - 1) / 2;
         }
 
-        private static void BlockWallLinks(bool[] occupied, int min, Linedef line)
+        private static void BlockWallLinks(bool[] occupied, int min, Linedef line, LinkIndex walls)
         {
-            foreach(EnhancedLink link in GetLinks(line))
+            foreach(EnhancedLink link in walls.Get(line))
                 if(link.Receptor == line)
                 {
                     Linedef donor = (Linedef)link.Donor;
@@ -785,10 +934,11 @@ namespace CodeImp.DoomBuilder.Map
         {
             bool volume = kind == EnhancedKind.Volume;
             int min, max, low, high;
-            SectorHeightRange(sectors, volume, out min, out max);
+            SurfaceLookup lookup = new SurfaceLookup();
+            SectorHeightRange(sectors, volume, lookup, out min, out max);
             bool[] occupied = new bool[max - min + 1];
             foreach(Sector sector in sectors)
-                foreach(EnhancedLink link in GetLinks(sector))
+                foreach(EnhancedLink link in lookup.Sectors.Get(sector))
                 {
                     if(link.Receptor != sector) continue;
                     Sector donor = (Sector)link.Donor;
@@ -808,9 +958,9 @@ namespace CodeImp.DoomBuilder.Map
             if(volume)
                 foreach(Sidedef side in Boundary(new HashSet<Sector>(sectors)))
                 {
-                    BlockWallLinks(occupied, min, side.Line);
+                    BlockWallLinks(occupied, min, side.Line, lookup.Walls);
                     if(side.Other == null) continue;
-                    foreach(EnhancedLink link in GetLinks(side.Other.Sector))
+                    foreach(EnhancedLink link in lookup.Sectors.Get(side.Other.Sector))
                         if(link.Receptor == side.Other.Sector && link.Kind == EnhancedKind.Volume)
                         {
                             Sector donor = (Sector)link.Donor;
@@ -818,19 +968,20 @@ namespace CodeImp.DoomBuilder.Map
                         }
                 }
             DefaultRange(occupied, min, volume, out low, out high);
-            return CreateSectorSurface(sectors, kind, low, high);
+            return CreateValidatedSectorSurface(sectors, kind, low, high);
         }
 
         public static Linedef CreateWallSurface(ICollection<Linedef> lines)
         {
             int min, max, low, high;
-            WallHeightRange(lines, out min, out max);
+            SurfaceLookup lookup = new SurfaceLookup();
+            WallHeightRange(lines, lookup, out min, out max);
             bool[] occupied = new bool[max - min + 1];
-            foreach(Linedef line in lines) BlockWallLinks(occupied, min, line);
+            foreach(Linedef line in lines) BlockWallLinks(occupied, min, line, lookup.Walls);
             bool paired = false;
             foreach(Linedef line in lines) if(line.Back != null) { paired = true; break; }
             DefaultRange(occupied, min, true, out low, out high);
-            return CreateWallSurface(lines, low, high, paired);
+            return CreateValidatedWallSurface(lines, low, high, paired);
         }
 
         public static Sector CreateSectorSurface(ICollection<Sector> sectors, EnhancedKind kind, int low, int high)
@@ -838,6 +989,14 @@ namespace CodeImp.DoomBuilder.Map
             Require(kind != EnhancedKind.Wall, "Use Linedefs Mode to create a wall surface.");
             bool volume = kind == EnhancedKind.Volume;
             int min, max; SectorHeightRange(sectors, volume, out min, out max);
+            return CreateValidatedSectorSurface(sectors, kind, low, high);
+        }
+
+        // Selection has already been validated; no map edits have occurred.
+        private static Sector CreateValidatedSectorSurface(ICollection<Sector> sectors, EnhancedKind kind, int low, int high)
+        {
+            Require(kind != EnhancedKind.Wall, "Use Linedefs Mode to create a wall surface.");
+            bool volume = kind == EnhancedKind.Volume;
             Require(RepresentableHeight(low) && (!volume || RepresentableHeight(high)),
                 "Choose surface heights within the signed 16-bit map format.");
             HashSet<Sector> selection = new HashSet<Sector>(sectors);
@@ -879,12 +1038,17 @@ namespace CodeImp.DoomBuilder.Map
 
         public static void WallHeightRange(ICollection<Linedef> lines, out int low, out int high)
         {
+            WallHeightRange(lines, new SurfaceLookup(), out low, out high);
+        }
+
+        private static void WallHeightRange(ICollection<Linedef> lines, SurfaceLookup lookup, out int low, out int high)
+        {
             Require(Active && lines.Count > 0, "Select at least one receptor linedef in Doom 64 Enhanced mode.");
             low = short.MinValue; high = short.MaxValue;
             int min = short.MaxValue, max = short.MinValue;
             foreach(Linedef line in lines)
             {
-                Require(!line.IsDisposed && line.Front != null && !IsSurfaceDonor(line),
+                Require(!line.IsDisposed && line.Front != null && !lookup.Walls.IsDonor(line),
                     "Select physical receptor linedefs, not Surface Linedefs.");
                 Require(line.IsFlagSet(General.Map.Config.DoubleSidedFlag) == (line.Back != null),
                     "The two-sided flag does not match the receptor's actual sidedefs.");
@@ -907,6 +1071,11 @@ namespace CodeImp.DoomBuilder.Map
         public static Linedef CreateWallSurface(ICollection<Linedef> lines, int low, int high, bool twoSided)
         {
             int min, max; WallHeightRange(lines, out min, out max);
+            return CreateValidatedWallSurface(lines, low, high, twoSided);
+        }
+
+        private static Linedef CreateValidatedWallSurface(ICollection<Linedef> lines, int low, int high, bool twoSided)
+        {
             Require(RepresentableHeight(low) && RepresentableHeight(high),
                 "Choose wall heights within the signed 16-bit map format.");
             Sector template = null;
