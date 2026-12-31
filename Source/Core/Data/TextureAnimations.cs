@@ -579,9 +579,8 @@ namespace CodeImp.DoomBuilder.Data
 				if(bitmap != null) bitmap.Dispose();
 				bitmap = null;
 
-				// The data of the texture (a texture can be in the lists of textures and of flats)
-				Stream lumpdata = General.Map.Data.GetFlatData(Name);
-				if(lumpdata == null) lumpdata = General.Map.Data.GetTextureData(Name);
+				// Doom 64 walls and flats share the same texture resource ranges.
+				Stream lumpdata = General.Map.Data.GetTextureData(Name);
 
 				if(lumpdata != null)
 				{

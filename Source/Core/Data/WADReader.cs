@@ -55,11 +55,8 @@ namespace CodeImp.DoomBuilder.Data
 		private bool is_iwad;
 		
 		// Lump ranges
-		private List<LumpRange> flatranges;
-		private List<LumpRange> patchranges;
 		private List<LumpRange> spriteranges;
 		private List<LumpRange> textureranges;
-		private List<LumpRange> colormapranges;
 		
 		#endregion
 
@@ -79,18 +76,12 @@ namespace CodeImp.DoomBuilder.Data
 			// Initialize
 			file = new WAD(location.location, true);
 			is_iwad = (file.Type == WAD.TYPE_IWAD);
-			patchranges = new List<LumpRange>();
 			spriteranges = new List<LumpRange>();
-			flatranges = new List<LumpRange>();
 			textureranges = new List<LumpRange>();
-			colormapranges = new List<LumpRange>();
 			
 			// Find ranges
-			FindRanges(patchranges, General.Map.Config.PatchRanges, "patches");
 			FindRanges(spriteranges, General.Map.Config.SpriteRanges, "sprites");
-			FindRanges(flatranges, General.Map.Config.FlatRanges, "flats");
 			FindRanges(textureranges, General.Map.Config.TextureRanges, "textures");
-			FindRanges(colormapranges, General.Map.Config.ColormapRanges, "colormaps");
 
 			// We have no destructor
 			GC.SuppressFinalize(this);
@@ -211,93 +202,6 @@ namespace CodeImp.DoomBuilder.Data
 
 		#endregion
 
-		#region ================== Colormaps
-
-		// This loads the textures
-		public override ICollection<ImageData> LoadColormaps()
-		{
-			List<ImageData> images = new List<ImageData>();
-			string rangestart, rangeend;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Read ranges from configuration
-			foreach(DictionaryEntry r in General.Map.Config.ColormapRanges)
-			{
-				// Read start and end
-				rangestart = General.Map.Config.ReadSetting("colormaps." + r.Key + ".start", "");
-				rangeend = General.Map.Config.ReadSetting("colormaps." + r.Key + ".end", "");
-				if((rangestart.Length > 0) && (rangeend.Length > 0))
-				{
-					// Load texture range
-					LoadColormapsRange(rangestart, rangeend, ref images);
-				}
-			}
-
-			// Add images to the container-specific texture set
-			foreach(ImageData img in images)
-				textureset.AddFlat(img);
-
-			// Return result
-			return images;
-		}
-
-		// This loads a range of colormaps
-		private void LoadColormapsRange(string startlump, string endlump, ref List<ImageData> images)
-		{
-			int startindex, endindex;
-			float defaultscale;
-			ColormapImage image;
-
-			// Determine default scale
-			defaultscale = General.Map.Config.DefaultTextureScale;
-
-			// Continue until no more start can be found
-			startindex = file.FindLumpIndex(startlump);
-			while(startindex > -1)
-			{
-				// Find end index
-				endindex = file.FindLumpIndex(endlump, startindex + 1);
-				if(endindex > -1)
-				{
-					// Go for all lumps between start and end exclusive
-					for(int i = startindex + 1; i < endindex; i++)
-					{
-						// Lump not zero-length?
-						if(file.Lumps[i].Length > 0)
-						{
-							// Make the image object
-							image = new ColormapImage(file.Lumps[i].Name);
-
-							// Add image to collection
-							images.Add(image);
-						}
-					}
-				}
-
-				// Find the next start
-				startindex = file.FindLumpIndex(startlump, startindex + 1);
-			}
-		}
-
-		// This finds and returns a colormap stream
-		public override Stream GetColormapData(string pname)
-		{
-			Lump lump;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Find the lump anywhere
-			lump = file.FindLump(pname);
-			if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
-
-			return null;
-		}
-
-		#endregion
-
 		#region ================== Textures
 
         // villsa
@@ -341,25 +245,18 @@ namespace CodeImp.DoomBuilder.Data
 		}
 
 		// This loads the textures
-		public override ICollection<ImageData> LoadTextures(PatchNames pnames)
+		public override ICollection<ImageData> LoadTextures()
 		{
 			List<ImageData> images = new List<ImageData>();
-			Lump lump;
 
 			// Error when suspended
 			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Load two sets of textures, if available
-			lump = file.FindLump("TEXTURE1");
-			if(lump != null) LoadTextureSet("TEXTURE1", lump.Stream, ref images, pnames);
-			lump = file.FindLump("TEXTURE2");
-			if(lump != null) LoadTextureSet("TEXTURE2", lump.Stream, ref images, pnames);
 
 			// Read ranges from configuration
 			foreach(LumpRange range in textureranges)
 			{
 				// Load texture range
-				LoadTexturesRange(range.start, range.end, ref images, pnames);
+				LoadTexturesRange(range.start, range.end, images);
 			}
 			
             // Resolve the texture hashes read from the map file to texture names. This must only happen
@@ -444,7 +341,7 @@ namespace CodeImp.DoomBuilder.Data
 		}
 		
 		// This loads a range of textures
-		private void LoadTexturesRange(int startindex, int endindex, ref List<ImageData> images, PatchNames pnames)
+		private void LoadTexturesRange(int startindex, int endindex, List<ImageData> images)
 		{
 			// Determine default scale
 			float defaultscale = General.Map.Config.DefaultTextureScale;
@@ -479,152 +376,6 @@ namespace CodeImp.DoomBuilder.Data
 			}
 		}
 
-		// This loads a set of textures
-		public static void LoadTextureSet(string sourcename, Stream texturedata, ref List<ImageData> images, PatchNames pnames)
-		{
-			BinaryReader reader = new BinaryReader(texturedata);
-			int flags, width, height, patches, px, py, pi;
-			uint numtextures;
-			byte scalebytex, scalebytey;
-			float scalex, scaley, defaultscale;
-			byte[] namebytes;
-			TextureImage image = null;
-			bool strifedata;
-
-			if(texturedata.Length == 0)
-				return;
-
-			// Determine default scale
-			defaultscale = General.Map.Config.DefaultTextureScale;
-			
-			// Get number of textures
-			texturedata.Seek(0, SeekOrigin.Begin);
-			numtextures = reader.ReadUInt32();
-			
-			// Skip offset bytes (we will read all textures sequentially)
-			texturedata.Seek(4 * numtextures, SeekOrigin.Current);
-
-			// Go for all textures defined in this lump
-			for(uint i = 0; i < numtextures; i++)
-			{
-				// Read texture properties
-				namebytes = reader.ReadBytes(8);
-				flags = reader.ReadUInt16();
-				scalebytex = reader.ReadByte();
-				scalebytey = reader.ReadByte();
-				width = reader.ReadInt16();
-				height = reader.ReadInt16();
-				patches = reader.ReadInt16();
-				
-				// Check for doom or strife data format
-				if(patches == 0)
-				{
-					// Ignore 2 bytes and then read number of patches
-					texturedata.Seek(2, SeekOrigin.Current);
-					patches = reader.ReadInt16();
-					strifedata = false;
-				}
-				else
-				{
-					// Texture data is in strife format
-					strifedata = true;
-				}
-
-				// Determine actual scales
-				if(scalebytex == 0) scalex = defaultscale; else scalex = 1f / ((float)scalebytex / 8f);
-				if(scalebytey == 0) scaley = defaultscale; else scaley = 1f / ((float)scalebytey / 8f);
-				
-				// Validate data
-				if((width > 0) && (height > 0) && (patches > 0) &&
-				   (scalex != 0) || (scaley != 0))
-				{
-					string texname = Lump.MakeNormalName(namebytes, WAD.ENCODING);
-					if(texname.Length > 0)
-					{
-						// Make the image object
-						image = new TextureImage(Lump.MakeNormalName(namebytes, WAD.ENCODING),
-												 width, height, scalex, scaley);
-					}
-					else
-					{
-						// Can't load image without name
-						General.ErrorLogger.Add(ErrorType.Error, "Can't load an unnamed texture from \"" + sourcename + "\". Please consider giving names to your resources.");
-					}
-					
-					// Go for all patches in texture
-					for(int p = 0; p < patches; p++)
-					{
-						// Read patch properties
-						px = reader.ReadInt16();
-						py = reader.ReadInt16();
-						pi = reader.ReadUInt16();
-						if(!strifedata) texturedata.Seek(4, SeekOrigin.Current);
-						
-						// Validate data
-						if((pi >= 0) && (pi < pnames.Length))
-						{
-							if(pnames[pi].Length > 0)
-							{
-								// Create patch on image
-								if(image != null) image.AddPatch(new TexturePatch(pnames[pi], px, py));
-							}
-							else
-							{
-								// Can't load image without name
-								General.ErrorLogger.Add(ErrorType.Error, "Can't use an unnamed patch referenced in \"" + sourcename + "\". Please consider giving names to your resources.");
-							}
-						}
-					}
-					
-					// Add image to collection
-					images.Add(image);
-				}
-				else
-				{
-					// Skip patches data
-					texturedata.Seek(6 * patches, SeekOrigin.Current);
-					if(!strifedata) texturedata.Seek(4 * patches, SeekOrigin.Current);
-				}
-			}
-		}
-
-		// This returns the patch names from the PNAMES lump
-		public override PatchNames LoadPatchNames()
-		{
-			Lump lump;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Look for a lump named PNAMES
-			lump = file.FindLump("PNAMES");
-			if(lump != null)
-			{
-				// Read the PNAMES from stream
-				return new PatchNames(lump.Stream);
-			}
-			else
-			{
-				// No palette
-				return null;
-			}
-		}
-
-		// This finds and returns a patch stream
-		public override Stream GetPatchData(string pname)
-		{
-			Lump lump;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Find the lump anywhere
-			lump = file.FindLump(pname);
-			if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
-			
-			return null;
-		}
-
 		// This finds and returns a texture stream
 		public override Stream GetTextureData(string pname)
 		{
@@ -645,109 +396,7 @@ namespace CodeImp.DoomBuilder.Data
 
         #endregion
 
-        #region ================== Flats
-
-        // This loads the textures
-        public override ICollection<ImageData> LoadFlats()
-        {
-            List<ImageData> images = new List<ImageData>();
-            string rangestart, rangeend;
-
-            // Error when suspended
-            if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Read ranges from configuration
-			foreach(DictionaryEntry r in General.Map.Config.FlatRanges)
-			{
-				// Read start and end
-				rangestart = General.Map.Config.ReadSetting("flats." + r.Key + ".start", "");
-				rangeend = General.Map.Config.ReadSetting("flats." + r.Key + ".end", "");
-				if((rangestart.Length > 0) && (rangeend.Length > 0))
-				{
-					// Load texture range
-					LoadFlatsRange(rangestart, rangeend, ref images);
-				}
-			}
-
-            // Add images to the container-specific texture set
-            foreach(ImageData img in images)
-				textureset.AddFlat(img);
-
-			// Return result
-			return images;
-		}
-
-		// This loads a range of flats
-		private void LoadFlatsRange(string startlump, string endlump, ref List<ImageData> images)
-		{
-			int startindex, endindex;
-			float defaultscale;
-			FlatImage image;
-
-			// Determine default scale
-			defaultscale = General.Map.Config.DefaultTextureScale;
-
-			// Continue until no more start can be found
-			startindex = file.FindLumpIndex(startlump);
-			while(startindex > -1)
-			{
-				// Find end index
-				endindex = file.FindLumpIndex(endlump, startindex + 1);
-				if(endindex > -1)
-				{
-					// Go for all lumps between start and end exclusive
-					for(int i = startindex + 1; i < endindex; i++)
-					{
-						// Lump not zero-length?
-						if(file.Lumps[i].Length > 0)
-						{
-							// Make the image object
-							image = new FlatImage(file.Lumps[i].Name);
-
-							// Add image to collection
-							images.Add(image);
-						}
-					}
-				}
-				
-				// Find the next start
-				startindex = file.FindLumpIndex(startlump, startindex + 1);
-			}
-		}
-
-        // This finds and returns a patch stream
-        public override Stream GetFlatData(string pname)
-		{
-			Lump lump;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Find the lump in ranges
-			foreach(LumpRange range in flatranges)
-			{
-				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
-			}
-			
-			return null;
-		}
-		
-		#endregion
-
 		#region ================== Sprite
-
-		// This loads the textures
-		public override ICollection<ImageData> LoadSprites()
-		{
-			List<ImageData> images = new List<ImageData>();
-			
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-			
-			// Return result
-			return images;
-		}
 
 		// This finds and returns a sprite stream
 		public override Stream GetSpriteData(string pname)

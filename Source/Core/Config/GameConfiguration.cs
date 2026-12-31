@@ -183,7 +183,8 @@ namespace CodeImp.DoomBuilder.Config
 		public IDictionary MapLumpNames { get { return maplumpnames; } }
 		public Dictionary<string, MapLumpInfo> MapLumps { get { return maplumps; } }
 
-		// Texture/flat sources
+		// Texture and sprite sources. Legacy range properties are kept for
+		// plugin compatibility, but the core Doom 64 loader no longer uses them.
 		public IDictionary TextureRanges { get { return textureranges; } }
 		public IDictionary FlatRanges { get { return flatranges; } }
 		public IDictionary PatchRanges { get { return patchranges; } }

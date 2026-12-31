@@ -46,9 +46,8 @@ namespace CodeImp.DoomBuilder.Config
 		private Dictionary<long, ImageData> flats;
 		private DataLocation location;
 
-		// Doom 64 texture hashes (hash -> name) of the textures and flats in this set
+		// Doom 64 texture hashes (hash -> name) in this set
 		private Dictionary<uint, string> texturehashes;
-		private Dictionary<uint, string> flathashes;
 
 		#endregion
 
@@ -70,7 +69,6 @@ namespace CodeImp.DoomBuilder.Config
 			this.textures = new Dictionary<long, ImageData>();
 			this.flats = new Dictionary<long, ImageData>();
 			this.texturehashes = new Dictionary<uint, string>();
-			this.flathashes = new Dictionary<uint, string>();
 		}
 		
 		#endregion
@@ -80,32 +78,25 @@ namespace CodeImp.DoomBuilder.Config
 		// Add a texture
 		internal void AddTexture(ImageData image)
 		{
-			CheckHashDuplicate(texturehashes, "Texture", image);
+			CheckHashDuplicate(image);
 			textures[image.LongName] = image;
-		}
-
-		// Add a flat
-		internal void AddFlat(ImageData image)
-		{
-			CheckHashDuplicate(flathashes, "Flat", image);
-			flats[image.LongName] = image;
 		}
 
 		// Doom 64 maps reference textures by a 16 bit name hash, so two images are
 		// duplicates when their hashes match (which includes identical names, but also
 		// different names that collide). Warn when this image's hash is already taken.
-		private void CheckHashDuplicate(Dictionary<uint, string> hashes, string kind, ImageData image)
+		private void CheckHashDuplicate(ImageData image)
 		{
 			uint hash = WADReader.GetTextureNameHash(image.Name);
 			string existing;
-			if(hashes.TryGetValue(hash, out existing))
+			if(texturehashes.TryGetValue(hash, out existing))
 			{
 				if(string.Equals(existing, image.Name, StringComparison.OrdinalIgnoreCase))
-					General.ErrorLogger.Add(ErrorType.Warning, kind + " \"" + image.Name + "\" is double defined (hash " + hash + ") in resource \"" + this.Location.location + "\".");
+					General.ErrorLogger.Add(ErrorType.Warning, "Texture \"" + image.Name + "\" is double defined (hash " + hash + ") in resource \"" + this.Location.location + "\".");
 				else
-					General.ErrorLogger.Add(ErrorType.Warning, kind + " \"" + image.Name + "\" has the same hash (" + hash + ") as " + kind.ToLower() + " \"" + existing + "\" in resource \"" + this.Location.location + "\". Maps cannot tell them apart.");
+					General.ErrorLogger.Add(ErrorType.Warning, "Texture \"" + image.Name + "\" has the same hash (" + hash + ") as texture \"" + existing + "\" in resource \"" + this.Location.location + "\". Maps cannot tell them apart.");
 			}
-			hashes[hash] = image.Name;
+			texturehashes[hash] = image.Name;
 		}
 
 		// Check if this set has a texture
@@ -120,27 +111,13 @@ namespace CodeImp.DoomBuilder.Config
 			return flats.ContainsKey(image.LongName);
 		}
 
-		// Mix the textures and flats
-		internal void MixTexturesAndFlats()
+		// The flat browser exposes the same native Doom 64 textures.
+		internal void ExposeTexturesAsFlats()
 		{
-			// Make a copy of the flats only
-			Dictionary<long, ImageData> flatsonly = new Dictionary<long, ImageData>(flats);
-			
-			// Add textures to flats
-			foreach(KeyValuePair<long, ImageData> t in textures)
-			{
-				if(!flats.ContainsKey(t.Key))
-					flats.Add(t.Key, t.Value);
-			}
-			
-			// Add flats to textures
-			foreach(KeyValuePair<long, ImageData> f in flatsonly)
-			{
-				if(!textures.ContainsKey(f.Key))
-					textures.Add(f.Key, f.Value);
-			}
+			foreach(KeyValuePair<long, ImageData> texture in textures)
+				flats[texture.Key] = texture.Value;
 		}
-		
+
 		#endregion
 	}
 }

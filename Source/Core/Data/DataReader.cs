@@ -105,47 +105,18 @@ namespace CodeImp.DoomBuilder.Data
 		
 		#endregion
 
-		#region ================== Colormaps
-
-		// When implemented, this loads the colormaps
-		public virtual ICollection<ImageData> LoadColormaps() { return null; }
-
-		// When implemented, this returns the colormap lump
-		public virtual Stream GetColormapData(string pname) { return null; }
-
-		#endregion
-
 		#region ================== Textures
-
-		// When implemented, this should read the patch names
-		public virtual PatchNames LoadPatchNames() { return null; }
-
-		// When implemented, this returns the patch lump
-		public virtual Stream GetPatchData(string pname) { return null; }
 
 		// When implemented, this returns the texture lump
 		public virtual Stream GetTextureData(string pname) { return null; }
 
 		// When implemented, this loads the textures
-		public virtual ICollection<ImageData> LoadTextures(PatchNames pnames) { return null; }
+		public virtual ICollection<ImageData> LoadTextures() { return null; }
 		
 		#endregion
 
-		#region ================== Flats
-		
-		// When implemented, this loads the flats
-		public virtual ICollection<ImageData> LoadFlats() { return null; }
-
-		// When implemented, this returns the flat lump
-		public virtual Stream GetFlatData(string pname) { return null; }
-		
-		#endregion
-		
 		#region ================== Sprites
 
-		// When implemented, this loads the sprites
-		public virtual ICollection<ImageData> LoadSprites() { return null; }
-		
 		// When implemented, this returns the sprite lump
 		public virtual Stream GetSpriteData(string pname) { return null; }
 

@@ -125,16 +125,13 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Data\FileImage.cs" />
-    <Compile Include="Data\FlatImage.cs" />
     <Compile Include="Data\ImageLoadState.cs" />
     <Compile Include="Data\UnknownImage.cs" />
-    <Compile Include="Data\PatchNames.cs" />
     <Compile Include="Data\Playpal.cs" />
     <Compile Include="Data\PreviewManager.cs" />
     <Compile Include="Data\ResourceImage.cs" />
     <Compile Include="Data\SimpleTextureImage.cs" />
     <Compile Include="Data\SpriteImage.cs" />
-    <Compile Include="Data\TextureImage.cs" />
     <Compile Include="Editing\CopyPasteManager.cs" />
     <Compile Include="Editing\EditMode.cs" />
     <Compile Include="Editing\EditModeAttribute.cs" />
@@ -175,7 +172,6 @@
     <Compile Include="Geometry\Vector2D.cs" />
     <Compile Include="Geometry\Vector3D.cs" />
     <Compile Include="Geometry\Line3D.cs" />
-    <Compile Include="Data\TexturePatch.cs" />
     <Compile Include="Data\ImageDataFormat.cs" />
     <Compile Include="Data\DataReader.cs" />
     <Compile Include="Data\DataLocationList.cs" />
@@ -668,7 +664,6 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Data\ColorImage.cs" />
-    <Compile Include="Data\ColormapImage.cs" />
     <Compile Include="General\CRC.cs" />
     <Compile Include="General\ErrorItem.cs" />
     <Compile Include="General\ErrorLogger.cs" />

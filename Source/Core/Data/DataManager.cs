@@ -233,10 +233,7 @@ namespace CodeImp.DoomBuilder.Data
 		// This loads all data resources
 		internal void Load(DataLocationList locations)
 		{
-			int texcount, flatcount, spritecount, colormapcount;
-			Dictionary<long, ImageData> texturesonly = new Dictionary<long, ImageData>();
-			Dictionary<long, ImageData> colormapsonly = new Dictionary<long, ImageData>();
-			Dictionary<long, ImageData> flatsonly = new Dictionary<long, ImageData>();
+			int texcount, spritecount;
 			DataReader c;
 			
 			// Remember the state of the resource files as they are right now
@@ -309,72 +306,34 @@ namespace CodeImp.DoomBuilder.Data
 			}
 			
 			// Load stuff
-			texcount = LoadTextures(texturesonly);
+			texcount = LoadTextures();
 			CheckKexSwitchResources();
-			flatcount = LoadFlats(flatsonly);
-			colormapcount = LoadColormaps(colormapsonly);
             // Thing palettes must be available before any palette-swapped sprite is created/loaded
             foreach (TextureIndexInfo tp in General.Map.Config.ThingPalettes)
             {
                 LoadThingPalette(tp.Title);
             }
 
-            LoadSprites();
             spritecount = LoadThingSprites();
             LoadInternalSprites();
 			
-			// Process colormaps (we just put them in as textures)
-			foreach(KeyValuePair<long, ImageData> t in colormapsonly)
-			{
-				textures.Add(t.Key, t.Value);
-				texturenames.Add(t.Value.Name);
-			}
-			
-			// Process textures
-			foreach(KeyValuePair<long, ImageData> t in texturesonly)
-			{
-				if(!textures.ContainsKey(t.Key))
-				{
-					textures.Add(t.Key, t.Value);
-					texturenames.Add(t.Value.Name);
-				}
-			}
+			// Doom 64 uses one set of textures for walls and flats. Keep both
+			// browser categories and their existing configuration setting.
+			foreach(ImageData image in textures.Values)
+				texturenames.Add(image.Name);
 
-			// Process flats
-			foreach(KeyValuePair<long, ImageData> f in flatsonly)
-			{
-				flats.Add(f.Key, f.Value);
-				flatnames.Add(f.Value.Name);
-			}
-
-			// Mixed textures and flats?
 			if(General.Map.Config.MixTexturesFlats)
 			{
-				// Add textures to flats
-				foreach(KeyValuePair<long, ImageData> t in texturesonly)
+				foreach(KeyValuePair<long, ImageData> texture in textures)
 				{
-					if(!flats.ContainsKey(t.Key))
-					{
-						flats.Add(t.Key, t.Value);
-						flatnames.Add(t.Value.Name);
-					}
+					flats.Add(texture.Key, texture.Value);
+					flatnames.Add(texture.Value.Name);
 				}
 
-				// Add flats to textures
-				foreach(KeyValuePair<long, ImageData> f in flatsonly)
-				{
-					if(!textures.ContainsKey(f.Key))
-					{
-						textures.Add(f.Key, f.Value);
-						texturenames.Add(f.Value.Name);
-					}
-				}
-
-				// Do the same on the data readers
 				foreach(DataReader dr in containers)
-					dr.TextureSet.MixTexturesAndFlats();
+					dr.TextureSet.ExposeTexturesAsFlats();
 			}
-			
+
 			// Sort names
 			texturenames.Sort();
 			flatnames.Sort();
@@ -416,7 +375,7 @@ namespace CodeImp.DoomBuilder.Data
 			StartBackgroundLoader();
 			
 			// Output info
-			General.WriteLogLine("Loaded " + texcount + " textures, " + flatcount + " flats, " + colormapcount + " colormaps, " + spritecount + " sprites");
+			General.WriteLogLine("Loaded " + texcount + " textures, " + spritecount + " sprites");
 		}
 		
 		// This unloads all data
@@ -849,89 +808,28 @@ namespace CodeImp.DoomBuilder.Data
 
         #endregion
 
-        #region ================== Colormaps
-
-        // This loads the colormaps
-        private int LoadColormaps(Dictionary<long, ImageData> list)
-		{
-			ICollection<ImageData> images;
-			int counter = 0;
-
-			// Go for all opened containers
-			foreach(DataReader dr in containers)
-			{
-				// Load colormaps
-				images = dr.LoadColormaps();
-				if(images != null)
-				{
-					// Go for all colormaps
-					foreach(ImageData img in images)
-					{
-						// Add or replace in flats list
-						list.Remove(img.LongName);
-						list.Add(img.LongName, img);
-						counter++;
-
-						// Add to preview manager
-						previews.AddImage(img);
-					}
-				}
-			}
-
-			// Output info
-			return counter;
-		}
-
-		// This returns a specific colormap stream
-		internal Stream GetColormapData(string pname)
-		{
-			Stream colormap;
-
-			// Go for all opened containers
-			for(int i = containers.Count - 1; i >= 0; i--)
-			{
-				// This contain provides this flat?
-				colormap = containers[i].GetColormapData(pname);
-				if(colormap != null) return colormap;
-			}
-
-			// No such patch found
-			return null;
-		}
-
-		#endregion
-
 		#region ================== Textures
 
 		// This loads the textures
-		private int LoadTextures(Dictionary<long, ImageData> list)
+		private int LoadTextures()
 		{
 			ICollection<ImageData> images;
-			PatchNames pnames = new PatchNames();
-			PatchNames newpnames;
 			int counter = 0;
 			long firsttexture = 0;
 
 			// Go for all opened containers
 			foreach(DataReader dr in containers)
 			{
-				// Load PNAMES info
-				// Note that pnames is NOT set to null in the loop
-				// because if a container has no pnames, the pnames
-				// of the previous (higher) container should be used.
-				newpnames = dr.LoadPatchNames();
-				if(newpnames != null) pnames = newpnames;
-
 				// Load textures
-				images = dr.LoadTextures(pnames);
+				images = dr.LoadTextures();
 				if(images != null)
 				{
 					// Go for all textures
 					foreach(ImageData img in images)
 					{
 						// Add or replace in textures list
-						list.Remove(img.LongName);
-						list.Add(img.LongName, img);
+						textures.Remove(img.LongName);
+						textures.Add(img.LongName, img);
 						if(firsttexture == 0) firsttexture = img.LongName;
 						counter++;
 						
@@ -943,43 +841,26 @@ namespace CodeImp.DoomBuilder.Data
 			
 			// The first texture cannot be used, because in the game engine it
 			// has index 0 which means "no texture", so remove it from the list.
-			list.Remove(firsttexture);
+			textures.Remove(firsttexture);
 			
 			// Output info
 			return counter;
 		}
 		
-		// This returns a specific patch stream
-		internal Stream GetPatchData(string pname)
-		{
-			Stream patch;
-
-			// Go for all opened containers
-			for(int i = containers.Count - 1; i >= 0; i--)
-			{
-				// This contain provides this patch?
-				patch = containers[i].GetPatchData(pname);
-				if(patch != null) return patch;
-			}
-
-			// No such patch found
-			return null;
-		}
-
 		// This returns a specific texture stream
 		internal Stream GetTextureData(string pname)
 		{
-			Stream patch;
+			Stream texture;
 
 			// Go for all opened containers
 			for(int i = containers.Count - 1; i >= 0; i--)
 			{
-				// This contain provides this patch?
-				patch = containers[i].GetTextureData(pname);
-				if(patch != null) return patch;
+				// This contain provides this texture?
+				texture = containers[i].GetTextureData(pname);
+				if(texture != null) return texture;
 			}
 
-			// No such patch found
+			// No such texture found
 			return null;
 		}
 		
@@ -1022,38 +903,7 @@ namespace CodeImp.DoomBuilder.Data
 		
 		#endregion
 
-		#region ================== Flats
-
-		// This loads the flats
-		private int LoadFlats(Dictionary<long, ImageData> list)
-		{
-			ICollection<ImageData> images;
-			int counter = 0;
-			
-			// Go for all opened containers
-			foreach(DataReader dr in containers)
-			{
-				// Load flats
-				images = dr.LoadFlats();
-				if(images != null)
-				{
-					// Go for all flats
-					foreach(ImageData img in images)
-					{
-						// Add or replace in flats list
-						list.Remove(img.LongName);
-						list.Add(img.LongName, img);
-						counter++;
-
-						// Add to preview manager
-						previews.AddImage(img);
-					}
-				}
-			}
-
-			// Output info
-			return counter;
-		}
+		#region ================== Animations and resource lumps
 
 		// This (re)loads the Doom 64 texture animations (ANIMDEFS). Changes that were made in the script editor
 		// and are not saved to the PWAD yet are used instead of the lump in the PWAD.
@@ -1099,22 +949,9 @@ namespace CodeImp.DoomBuilder.Data
 			return null;
 		}
 
-		// This returns a specific flat stream
-		internal Stream GetFlatData(string pname)
-		{
-			Stream flat;
+		#endregion
 
-			// Go for all opened containers
-			for(int i = containers.Count - 1; i >= 0; i--)
-			{
-				// This contain provides this flat?
-				flat = containers[i].GetFlatData(pname);
-				if(flat != null) return flat;
-			}
-
-			// No such patch found
-			return null;
-		}
+		#region ================== Flats
 
 		// This checks if a flat is known
 		public bool GetFlatExists(string name)
@@ -1163,33 +1000,6 @@ namespace CodeImp.DoomBuilder.Data
         #endregion
 
         #region ================== Sprites
-
-        // This loads the hard defined sprites (not all the lumps, we do that on a need-to-know basis, see LoadThingSprites)
-        private int LoadSprites()
-        {
-            ICollection<ImageData> images;
-            int counter = 0;
-
-            // Load all defined sprites. Note that we do not use all sprites,
-            // so we don't add them for previews just yet.
-            foreach(DataReader dr in containers)
-            {
-                // Load sprites
-                images = dr.LoadSprites();
-                if(images != null)
-                {
-                    // Add or replace in sprites list
-                    foreach(ImageData img in images)
-                    {
-                        sprites[img.LongName] = img;
-                        counter++;
-                    }
-                }
-            }
-
-            // Output info
-            return counter;
-        }
 
         // This loads the sprites that we really need for things
         private int LoadThingSprites()
