@@ -40,7 +40,6 @@ namespace CodeImp.DoomBuilder.Windows
         // Variables
         private ICollection<Sector> sectors;
         private EnhancedPropertiesPanel enhancedProperties;
-        private PixelColor color;
         private PixelColor[] initialcolor;
         private int[] initialtags;   // styd: remembers the tag of each color on load
         private string[] initialindex;   // styd: remembers the displayed physical LIGHTS index of each color on load
@@ -57,7 +56,6 @@ namespace CodeImp.DoomBuilder.Windows
 			// Fit the selector to the actual scaled browse button position.
 			effect.Width = Math.Max(1, browseeffect.Left - effect.Left - browseeffect.Margin.Left);
 
-            color = new PixelColor(255, 255, 255, 255);
             initialcolor = new PixelColor[Sector.NUM_COLORS];
             initialtags = new int[Sector.NUM_COLORS];   // styd
             initialindex = new string[Sector.NUM_COLORS];   // styd
@@ -519,104 +517,74 @@ namespace CodeImp.DoomBuilder.Windows
 			hlpevent.Handled = true;
 		}
 
+        // styd: record intensity clicks for relative changes on multi-sector selections.
+        private void AdjustLightIntensity(ColorControlSector control, int slot, float step)
+        {
+            Lights light = new Lights(control.Color.r, control.Color.g, control.Color.b, 0);
+            light.SetIntensity(step);
+            control.Color = light.color;
+            intensitysteps[slot].Add(step);
+            expectedcolor[slot] = light.color;
+        }
+
         // Ceiling +
         private void button1_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(ceilingcolor.Color.r, ceilingcolor.Color.g, ceilingcolor.Color.b, 0);
-            light.SetIntensity(LIGHTINCVALUE);
-            ceilingcolor.Color = light.color;
-            intensitysteps[0].Add(LIGHTINCVALUE); // styd
-            expectedcolor[0] = light.color;   // styd
+            AdjustLightIntensity(ceilingcolor, 0, LIGHTINCVALUE);
         }
 
         // Top +
         private void button4_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(topcolor.Color.r, topcolor.Color.g, topcolor.Color.b, 0);
-            light.SetIntensity(LIGHTINCVALUE);
-            topcolor.Color = light.color;
-            intensitysteps[1].Add(LIGHTINCVALUE); // styd
-            expectedcolor[1] = light.color;   // styd
+            AdjustLightIntensity(topcolor, 1, LIGHTINCVALUE);
         }
 
         // Thing +
         private void button16_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(thingcolor.Color.r, thingcolor.Color.g, thingcolor.Color.b, 0);
-            light.SetIntensity(LIGHTINCVALUE);
-            thingcolor.Color = light.color;
-            intensitysteps[2].Add(LIGHTINCVALUE); // styd
-            expectedcolor[2] = light.color;   // styd
+            AdjustLightIntensity(thingcolor, 2, LIGHTINCVALUE);
         }
 
         // Lower +
         private void button18_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(lowercolor.Color.r, lowercolor.Color.g, lowercolor.Color.b, 0);
-            light.SetIntensity(LIGHTINCVALUE);
-            lowercolor.Color = light.color;
-            intensitysteps[3].Add(LIGHTINCVALUE); // styd
-            expectedcolor[3] = light.color;   // styd
+            AdjustLightIntensity(lowercolor, 3, LIGHTINCVALUE);
         }
 
         // Floor +
         private void button20_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(floorcolor.Color.r, floorcolor.Color.g, floorcolor.Color.b, 0);
-            light.SetIntensity(LIGHTINCVALUE);
-            floorcolor.Color = light.color;
-            intensitysteps[4].Add(LIGHTINCVALUE); // styd
-            expectedcolor[4] = light.color;   // styd
+            AdjustLightIntensity(floorcolor, 4, LIGHTINCVALUE);
         }
 
         // Ceiling -
         private void button2_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(ceilingcolor.Color.r, ceilingcolor.Color.g, ceilingcolor.Color.b, 0);
-            light.SetIntensity(LIGHTDECVALUE);
-            ceilingcolor.Color = light.color;
-            intensitysteps[0].Add(LIGHTDECVALUE); // styd
-            expectedcolor[0] = light.color;   // styd
+            AdjustLightIntensity(ceilingcolor, 0, LIGHTDECVALUE);
         }
 
         // Top -
         private void button3_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(topcolor.Color.r, topcolor.Color.g, topcolor.Color.b, 0);
-            light.SetIntensity(LIGHTDECVALUE);
-            topcolor.Color = light.color;
-            intensitysteps[1].Add(LIGHTDECVALUE); // styd
-            expectedcolor[1] = light.color;   // styd
+            AdjustLightIntensity(topcolor, 1, LIGHTDECVALUE);
         }
 
         // Thing -
         private void button5_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(thingcolor.Color.r, thingcolor.Color.g, thingcolor.Color.b, 0);
-            light.SetIntensity(LIGHTDECVALUE);
-            thingcolor.Color = light.color;
-            intensitysteps[2].Add(LIGHTDECVALUE); // styd
-            expectedcolor[2] = light.color;   // styd
+            AdjustLightIntensity(thingcolor, 2, LIGHTDECVALUE);
         }
 
         // Lower -
         private void button17_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(lowercolor.Color.r, lowercolor.Color.g, lowercolor.Color.b, 0);
-            light.SetIntensity(LIGHTDECVALUE);
-            lowercolor.Color = light.color;
-            intensitysteps[3].Add(LIGHTDECVALUE); // styd
-            expectedcolor[3] = light.color;   // styd
+            AdjustLightIntensity(lowercolor, 3, LIGHTDECVALUE);
         }
 
         // Floor -
         private void button19_Click(object sender, EventArgs e)
         {
-            Lights light = new Lights(floorcolor.Color.r, floorcolor.Color.g, floorcolor.Color.b, 0);
-            light.SetIntensity(LIGHTDECVALUE);
-            floorcolor.Color = light.color;
-            intensitysteps[4].Add(LIGHTDECVALUE); // styd
-            expectedcolor[4] = light.color;   // styd
+            AdjustLightIntensity(floorcolor, 4, LIGHTDECVALUE);
         }
     }
 }

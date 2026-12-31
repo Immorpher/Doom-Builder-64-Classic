@@ -1367,6 +1367,18 @@ namespace CodeImp.DoomBuilder.BuilderModes
             return new Lights((byte)r, (byte)g, (byte)b, 0);
         }
 
+		// Apply one color slot in selection order, using the original gradient rounding.
+		private void ApplyLightGradient(ICollection<Sector> orderedselection, Lights startlight, Lights endlight,
+			float delta, System.Action<Sector, Lights> setter)
+		{
+			float index = 0;
+			foreach(Sector s in orderedselection)
+			{
+				setter(s, InterpolateLight(startlight, endlight, (int)Math.Round(index)));
+				index += delta;
+			}
+		}
+
 		// Make gradient brightness
         // villsa 9/14/11 (builder64) - new sector color gradients
 		[BeginAction("gradientbrightness")]
@@ -1375,76 +1387,24 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			General.Interface.DisplayStatus(StatusType.Action, "Created gradient colors over selected sectors.");
 			General.Map.UndoRedo.CreateUndo("Gradient brightness");
 
-			// Need at least 3 selected sectors
-			// The first and last are not modified
+			// Need at least 3 selected sectors. Preserve the existing behavior of
+			// assigning new light values (including at the endpoints).
 			ICollection<Sector> orderedselection = General.Map.Map.GetSelectedSectors(true);
 			if(orderedselection.Count > 2)
 			{
-                Lights startlight;
-                Lights endlight;
-                float delta = (float)(256.0 / ((float)orderedselection.Count - 1.0));
-                float index;
+				Sector first = General.GetByIndex(orderedselection, 0);
+				Sector last = General.GetByIndex(orderedselection, orderedselection.Count - 1);
+				float delta = (float)(256.0 / ((float)orderedselection.Count - 1.0));
 
-                // FLOOR
-                startlight = (Lights)General.GetByIndex(orderedselection, 0).FloorColor;
-                endlight = (Lights)General.GetByIndex(orderedselection, orderedselection.Count - 1).FloorColor;
-                index = 0;
-
-				// Go for all sectors in between first and last
-				foreach(Sector s in orderedselection)
+				ApplyLightGradient(orderedselection, first.FloorColor, last.FloorColor, delta, (s, light) => s.FloorColor = light);
+				ApplyLightGradient(orderedselection, first.CeilColor, last.CeilColor, delta, (s, light) => s.CeilColor = light);
+				ApplyLightGradient(orderedselection, first.ThingColor, last.ThingColor, delta, (s, light) => s.ThingColor = light);
+				ApplyLightGradient(orderedselection, first.TopColor, last.TopColor, delta, (s, light) =>
 				{
-                    s.FloorColor = InterpolateLight(startlight, endlight, (int)Math.Round(index));
-                    index += delta;
-				}
-
-                // CEILING
-                startlight = (Lights)General.GetByIndex(orderedselection, 0).CeilColor;
-                endlight = (Lights)General.GetByIndex(orderedselection, orderedselection.Count - 1).CeilColor;
-                index = 0;
-
-                // Go for all sectors in between first and last
-                foreach (Sector s in orderedselection)
-                {
-                    s.CeilColor = InterpolateLight(startlight, endlight, (int)Math.Round(index));
-                    index += delta;
-                }
-
-                // THING
-                startlight = (Lights)General.GetByIndex(orderedselection, 0).ThingColor;
-                endlight = (Lights)General.GetByIndex(orderedselection, orderedselection.Count - 1).ThingColor;
-                index = 0;
-
-                // Go for all sectors in between first and last
-                foreach (Sector s in orderedselection)
-                {
-                    s.ThingColor = InterpolateLight(startlight, endlight, (int)Math.Round(index));
-                    index += delta;
-                }
-
-                // TOP
-                startlight = (Lights)General.GetByIndex(orderedselection, 0).TopColor;
-                endlight = (Lights)General.GetByIndex(orderedselection, orderedselection.Count - 1).TopColor;
-                index = 0;
-
-                // Go for all sectors in between first and last
-                foreach (Sector s in orderedselection)
-                {
-                    s.TopColor = InterpolateLight(startlight, endlight, (int)Math.Round(index));
-                    index += delta;
+					s.TopColor = light;
 					s.UpdateNeeded = true;
-                }
-
-                // BOTTOM
-                startlight = (Lights)General.GetByIndex(orderedselection, 0).LowerColor;
-                endlight = (Lights)General.GetByIndex(orderedselection, orderedselection.Count - 1).LowerColor;
-                index = 0;
-
-                // Go for all sectors in between first and last
-                foreach (Sector s in orderedselection)
-                {
-                    s.LowerColor = InterpolateLight(startlight, endlight, (int)Math.Round(index));
-                    index += delta;
-                }
+				});
+				ApplyLightGradient(orderedselection, first.LowerColor, last.LowerColor, delta, (s, light) => s.LowerColor = light);
 			}
 
 			// Update
@@ -1460,57 +1420,39 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		[BeginAction("gradientfloors")]
 		public void MakeGradientFloors()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Created gradient floor heights over selected sectors.");
-			General.Map.UndoRedo.CreateUndo("Gradient floor heights");
-
-			// Need at least 3 selected sectors
-			// The first and last are not modified
-			ICollection<Sector> orderedselection = General.Map.Map.GetSelectedSectors(true);
-			if(orderedselection.Count > 2)
-			{
-				float startlevel = (float)General.GetByIndex(orderedselection, 0).FloorHeight;
-				float endlevel = (float)General.GetByIndex(orderedselection, orderedselection.Count - 1).FloorHeight;
-				float delta = endlevel - startlevel;
-
-				// Go for all sectors in between first and last
-				int index = 0;
-				foreach(Sector s in orderedselection)
-				{
-					float u = (float)index / (float)(orderedselection.Count - 1);
-					float b = startlevel + delta * u;
-					s.FloorHeight = (int)b;
-					index++;
-				}
-			}
-
-			// Update
-			General.Interface.RefreshInfo();
-			General.Map.IsChanged = true;
+			MakeGradientHeights(false);
 		}
 
 		// Make gradient ceilings
 		[BeginAction("gradientceilings")]
 		public void MakeGradientCeilings()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Created gradient ceiling heights over selected sectors.");
-			General.Map.UndoRedo.CreateUndo("Gradient ceiling heights");
+			MakeGradientHeights(true);
+		}
+
+		private void MakeGradientHeights(bool ceiling)
+		{
+			string surface = ceiling ? "ceiling" : "floor";
+			General.Interface.DisplayStatus(StatusType.Action, "Created gradient " + surface + " heights over selected sectors.");
+			General.Map.UndoRedo.CreateUndo("Gradient " + surface + " heights");
 
 			// Need at least 3 selected sectors
-			// The first and last are not modified
 			ICollection<Sector> orderedselection = General.Map.Map.GetSelectedSectors(true);
 			if(orderedselection.Count > 2)
 			{
-				float startlevel = (float)General.GetByIndex(orderedselection, 0).CeilHeight;
-				float endlevel = (float)General.GetByIndex(orderedselection, orderedselection.Count - 1).CeilHeight;
+				Sector first = General.GetByIndex(orderedselection, 0);
+				Sector last = General.GetByIndex(orderedselection, orderedselection.Count - 1);
+				float startlevel = (float)(ceiling ? first.CeilHeight : first.FloorHeight);
+				float endlevel = (float)(ceiling ? last.CeilHeight : last.FloorHeight);
 				float delta = endlevel - startlevel;
 
-				// Go for all sectors in between first and last
 				int index = 0;
 				foreach(Sector s in orderedselection)
 				{
 					float u = (float)index / (float)(orderedselection.Count - 1);
 					float b = startlevel + delta * u;
-					s.CeilHeight = (int)b;
+					if(ceiling) s.CeilHeight = (int)b;
+					else s.FloorHeight = (int)b;
 					index++;
 				}
 			}
@@ -1519,80 +1461,46 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			General.Interface.RefreshInfo();
 			General.Map.IsChanged = true;
 		}
-		
-		// Change heights
+
 		[BeginAction("lowerfloor8")]
 		public void LowerFloors8()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Lowered floor heights by 8mp.");
-			General.Map.UndoRedo.CreateUndo("Floor heights change", this, UndoGroup.FloorHeightChange, CreateSelectionCRC());
-
-			// Change heights
-			ICollection<Sector> selected = General.Map.Map.GetSelectedSectors(true);
-			if((selected.Count == 0) && (highlighted != null) && !highlighted.IsDisposed) selected.Add(highlighted);
-			foreach(Sector s in selected)
-			{
-				s.FloorHeight -= 8;
-			}
-			
-			// Update
-			General.Interface.RefreshInfo();
-			General.Map.IsChanged = true;
+			ChangeSectorHeights(false, -8);
 		}
 
-		// Change heights
 		[BeginAction("raisefloor8")]
 		public void RaiseFloors8()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Raised floor heights by 8mp.");
-			General.Map.UndoRedo.CreateUndo("Floor heights change", this, UndoGroup.FloorHeightChange, CreateSelectionCRC());
-
-			// Change heights
-			ICollection<Sector> selected = General.Map.Map.GetSelectedSectors(true);
-			if((selected.Count == 0) && (highlighted != null) && !highlighted.IsDisposed) selected.Add(highlighted);
-			foreach(Sector s in selected)
-			{
-				s.FloorHeight += 8;
-			}
-
-			// Update
-			General.Interface.RefreshInfo();
-			General.Map.IsChanged = true;
+			ChangeSectorHeights(false, 8);
 		}
 
-		// Change heights
 		[BeginAction("lowerceiling8")]
 		public void LowerCeilings8()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Lowered ceiling heights by 8mp.");
-			General.Map.UndoRedo.CreateUndo("Ceiling heights change", this, UndoGroup.CeilingHeightChange, CreateSelectionCRC());
-
-			// Change heights
-			ICollection<Sector> selected = General.Map.Map.GetSelectedSectors(true);
-			if((selected.Count == 0) && (highlighted != null) && !highlighted.IsDisposed) selected.Add(highlighted);
-			foreach(Sector s in selected)
-			{
-				s.CeilHeight -= 8;
-			}
-
-			// Update
-			General.Interface.RefreshInfo();
-			General.Map.IsChanged = true;
+			ChangeSectorHeights(true, -8);
 		}
 
-		// Change heights
 		[BeginAction("raiseceiling8")]
 		public void RaiseCeilings8()
 		{
-			General.Interface.DisplayStatus(StatusType.Action, "Raised ceiling heights by 8mp.");
-			General.Map.UndoRedo.CreateUndo("Ceiling heights change", this, UndoGroup.CeilingHeightChange, CreateSelectionCRC());
+			ChangeSectorHeights(true, 8);
+		}
 
-			// Change heights
+		private void ChangeSectorHeights(bool ceiling, int amount)
+		{
+			string surface = ceiling ? "ceiling" : "floor";
+			General.Interface.DisplayStatus(StatusType.Action,
+				(amount > 0 ? "Raised " : "Lowered ") + surface + " heights by " + Math.Abs(amount) + "mp.");
+			General.Map.UndoRedo.CreateUndo(ceiling ? "Ceiling heights change" : "Floor heights change",
+				this, ceiling ? UndoGroup.CeilingHeightChange : UndoGroup.FloorHeightChange, CreateSelectionCRC());
+
+			// Change heights of selected sectors, or the highlighted sector when nothing is selected.
 			ICollection<Sector> selected = General.Map.Map.GetSelectedSectors(true);
 			if((selected.Count == 0) && (highlighted != null) && !highlighted.IsDisposed) selected.Add(highlighted);
 			foreach(Sector s in selected)
 			{
-				s.CeilHeight += 8;
+				if(ceiling) s.CeilHeight += amount;
+				else s.FloorHeight += amount;
 			}
 
 			// Update
