@@ -80,78 +80,12 @@ namespace CodeImp.DoomBuilder.Controls
 			tag.Text = l.Tag.ToString();
 			unpegged.Text = peggedness;
 			
-			// Front side available?
-			if(l.Front != null)
-			{
-				// Show sidedef info
-				frontpanel.Text = " Front Sidedef " + l.Front.Index + " ";
-				frontsector.Text = " Sector " + l.Front.Sector.Index;
-				frontsector.Visible = true;
-				frontoffset.Text = l.Front.OffsetX + ", " + l.Front.OffsetY;
-				fronthighname.Text = l.Front.HighTexture;
-				frontmidname.Text = l.Front.MiddleTexture;
-				frontlowname.Text = l.Front.LowTexture;
-				DisplaySidedefTexture(fronthightex, l.Front.HighTexture, l.Front.HighRequired());
-				DisplaySidedefTexture(frontmidtex, l.Front.MiddleTexture, l.Front.MiddleRequired());
-				DisplaySidedefTexture(frontlowtex, l.Front.LowTexture, l.Front.LowRequired());
-				frontoffsetlabel.Enabled = true;
-				frontoffset.Enabled = true;
-				frontpanel.Enabled = true;
-			}
-			else
-			{
-				// Show no info
-				frontpanel.Text = " Front Sidedef ";
-				frontsector.Text = "";
-				frontsector.Visible = false;
-				frontoffsetlabel.Enabled = false;
-				frontoffset.Enabled = false;
-				frontpanel.Enabled = false;
-				frontoffset.Text = "--, --";
-				fronthighname.Text = "";
-				frontmidname.Text = "";
-				frontlowname.Text = "";
-				fronthightex.BackgroundImage = null;
-				frontmidtex.BackgroundImage = null;
-				frontlowtex.BackgroundImage = null;
-			}
+			// Show both sides with the same info-panel rules.
+			ShowSidedefInfo(l.Front, "Front", frontpanel, frontsector, frontoffsetlabel, frontoffset,
+				fronthighname, frontmidname, frontlowname, fronthightex, frontmidtex, frontlowtex);
+			ShowSidedefInfo(l.Back, "Back", backpanel, backsector, backoffsetlabel, backoffset,
+				backhighname, backmidname, backlowname, backhightex, backmidtex, backlowtex);
 
-			// Back size available?
-			if(l.Back != null)
-			{
-				// Show sidedef info
-				backpanel.Text = " Back Sidedef " + l.Back.Index + " ";
-				backsector.Text = " Sector " + l.Back.Sector.Index;
-				backsector.Visible = true;
-				backoffset.Text = l.Back.OffsetX + ", " + l.Back.OffsetY;
-				backhighname.Text = l.Back.HighTexture;
-				backmidname.Text = l.Back.MiddleTexture;
-				backlowname.Text = l.Back.LowTexture;
-				DisplaySidedefTexture(backhightex, l.Back.HighTexture, l.Back.HighRequired());
-				DisplaySidedefTexture(backmidtex, l.Back.MiddleTexture, l.Back.MiddleRequired());
-				DisplaySidedefTexture(backlowtex, l.Back.LowTexture, l.Back.LowRequired());
-				backoffsetlabel.Enabled = true;
-				backoffset.Enabled = true;
-				backpanel.Enabled = true;
-			}
-			else
-			{
-				// Show no info
-				backpanel.Text = " Back Sidedef ";
-				backsector.Text = "";
-				backsector.Visible = false;
-				backoffsetlabel.Enabled = false;
-				backoffset.Enabled = false;
-				backpanel.Enabled = false;
-				backoffset.Text = "--, --";
-				backhighname.Text = "";
-				backmidname.Text = "";
-				backlowname.Text = "";
-				backhightex.BackgroundImage = null;
-				backmidtex.BackgroundImage = null;
-				backlowtex.BackgroundImage = null;
-			}
-			
 			// Position labels
 			frontsector.Left = frontlowtex.Right - frontsector.Width;
 			backsector.Left = backlowtex.Right - backsector.Width;
@@ -159,6 +93,47 @@ namespace CodeImp.DoomBuilder.Controls
 			// Show the whole thing
 			this.Show();
 			this.Update();
+		}
+
+		// Show (or clear) the information and texture previews for one sidedef.
+		private void ShowSidedefInfo(Sidedef side, string caption, GroupBox group,
+			Label sector, Label offsetlabel, Label offset, Label highname, Label midname, Label lowname,
+			Panel hightex, Panel midtex, Panel lowtex)
+		{
+			if(side != null)
+			{
+				// Show sidedef info
+				group.Text = " " + caption + " Sidedef " + side.Index + " ";
+				sector.Text = " Sector " + side.Sector.Index;
+				sector.Visible = true;
+				offset.Text = side.OffsetX + ", " + side.OffsetY;
+				highname.Text = side.HighTexture;
+				midname.Text = side.MiddleTexture;
+				lowname.Text = side.LowTexture;
+				DisplaySidedefTexture(hightex, side.HighTexture, side.HighRequired());
+				DisplaySidedefTexture(midtex, side.MiddleTexture, side.MiddleRequired());
+				DisplaySidedefTexture(lowtex, side.LowTexture, side.LowRequired());
+				offsetlabel.Enabled = true;
+				offset.Enabled = true;
+				group.Enabled = true;
+			}
+			else
+			{
+				// Show no info
+				group.Text = " " + caption + " Sidedef ";
+				sector.Text = "";
+				sector.Visible = false;
+				offsetlabel.Enabled = false;
+				offset.Enabled = false;
+				group.Enabled = false;
+				offset.Text = "--, --";
+				highname.Text = "";
+				midname.Text = "";
+				lowname.Text = "";
+				hightex.BackgroundImage = null;
+				midtex.BackgroundImage = null;
+				lowtex.BackgroundImage = null;
+			}
 		}
 
 		// When visible changed

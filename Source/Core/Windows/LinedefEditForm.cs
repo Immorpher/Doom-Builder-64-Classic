@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using CodeImp.DoomBuilder.Config;
+using CodeImp.DoomBuilder.Controls;
 using CodeImp.DoomBuilder.IO;
 using CodeImp.DoomBuilder.Map;
 
@@ -34,6 +35,9 @@ namespace CodeImp.DoomBuilder.Windows
 		// Variables
 		private ICollection<Linedef> lines;
         private EnhancedPropertiesPanel enhancedProperties;
+        private readonly SidedefControls frontcontrols;
+        private readonly SidedefControls backcontrols;
+        private readonly KeyValuePair<CheckBox, int>[] activationflags;
 		
 		// Constructor
 		public LinedefEditForm()
@@ -50,15 +54,26 @@ namespace CodeImp.DoomBuilder.Windows
 			// Fill actions list
 			action.AddInfo(General.Map.Config.SortedLinedefActions.ToArray());
 
-			// Initialize image selectors
-			fronthigh.Initialize();
-			frontmid.Initialize();
-			frontlow.Initialize();
-			backhigh.Initialize();
-			backmid.Initialize();
-			backlow.Initialize();
+			// Keep the controls for each side together and initialize their image selectors.
+			frontcontrols = new SidedefControls(true, frontside, fronthigh, frontmid, frontlow,
+				frontsector, frontoffsetx, frontoffsety);
+			backcontrols = new SidedefControls(false, backside, backhigh, backmid, backlow,
+				backsector, backoffsetx, backoffsety);
+			frontcontrols.Initialize();
+			backcontrols.Initialize();
 
-			
+            // Native Doom 64 activation bits, in the existing checkbox order.
+            activationflags = new KeyValuePair<CheckBox, int>[]
+            {
+                new KeyValuePair<CheckBox, int>(activationtypered, 512),
+                new KeyValuePair<CheckBox, int>(activationtypeblue, 1024),
+                new KeyValuePair<CheckBox, int>(activationtypeyellow, 2048),
+                new KeyValuePair<CheckBox, int>(activationtypecross, 4096),
+                new KeyValuePair<CheckBox, int>(activationtypeshoot, 8192),
+                new KeyValuePair<CheckBox, int>(activationtypeuse, 16384),
+                new KeyValuePair<CheckBox, int>(activationtyperepeat, 32768)
+            };
+
 			// Arrange panels
 			actiongroup.Height = Math.Max(action.Bottom, browseaction.Bottom) + 10 + (actiongroup.Width - actiongroup.ClientRectangle.Width);
 			
@@ -97,6 +112,153 @@ namespace CodeImp.DoomBuilder.Windows
 			int contentbottom = Math.Max(leftbottom, rightbottom);
 			this.ClientSize = new Size(this.ClientSize.Width, contentbottom + 10 + cancel.Height + 10);
 			cancel.Top = apply.Top = this.ClientSize.Height - 10 - cancel.Height;
+		}
+
+		// Both sidedefs use the same controls and edit rules. Keep a separate set of
+		// control references for each side, including the linedef attachment direction.
+		private sealed class SidedefControls
+		{
+			private readonly bool isfront;
+			private readonly CheckBox present;
+			private readonly TextureSelectorControl high, middle, low;
+			private readonly ButtonsNumericTextbox sector, offsetx, offsety;
+
+			public SidedefControls(bool isfront, CheckBox present, TextureSelectorControl high,
+				TextureSelectorControl middle, TextureSelectorControl low,
+				ButtonsNumericTextbox sector, ButtonsNumericTextbox offsetx, ButtonsNumericTextbox offsety)
+			{
+				this.isfront = isfront;
+				this.present = present;
+				this.high = high;
+				this.middle = middle;
+				this.low = low;
+				this.sector = sector;
+				this.offsetx = offsetx;
+				this.offsety = offsety;
+			}
+
+			private Sidedef GetSide(Linedef line)
+			{
+				return isfront ? line.Front : line.Back;
+			}
+
+			public void Initialize()
+			{
+				high.Initialize();
+				middle.Initialize();
+				low.Initialize();
+			}
+
+			public void LoadPresence(Linedef line)
+			{
+				present.Checked = (GetSide(line) != null);
+			}
+
+			public void LoadSettings(Linedef line)
+			{
+				Sidedef side = GetSide(line);
+				if(side == null) return;
+
+				high.TextureName = side.HighTexture;
+				middle.TextureName = side.MiddleTexture;
+				low.TextureName = side.LowTexture;
+				high.Required = side.HighRequired();
+				middle.Required = side.MiddleRequired();
+				low.Required = side.LowRequired();
+				sector.Text = side.Sector.Index.ToString();
+				offsetx.Text = side.OffsetX.ToString();
+				offsety.Text = side.OffsetY.ToString();
+			}
+
+			public void ComparePresence(Linedef line)
+			{
+				if((GetSide(line) != null) != present.Checked)
+				{
+					present.ThreeState = true;
+					present.CheckState = CheckState.Indeterminate;
+					present.AutoCheck = false;
+				}
+			}
+
+			public void CompareSettings(Linedef line)
+			{
+				Sidedef side = GetSide(line);
+				if(side == null) return;
+
+				if(high.TextureName != side.HighTexture) high.TextureName = "";
+				if(middle.TextureName != side.MiddleTexture) middle.TextureName = "";
+				if(low.TextureName != side.LowTexture) low.TextureName = "";
+				if(high.Required != side.HighRequired()) high.Required = false;
+				if(middle.Required != side.MiddleRequired()) middle.Required = false;
+				if(low.Required != side.LowRequired()) low.Required = false;
+				if(sector.Text != side.Sector.Index.ToString()) sector.Text = "";
+				if(offsetx.Text != side.OffsetX.ToString()) offsetx.Text = "";
+				if(offsety.Text != side.OffsetY.ToString()) offsety.Text = "";
+			}
+
+			public void RefreshImages()
+			{
+				high.Refresh();
+				middle.Refresh();
+				low.Refresh();
+			}
+
+			public bool HasInvalidOffsets(int min, int max)
+			{
+				int x = offsetx.GetResult(0);
+				if(x < min || x > max) return true;
+				int y = offsety.GetResult(0);
+				return y < min || y > max;
+			}
+
+			private int GetSectorIndex(Sidedef side)
+			{
+				return sector.GetResult(side == null ? -1 : side.Sector.Index);
+			}
+
+			public bool ReferencesVirtualFlat(Linedef line)
+			{
+				int index = GetSectorIndex(GetSide(line));
+				Sector target = index >= 0 ? General.Map.Map.GetSectorByIndex(index) : null;
+				return present.CheckState == CheckState.Checked && target != null && target.HasVirtualFlat;
+			}
+
+			public void Apply(Linedef line)
+			{
+				Sidedef side = GetSide(line);
+				if(side != null && present.CheckState == CheckState.Unchecked)
+				{
+					side.Dispose();
+					return;
+				}
+
+				// Mixed presence must not create, remove, or change any sidedefs.
+				if(present.CheckState != CheckState.Checked) return;
+
+				int index = GetSectorIndex(side);
+				if(index < 0 || index >= General.Map.Map.Sectors.Count) return;
+
+				Sector target = General.Map.Map.GetSectorByIndex(index);
+				if(target == null) target = General.Map.Map.CreateSector();
+				if(target == null) return;
+
+				if(side == null)
+				{
+					General.Map.Map.CreateSidedef(line, isfront, target);
+					side = GetSide(line);
+				}
+				if(side == null) return;
+
+				if(side.Sector != target) side.SetSector(target);
+
+				int min = General.Map.FormatInterface.MinTextureOffset;
+				int max = General.Map.FormatInterface.MaxTextureOffset;
+				side.OffsetX = General.Clamp(offsetx.GetResult(side.OffsetX), min, max);
+				side.OffsetY = General.Clamp(offsety.GetResult(side.OffsetY), min, max);
+				side.SetTextureHigh(high.GetResult(side.HighTexture));
+				side.SetTextureMid(middle.GetResult(side.MiddleTexture));
+				side.SetTextureLow(low.GetResult(side.LowTexture));
+			}
 		}
 
         // villsa 9/12/11 (rewritten styd: corrected against DOOM64-RE - see
@@ -292,37 +454,11 @@ namespace CodeImp.DoomBuilder.Windows
             // Activation Type.
             SwitchTextureMask(fl);
 
-            // Front side and back side checkboxes
-            frontside.Checked = (fl.Front != null);
-			backside.Checked = (fl.Back != null);
-
-			// Front settings
-			if(fl.Front != null)
-			{
-				fronthigh.TextureName = fl.Front.HighTexture;
-				frontmid.TextureName = fl.Front.MiddleTexture;
-				frontlow.TextureName = fl.Front.LowTexture;
-				fronthigh.Required = fl.Front.HighRequired();
-				frontmid.Required = fl.Front.MiddleRequired();
-				frontlow.Required = fl.Front.LowRequired();
-				frontsector.Text = fl.Front.Sector.Index.ToString();
-				frontoffsetx.Text = fl.Front.OffsetX.ToString();
-				frontoffsety.Text = fl.Front.OffsetY.ToString();
-			}
-
-			// Back settings
-			if(fl.Back != null)
-			{
-				backhigh.TextureName = fl.Back.HighTexture;
-				backmid.TextureName = fl.Back.MiddleTexture;
-				backlow.TextureName = fl.Back.LowTexture;
-				backhigh.Required = fl.Back.HighRequired();
-				backmid.Required = fl.Back.MiddleRequired();
-				backlow.Required = fl.Back.LowRequired();
-				backsector.Text = fl.Back.Sector.Index.ToString();
-				backoffsetx.Text = fl.Back.OffsetX.ToString();
-				backoffsety.Text = fl.Back.OffsetY.ToString();
-			}
+            // Front and back presence, then the sidedef settings
+            frontcontrols.LoadPresence(fl);
+            backcontrols.LoadPresence(fl);
+            frontcontrols.LoadSettings(fl);
+            backcontrols.LoadSettings(fl);
 
 			////////////////////////////////////////////////////////////////////////
 			// Now go for all lines and change the options when a setting is different
@@ -350,13 +486,8 @@ namespace CodeImp.DoomBuilder.Windows
                 if (l.Activate > 0)
                 {
                     // 20120219 villsa
-                    PreSetActivationFlag(activationtypered, l.Activate, 512);
-                    PreSetActivationFlag(activationtypeblue, l.Activate, 1024);
-                    PreSetActivationFlag(activationtypeyellow, l.Activate, 2048);
-                    PreSetActivationFlag(activationtypecross, l.Activate, 4096);
-                    PreSetActivationFlag(activationtypeshoot, l.Activate, 8192);
-                    PreSetActivationFlag(activationtypeuse, l.Activate, 16384);
-                    PreSetActivationFlag(activationtyperepeat, l.Activate, 32768);
+                    foreach(KeyValuePair<CheckBox, int> flag in activationflags)
+                        PreSetActivationFlag(flag.Key, l.Activate, flag.Value);
                 }
 
                 // styd: multi-selection support - compare each Switch Setup checkbox
@@ -378,70 +509,23 @@ namespace CodeImp.DoomBuilder.Windows
 				if(l.Action != action.Value) action.Empty = true;
 				if(l.Tag.ToString() != tag.Text) tag.Text = "";
 				
-				// Front side checkbox
-				if((l.Front != null) != frontside.Checked)
-				{
-					frontside.ThreeState = true;
-					frontside.CheckState = CheckState.Indeterminate;
-					frontside.AutoCheck = false;
-				}
-
-				// Back side checkbox
-				if((l.Back != null) != backside.Checked)
-				{
-					backside.ThreeState = true;
-					backside.CheckState = CheckState.Indeterminate;
-					backside.AutoCheck = false;
-				}
-
-				// Front settings
-				if(l.Front != null)
-				{
-					if(fronthigh.TextureName != l.Front.HighTexture) fronthigh.TextureName = "";
-					if(frontmid.TextureName != l.Front.MiddleTexture) frontmid.TextureName = "";
-					if(frontlow.TextureName != l.Front.LowTexture) frontlow.TextureName = "";
-					if(fronthigh.Required != l.Front.HighRequired()) fronthigh.Required = false;
-					if(frontmid.Required != l.Front.MiddleRequired()) frontmid.Required = false;
-					if(frontlow.Required != l.Front.LowRequired()) frontlow.Required = false;
-					if(frontsector.Text != l.Front.Sector.Index.ToString()) frontsector.Text = "";
-					if(frontoffsetx.Text != l.Front.OffsetX.ToString()) frontoffsetx.Text = "";
-					if(frontoffsety.Text != l.Front.OffsetY.ToString()) frontoffsety.Text = "";
-				}
-
-				// Back settings
-				if(l.Back != null)
-				{
-					if(backhigh.TextureName != l.Back.HighTexture) backhigh.TextureName = "";
-					if(backmid.TextureName != l.Back.MiddleTexture) backmid.TextureName = "";
-					if(backlow.TextureName != l.Back.LowTexture) backlow.TextureName = "";
-					if(backhigh.Required != l.Back.HighRequired()) backhigh.Required = false;
-					if(backmid.Required != l.Back.MiddleRequired()) backmid.Required = false;
-					if(backlow.Required != l.Back.LowRequired()) backlow.Required = false;
-					if(backsector.Text != l.Back.Sector.Index.ToString()) backsector.Text = "";
-					if(backoffsetx.Text != l.Back.OffsetX.ToString()) backoffsetx.Text = "";
-					if(backoffsety.Text != l.Back.OffsetY.ToString()) backoffsety.Text = "";
-				}
+				// Mark mixed presence and properties independently for both sides.
+				frontcontrols.ComparePresence(l);
+				backcontrols.ComparePresence(l);
+				frontcontrols.CompareSettings(l);
+				backcontrols.CompareSettings(l);
 			}
 
             foreach (Linedef l in lines)
             {
                 // 20120219 villsa
-                CheckActivationState(activationtypered, l.Activate, 512);
-                CheckActivationState(activationtypeblue, l.Activate, 1024);
-                CheckActivationState(activationtypeyellow, l.Activate, 2048);
-                CheckActivationState(activationtypecross, l.Activate, 4096);
-                CheckActivationState(activationtypeshoot, l.Activate, 8192);
-                CheckActivationState(activationtypeuse, l.Activate, 16384);
-                CheckActivationState(activationtyperepeat, l.Activate, 32768);
+                foreach(KeyValuePair<CheckBox, int> flag in activationflags)
+                    CheckActivationState(flag.Key, l.Activate, flag.Value);
             }
 			
-			// Refresh controls so that they show their image
-			backhigh.Refresh();
-			backmid.Refresh();
-			backlow.Refresh();
-			fronthigh.Refresh();
-			frontmid.Refresh();
-			frontlow.Refresh();
+			// Refresh controls so that they show their image (back first, as before).
+			backcontrols.RefreshImages();
+			frontcontrols.RefreshImages();
 		}
 		
 		// Front side (un)checked
@@ -470,8 +554,6 @@ namespace CodeImp.DoomBuilder.Windows
 		private void apply_Click(object sender, EventArgs e)
 		{
 			string undodesc = "linedef";
-			Sector s;
-			int index;
 			
 			// Verify the tag
 			if(((tag.GetResult(0) < General.Map.FormatInterface.MinTag) || (tag.GetResult(0) > General.Map.FormatInterface.MaxTag)))
@@ -488,10 +570,9 @@ namespace CodeImp.DoomBuilder.Windows
 			}
 			
 			// Verify texture offsets
-			if((backoffsetx.GetResult(0) < General.Map.FormatInterface.MinTextureOffset) || (backoffsetx.GetResult(0) > General.Map.FormatInterface.MaxTextureOffset) ||
-			   (backoffsety.GetResult(0) < General.Map.FormatInterface.MinTextureOffset) || (backoffsety.GetResult(0) > General.Map.FormatInterface.MaxTextureOffset) ||
-			   (frontoffsetx.GetResult(0) < General.Map.FormatInterface.MinTextureOffset) || (frontoffsetx.GetResult(0) > General.Map.FormatInterface.MaxTextureOffset) ||
-			   (frontoffsety.GetResult(0) < General.Map.FormatInterface.MinTextureOffset) || (frontoffsety.GetResult(0) > General.Map.FormatInterface.MaxTextureOffset))
+			int minoffset = General.Map.FormatInterface.MinTextureOffset;
+			int maxoffset = General.Map.FormatInterface.MaxTextureOffset;
+			if(backcontrols.HasInvalidOffsets(minoffset, maxoffset) || frontcontrols.HasInvalidOffsets(minoffset, maxoffset))
 			{
 				General.ShowWarningMessage("Texture offset must be between " + General.Map.FormatInterface.MinTextureOffset + " and " + General.Map.FormatInterface.MaxTextureOffset + ".", MessageBoxButtons.OK);
 				return;
@@ -499,12 +580,7 @@ namespace CodeImp.DoomBuilder.Windows
 			
             foreach(Linedef l in lines)
             {
-                int front = frontsector.GetResult(l.Front == null ? -1 : l.Front.Sector.Index);
-                int back = backsector.GetResult(l.Back == null ? -1 : l.Back.Sector.Index);
-                Sector fs = front >= 0 ? General.Map.Map.GetSectorByIndex(front) : null;
-                Sector bs = back >= 0 ? General.Map.Map.GetSectorByIndex(back) : null;
-                if((frontside.CheckState == CheckState.Checked && fs != null && fs.HasVirtualFlat) ||
-                    (backside.CheckState == CheckState.Checked && bs != null && bs.HasVirtualFlat))
+                if(frontcontrols.ReferencesVirtualFlat(l) || backcontrols.ReferencesVirtualFlat(l))
                 {
                     General.ShowWarningMessage("A virtual false-flat donor cannot be assigned to a linedef.", MessageBoxButtons.OK);
                     return;
@@ -526,13 +602,8 @@ namespace CodeImp.DoomBuilder.Windows
 				}
 				
                 l.Activate -= (l.Activate & 511);
-                SetActivationFlag(l, activationtypered, 512);
-                SetActivationFlag(l, activationtypeblue, 1024);
-                SetActivationFlag(l, activationtypeyellow, 2048);
-                SetActivationFlag(l, activationtypecross, 4096);
-                SetActivationFlag(l, activationtypeshoot, 8192);
-                SetActivationFlag(l, activationtypeuse, 16384);
-                SetActivationFlag(l, activationtyperepeat, 32768);
+                foreach(KeyValuePair<CheckBox, int> flag in activationflags)
+                    SetActivationFlag(l, flag.Key, flag.Value);
 
                 SetSwitchMask(l);
 				
@@ -540,75 +611,9 @@ namespace CodeImp.DoomBuilder.Windows
 				l.Tag = General.Clamp(tag.GetResult(l.Tag), General.Map.FormatInterface.MinTag, General.Map.FormatInterface.MaxTag);
 				if(!action.Empty) l.Action = action.Value;
 				
-				// Remove front side?
-				if((l.Front != null) && (frontside.CheckState == CheckState.Unchecked))
-				{
-					l.Front.Dispose();
-				}
-				// Create or modify front side?
-				else if(frontside.CheckState == CheckState.Checked)
-				{
-					// Make sure we have a valid sector (make a new one if needed)
-					if(l.Front != null) index = l.Front.Sector.Index; else index = -1;
-					index = frontsector.GetResult(index);
-					if((index > -1) && (index < General.Map.Map.Sectors.Count))
-					{
-						s = General.Map.Map.GetSectorByIndex(index);
-						if(s == null) s = General.Map.Map.CreateSector();
-						if(s != null)
-						{
-							// Create new sidedef?
-							if(l.Front == null) General.Map.Map.CreateSidedef(l, true, s);
-							if(l.Front != null)
-							{
-								// Change sector?
-								if(l.Front.Sector != s) l.Front.SetSector(s);
-
-								// Apply settings
-								l.Front.OffsetX = General.Clamp(frontoffsetx.GetResult(l.Front.OffsetX), General.Map.FormatInterface.MinTextureOffset, General.Map.FormatInterface.MaxTextureOffset);
-								l.Front.OffsetY = General.Clamp(frontoffsety.GetResult(l.Front.OffsetY), General.Map.FormatInterface.MinTextureOffset, General.Map.FormatInterface.MaxTextureOffset);
-								l.Front.SetTextureHigh(fronthigh.GetResult(l.Front.HighTexture));
-								l.Front.SetTextureMid(frontmid.GetResult(l.Front.MiddleTexture));
-								l.Front.SetTextureLow(frontlow.GetResult(l.Front.LowTexture));
-							}
-						}
-					}
-				}
-
-				// Remove back side?
-				if((l.Back != null) && (backside.CheckState == CheckState.Unchecked))
-				{
-					l.Back.Dispose();
-				}
-				// Create or modify back side?
-				else if(backside.CheckState == CheckState.Checked)
-				{
-					// Make sure we have a valid sector (make a new one if needed)
-					if(l.Back != null) index = l.Back.Sector.Index; else index = -1;
-					index = backsector.GetResult(index);
-					if((index > -1) && (index < General.Map.Map.Sectors.Count))
-					{
-						s = General.Map.Map.GetSectorByIndex(index);
-						if(s == null) s = General.Map.Map.CreateSector();
-						if(s != null)
-						{
-							// Create new sidedef?
-							if(l.Back == null) General.Map.Map.CreateSidedef(l, false, s);
-							if(l.Back != null)
-							{
-								// Change sector?
-								if(l.Back.Sector != s) l.Back.SetSector(s);
-
-								// Apply settings
-								l.Back.OffsetX = General.Clamp(backoffsetx.GetResult(l.Back.OffsetX), General.Map.FormatInterface.MinTextureOffset, General.Map.FormatInterface.MaxTextureOffset);
-								l.Back.OffsetY = General.Clamp(backoffsety.GetResult(l.Back.OffsetY), General.Map.FormatInterface.MinTextureOffset, General.Map.FormatInterface.MaxTextureOffset);
-								l.Back.SetTextureHigh(backhigh.GetResult(l.Back.HighTexture));
-								l.Back.SetTextureMid(backmid.GetResult(l.Back.MiddleTexture));
-								l.Back.SetTextureLow(backlow.GetResult(l.Back.LowTexture));
-							}
-						}
-					}
-				}
+				// Apply the sides in the original order.
+				frontcontrols.Apply(l);
+				backcontrols.Apply(l);
 			}
 
 
@@ -649,76 +654,45 @@ namespace CodeImp.DoomBuilder.Windows
 			hlpevent.Handled = true;
 		}
 
+        // Only a definitely checked choice clears its siblings. In WinForms,
+        // .Checked is also true for an indeterminate (mixed selection) checkbox.
+        private static void CheckExclusiveSwitchChoice(CheckBox choice, CheckBox first, CheckBox second)
+        {
+            if(choice.CheckState == CheckState.Checked)
+            {
+                first.Checked = false;
+                second.Checked = false;
+            }
+        }
+
         private void chkSwitchDisplayUpper_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchDisplayUpper.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchDisplayLower.Checked = false;
-                this.chkSwitchDisplayMiddle.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchDisplayUpper, chkSwitchDisplayLower, chkSwitchDisplayMiddle);
         }
 
         private void chkSwitchDisplayMiddle_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchDisplayMiddle.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchDisplayLower.Checked = false;
-                this.chkSwitchDisplayUpper.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchDisplayMiddle, chkSwitchDisplayLower, chkSwitchDisplayUpper);
         }
 
         private void chkSwitchDisplayLower_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchDisplayLower.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchDisplayUpper.Checked = false;
-                this.chkSwitchDisplayMiddle.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchDisplayLower, chkSwitchDisplayUpper, chkSwitchDisplayMiddle);
         }
 
         private void chkSwitchTextureUpper_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchTextureUpper.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchTextureLower.Checked = false;
-                this.chkSwitchTextureMiddle.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchTextureUpper, chkSwitchTextureLower, chkSwitchTextureMiddle);
         }
 
         private void chkSwitchTextureMiddle_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchTextureMiddle.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchTextureLower.Checked = false;
-                this.chkSwitchTextureUpper.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchTextureMiddle, chkSwitchTextureLower, chkSwitchTextureUpper);
         }
 
         private void chkSwitchTextureLower_CheckedChanged_1(object sender, EventArgs e)
         {
-            // styd: .Checked is ALSO true for CheckState.Indeterminate in WinForms,
-            // which made this cascade fire and wipe out sibling checkboxes' mixed
-            // state during multi-selection. Only cascade when definitely checked.
-            if (this.chkSwitchTextureLower.CheckState == CheckState.Checked)
-            {
-                this.chkSwitchTextureUpper.Checked = false;
-                this.chkSwitchTextureMiddle.Checked = false;
-            }
+            CheckExclusiveSwitchChoice(chkSwitchTextureLower, chkSwitchTextureUpper, chkSwitchTextureMiddle);
         }
 	}
 }
