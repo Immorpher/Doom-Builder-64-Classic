@@ -544,12 +544,6 @@ namespace CodeImp.DoomBuilder.Windows
 			backgroup.Enabled = (backside.CheckState != CheckState.Unchecked);
 		}
 
-		// This selects all text in a textbox
-		private void SelectAllText(object sender, EventArgs e)
-		{
-			(sender as TextBox).SelectAll();
-		}
-
 		// Apply clicked
 		private void apply_Click(object sender, EventArgs e)
 		{

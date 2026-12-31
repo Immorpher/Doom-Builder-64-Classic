@@ -47,7 +47,7 @@ namespace CodeImp.DoomBuilder.Data
 		#region ================== Variables
 		
 		// Data containers
-		private List<DataReader> containers;
+		private List<WADReader> containers;
 
 		// Doom 64 texture animations (ANIMDEFS)
 		private TextureAnimations animations;
@@ -234,14 +234,13 @@ namespace CodeImp.DoomBuilder.Data
 		internal void Load(DataLocationList locations)
 		{
 			int texcount, spritecount;
-			DataReader c;
 			
 			// Remember the state of the resource files as they are right now
 			resourcelocations = new List<DataLocation>(locations);
 			UpdateResourceStamps();
 			
 			// Create collections
-			containers = new List<DataReader>();
+			containers = new List<WADReader>();
 			textures = new Dictionary<long, ImageData>();
             thingpalettes = new Dictionary<string, Playpal>();
 			flats = new Dictionary<long, ImageData>();
@@ -271,23 +270,12 @@ namespace CodeImp.DoomBuilder.Data
 			// Go for all locations
 			foreach(DataLocation dl in locations)
 			{
-				// Nothing chosen yet
-				c = null;
-
-				// TODO: Make this work more elegant using reflection.
-				// Make DataLocation.type of type Type and assign the
-				// types of the desired reader classes.
-
+				// Doom 64 resources are WADs. Ignore old unsupported resource types.
+				if(dl.type != DataLocation.RESOURCE_WAD) continue;
+				WADReader c;
 				try
 				{
-					// Choose container type
-					switch(dl.type)
-					{
-						// WAD file container
-						case DataLocation.RESOURCE_WAD:
-							c = new WADReader(dl);
-							break;
-					}
+					c = new WADReader(dl);
 				}
 				catch(Exception e)
 				{
@@ -298,11 +286,8 @@ namespace CodeImp.DoomBuilder.Data
 				}	
 
 				// Add container
-				if(c != null)
-				{
-					containers.Add(c);
-					resourcetextures.Add(c.TextureSet);
-				}
+				containers.Add(c);
+				resourcetextures.Add(c.TextureSet);
 			}
 			
 			// Load stuff
@@ -330,7 +315,7 @@ namespace CodeImp.DoomBuilder.Data
 					flatnames.Add(texture.Value.Name);
 				}
 
-				foreach(DataReader dr in containers)
+				foreach(WADReader dr in containers)
 					dr.TextureSet.ExposeTexturesAsFlats();
 			}
 
@@ -351,9 +336,8 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(KeyValuePair<long, ImageData> img in textures)
 			{
 				// Add to all sets where it matches
-				bool matchfound = false;
 				foreach(MatchingTextureSet ms in texturesets)
-					matchfound |= ms.AddTexture(img.Value);
+					ms.AddTexture(img.Value);
 
 				// Add to all
 				alltextures.AddTexture(img.Value);
@@ -363,9 +347,8 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(KeyValuePair<long, ImageData> img in flats)
 			{
 				// Add to all sets where it matches
-				bool matchfound = false;
 				foreach(MatchingTextureSet ms in texturesets)
-					matchfound |= ms.AddFlat(img.Value);
+					ms.AddFlat(img.Value);
 				
 				// Add to all
 				alltextures.AddFlat(img.Value);
@@ -399,7 +382,7 @@ namespace CodeImp.DoomBuilder.Data
 			foreach(KeyValuePair<string, ImageData> i in palettesprites) i.Value.Dispose();
 			
 			// Dispose containers
-			foreach(DataReader c in containers) c.Dispose();
+			foreach(WADReader c in containers) c.Dispose();
 			containers.Clear();
 
             // Trash collections
@@ -464,10 +447,8 @@ namespace CodeImp.DoomBuilder.Data
 		{
 			List<List<string>> sources = new List<List<string>>();
 			stock = null;
-			foreach(DataReader dr in containers)
+			foreach(WADReader wr in containers)
 			{
-				WADReader wr = dr as WADReader;
-				if(wr == null) continue;
 				List<string> names = wr.GetTextureNamesInOrder();
 				if((stock == null) && wr.IsIWAD) stock = names;
 				sources.Add(names);
@@ -523,7 +504,7 @@ namespace CodeImp.DoomBuilder.Data
 			StopBackgroundLoader();
 			
 			// Go for all containers
-			foreach(DataReader d in containers)
+			foreach(WADReader d in containers)
 			{
 				// Suspend
 				General.WriteLogLine("Suspended data resource '" + d.Location.location + "'");
@@ -535,7 +516,7 @@ namespace CodeImp.DoomBuilder.Data
 		internal void Resume()
 		{
 			// Go for all containers
-			foreach(DataReader d in containers)
+			foreach(WADReader d in containers)
 			{
 				try
 				{
@@ -821,34 +802,31 @@ namespace CodeImp.DoomBuilder.Data
 			HashSet<string> knownnames = new HashSet<string>(General.Map.TextureHashName, StringComparer.Ordinal);
 
 			// Go for all opened containers
-			foreach(DataReader dr in containers)
+			foreach(WADReader dr in containers)
 			{
 				// Load textures
 				images = dr.LoadTextures();
-				if(images != null)
+				// Go for all textures
+				foreach(ImageData img in images)
 				{
-					// Go for all textures
-					foreach(ImageData img in images)
+					// Compute the hash once for both the resource's collision check
+					// and the map's ordered name table.
+					uint hash = WADReader.GetTextureNameHash(img.Name);
+					dr.TextureSet.AddTexture(img, hash);
+					if(knownnames.Add(img.Name))
 					{
-						// Compute the hash once for both the resource's collision check
-						// and the map's ordered name table.
-						uint hash = WADReader.GetTextureNameHash(img.Name);
-						dr.TextureSet.AddTexture(img, hash);
-						if(knownnames.Add(img.Name))
-						{
-							General.Map.TextureHashKey.Add(hash);
-							General.Map.TextureHashName.Add(img.Name);
-						}
-
-						// Add or replace in textures list
-						textures.Remove(img.LongName);
-						textures.Add(img.LongName, img);
-						if(firsttexture == 0) firsttexture = img.LongName;
-						counter++;
-						
-						// Add to preview manager
-						previews.AddImage(img);
+						General.Map.TextureHashKey.Add(hash);
+						General.Map.TextureHashName.Add(img.Name);
 					}
+
+					// Add or replace in textures list
+					textures.Remove(img.LongName);
+					textures.Add(img.LongName, img);
+					if(firsttexture == 0) firsttexture = img.LongName;
+					counter++;
+
+					// Add to preview manager
+					previews.AddImage(img);
 				}
 			}
 			
@@ -889,23 +867,17 @@ namespace CodeImp.DoomBuilder.Data
 			}
 		}
 
-		// This returns a specific texture stream
-		internal Stream GetTextureData(string pname)
+		// Each read returns a new buffer from the resource with highest priority.
+		internal byte[] GetTextureBytes(string name)
 		{
-			Stream texture;
-
-			// Go for all opened containers
 			for(int i = containers.Count - 1; i >= 0; i--)
 			{
-				// This contain provides this texture?
-				texture = containers[i].GetTextureData(pname);
-				if(texture != null) return texture;
+				byte[] data = containers[i].GetTextureBytes(name);
+				if(data != null) return data;
 			}
-
-			// No such texture found
 			return null;
 		}
-		
+
 		// This checks if a given texture is known
 		public bool GetTextureExists(string name)
 		{
@@ -1048,10 +1020,9 @@ namespace CodeImp.DoomBuilder.Data
         {
             // Gather the names of all sprites, so that the rotations of each thing sprite can be found
             List<string> spritenames = new List<string>();
-            foreach(DataReader dr in containers)
+            foreach(WADReader dr in containers)
             {
-                IEnumerable<string> names = dr.GetSpriteNames();
-                if(names != null) spritenames.AddRange(names);
+                spritenames.AddRange(dr.GetSpriteNames());
             }
 
             // Go for all things
@@ -1084,79 +1055,43 @@ namespace CodeImp.DoomBuilder.Data
             return sprites.Count;
         }
 
-        // This makes (or finds) the image of a thing sprite
+        // Find or register the image; actual decoding is deferred to the image loader.
         private ImageData LoadThingSpriteImage(string spritename, long spritelongname, int palindex)
         {
-            ImageData image = null;
+            // Palette variants must not share a cached image with the default palette.
+            if(palindex > 0) return GetSpriteImage(spritename, palindex);
 
-            // styd: use the palette-aware lookup — thing types sharing the same sprite name
-            // (e.g. Imp / Nightmare Imp both use "TROOA2A8") but a different PalIndex must
-            // NOT share one cached ImageData instance, or only the first-loaded type's palette
-            // ever gets applied.
-            if (palindex > 0)
-            {
-                image = GetSpriteImage(spritename, palindex);
-            }
-            else if (!sprites.ContainsKey(spritelongname))
-            {
-                // Find sprite data
-                Stream spritedata = GetSpriteData(spritename);
-                if(spritedata != null)
-                {
-                    // Make new sprite image
-                    image = new SpriteImage(spritename);
+            ImageData image;
+            if(sprites.TryGetValue(spritelongname, out image)) return image;
+            if(!ResourceSpriteExists(spritename)) return null;
 
-                    // Add to collection
-                    sprites.Add(spritelongname, image);
-                }
-            }
-            else
-            {
-                image = sprites[spritelongname];
-            }
-
+            image = new SpriteImage(spritename);
+            sprites.Add(spritelongname, image);
             return image;
         }
 
-        // This returns a specific patch stream
-        internal Stream GetSpriteData(string pname)
+		// Read the sprite from the resource with highest priority.
+		internal byte[] GetSpriteBytes(string name)
 		{
-			if(!string.IsNullOrEmpty(pname))
+			if(!string.IsNullOrEmpty(name))
 			{
-				// Go for all opened containers
 				for(int i = containers.Count - 1; i >= 0; i--)
 				{
-					// This contain provides this patch?
-					Stream spritedata = containers[i].GetSpriteData(pname);
-					if(spritedata != null) return spritedata;
+					byte[] data = containers[i].GetSpriteBytes(name);
+					if(data != null) return data;
 				}
 			}
-			
-			// No such patch found
 			return null;
 		}
 
-		// This tests if a given sprite can be found
-		internal bool GetSpriteExists(string pname)
+		// Use the same resource priority without reading any lump bytes.
+		private bool ResourceSpriteExists(string name)
 		{
-			if(!string.IsNullOrEmpty(pname))
-			{
-				long longname = Lump.MakeLongName(pname);
-				if(sprites.ContainsKey(longname))
-					return true;
-
-				// Go for all opened containers
-				for(int i = containers.Count - 1; i >= 0; i--)
-				{
-					// This contain provides this patch?
-					if(containers[i].GetSpriteExists(pname)) return true;
-				}
-			}
-			
-			// No such patch found
+			for(int i = containers.Count - 1; i >= 0; i--)
+				if(containers[i].GetSpriteExists(name)) return true;
 			return false;
 		}
-		
+
 		// This loads the internal sprites
 		private void LoadInternalSprites()
 		{
@@ -1210,42 +1145,15 @@ namespace CodeImp.DoomBuilder.Data
 				// Get the long name
 				long longname = Lump.MakeLongName(name);
 
-				// Sprite already loaded?
-				if(sprites.ContainsKey(longname))
-				{
-					// Return exiting sprite
-					return sprites[longname];
-				}
-				else
-				{
-					Stream spritedata = null;
-					
-					// Go for all opened containers
-					for(int i = containers.Count - 1; i >= 0; i--)
-					{
-						// This contain provides this sprite?
-						spritedata = containers[i].GetSpriteData(name);
-						if(spritedata != null) break;
-					}
-					
-					// Found anything?
-					if(spritedata != null)
-					{
-						// Make new sprite image
-						SpriteImage image = new SpriteImage(name);
+				ImageData image;
+				if(sprites.TryGetValue(longname, out image)) return image;
 
-						// Add to collection
-						sprites.Add(longname, image);
+				if(!ResourceSpriteExists(name))
+					return new UnknownImage(Properties.Resources.UnknownImage);
 
-						// Return result
-						return image;
-					}
-					else
-					{
-						// Return null image
-						return new UnknownImage(Properties.Resources.UnknownImage);
-					}
-				}
+				image = new SpriteImage(name);
+				sprites.Add(longname, image);
+				return image;
 			}
 		}
 
@@ -1267,35 +1175,15 @@ namespace CodeImp.DoomBuilder.Data
 
             string cachekey = name.Trim().ToUpperInvariant() + "#" + palindex;
 
-            if (palettesprites.ContainsKey(cachekey))
-            {
-                return palettesprites[cachekey];
-            }
-            else
-            {
-                Stream spritedata = null;
+            ImageData image;
+            if(palettesprites.TryGetValue(cachekey, out image)) return image;
 
-                // Go for all opened containers
-                for (int i = containers.Count - 1; i >= 0; i--)
-                {
-                    spritedata = containers[i].GetSpriteData(name);
-                    if (spritedata != null) break;
-                }
+            if(!ResourceSpriteExists(name))
+                return new UnknownImage(Properties.Resources.UnknownImage);
 
-                if (spritedata != null)
-                {
-                    SpriteImage image = new SpriteImage(name);
-                    image.PalIndex = palindex;
-
-                    palettesprites.Add(cachekey, image);
-
-                    return image;
-                }
-                else
-                {
-                    return new UnknownImage(Properties.Resources.UnknownImage);
-                }
-            }
+            image = new SpriteImage(name) { PalIndex = palindex };
+            palettesprites.Add(cachekey, image);
+            return image;
         }
 
         #endregion
@@ -1343,20 +1231,12 @@ namespace CodeImp.DoomBuilder.Data
 		// Returns false when not found
 		internal bool FindFirstIWAD(out DataLocation result)
 		{
-			// Go for all data containers
-			foreach(DataReader dr in containers)
+			foreach(WADReader wr in containers)
 			{
-				// Container is a WAD file?
-				if(dr is WADReader)
+				if(wr.IsIWAD)
 				{
-					// Check if it is an IWAD
-					WADReader wr = dr as WADReader;
-					if(wr.IsIWAD)
-					{
-						// Return location!
-						result = wr.Location;
-						return true;
-					}
+					result = wr.Location;
+					return true;
 				}
 			}
 

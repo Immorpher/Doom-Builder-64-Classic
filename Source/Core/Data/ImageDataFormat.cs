@@ -31,12 +31,6 @@ namespace CodeImp.DoomBuilder.Data
 {
 	internal static class ImageDataFormat
 	{
-		// Input guess formats
-		public const int UNKNOWN = 0;			// No clue.
-		public const int DOOMPICTURE = 1;		// Could be Doom Picture format	(column list rendered data)
-		public const int DOOMFLAT = 2;			// Could be Doom Flat format	(raw 8-bit pixel data)
-		public const int DOOMCOLORMAP = 3;		// Could be Doom Colormap format (raw 8-bit pixel palette mapping)
-		
 		// File format signatures
 		private static readonly int[] PNG_SIGNATURE = new int[] { 137, 80, 78, 71, 13, 10, 26, 10 };
 		private static readonly int[] GIF_SIGNATURE = new int[] { 71, 73, 70 };

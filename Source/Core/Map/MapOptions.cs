@@ -106,9 +106,6 @@ namespace CodeImp.DoomBuilder.Map
 		// Constructor to load from Doom Builder Map Settings Configuration
 		internal MapOptions(Configuration cfg, string mapname)
 		{
-			IDictionary resinfo;
-			DataLocation res;
-			
 			// Initialize
 			this.previousname = "";
 			this.currentname = mapname;
@@ -120,27 +117,9 @@ namespace CodeImp.DoomBuilder.Map
 			// Read map configuration
 			this.mapconfig.Root = cfg.ReadSetting("maps." + mapname, new Hashtable());
 
-			// Resources
-			IDictionary reslist = this.mapconfig.ReadSetting("resources", new Hashtable());
-			foreach(DictionaryEntry mp in reslist)
-			{
-				// Item is a structure?
-				if(mp.Value is IDictionary)
-				{
-					// Create resource
-					resinfo = (IDictionary)mp.Value;
-					res = new DataLocation();
-					
-					// Copy information from Configuration to ResourceLocation
-					if(resinfo.Contains("type") && (resinfo["type"] is int)) res.type = (int)resinfo["type"];
-					if(resinfo.Contains("location") && (resinfo["location"] is string)) res.location = (string)resinfo["location"];
-					if(resinfo.Contains("textures") && (resinfo["textures"] is bool)) res.option1 = (bool)resinfo["textures"];
-					if(resinfo.Contains("flats") && (resinfo["flats"] is bool)) res.option2 = (bool)resinfo["flats"];
-
-					// Add resource
-					AddResource(res);
-				}
-			}
+			// Resources: share the config reader, including the not-for-testing flag.
+			foreach(DataLocation res in new DataLocationList(mapconfig, "resources"))
+				AddResource(res);
 
 			// Scripts
 			IDictionary scplist = this.mapconfig.ReadSetting("scripts", new Hashtable());
@@ -287,39 +266,6 @@ namespace CodeImp.DoomBuilder.Map
 		public override string ToString()
 		{
 			return currentname;
-		}
-		
-		// This returns the UDMF field type
-		internal int GetUniversalFieldType(string elementname, string fieldname, int defaulttype)
-		{
-			int type;
-			
-			// Check if the field type is set in the game configuration
-			type = General.Map.Config.ReadSetting("universalfields." + elementname + "." + fieldname + ".type", -1);
-			if(type == -1)
-			{
-				// Read from map configuration
-				type = mapconfig.ReadSetting("fieldtypes." + elementname + "." + fieldname, defaulttype);
-			}
-
-			return type;
-		}
-
-		// This stores the UDMF field type
-		internal void SetUniversalFieldType(string elementname, string fieldname, int type)
-		{
-			// Check if the type of this field is not set in the game configuration
-			if(General.Map.Config.ReadSetting("universalfields." + elementname + "." + fieldname + ".type", -1) == -1)
-			{
-				// Write type to map configuration
-				mapconfig.WriteSetting("fieldtypes." + elementname + "." + fieldname, type);
-			}
-		}
-		
-		// This removes all UDMF field types
-		internal void ForgetUniversalFieldTypes()
-		{
-			mapconfig.DeleteSetting("fieldtypes");
 		}
 		
 		#endregion

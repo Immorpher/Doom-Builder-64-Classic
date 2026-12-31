@@ -245,17 +245,6 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			General.Interface.RedrawDisplay();
 		}
 
-		// This returns the position of the highlighted item
-		private Vector2D GetHighlightedPosition()
-		{
-			if(highlighted is Vertex)
-				return (highlighted as Vertex).Position;
-			else if(highlighted is Thing)
-				return (highlighted as Thing).Position;
-			else
-				throw new Exception("Highlighted element type is not supported.");
-		}
-		
 		// This highlights a new vertex
 		protected void Highlight(MapElement h)
 		{

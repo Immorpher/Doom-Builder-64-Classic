@@ -178,9 +178,13 @@ namespace CodeImp.DoomBuilder.VisualModes
 			allgeometry.Add(geo);
 			if(geo.Sidedef != null)
 			{
-				if(!sidedefgeometry.ContainsKey(geo.Sidedef))
-					sidedefgeometry[geo.Sidedef] = new List<VisualGeometry>(3);
-				sidedefgeometry[geo.Sidedef].Add(geo);
+				List<VisualGeometry> parts;
+				if(!sidedefgeometry.TryGetValue(geo.Sidedef, out parts))
+				{
+					parts = new List<VisualGeometry>(3);
+					sidedefgeometry.Add(geo.Sidedef, parts);
+				}
+				parts.Add(geo);
 			}
 			else
 			{
@@ -200,10 +204,8 @@ namespace CodeImp.DoomBuilder.VisualModes
 		// This gets the geometry list for the specified sidedef
 		public List<VisualGeometry> GetSidedefGeometry(Sidedef sd)
 		{
-			if(sidedefgeometry.ContainsKey(sd))
-				return sidedefgeometry[sd];
-			else
-				return new List<VisualGeometry>();
+			List<VisualGeometry> parts;
+			return sidedefgeometry.TryGetValue(sd, out parts) ? parts : new List<VisualGeometry>();
 		}
 		
 		#endregion

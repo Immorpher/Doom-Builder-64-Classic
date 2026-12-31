@@ -97,13 +97,6 @@ namespace CodeImp.DoomBuilder.Windows
 		
 		#endregion
 
-		#region ================== Delegates
-
-		private delegate void CallUpdateStatusIcon();
-		private delegate void CallImageDataLoaded(ImageData img);
-
-		#endregion
-
 		#region ================== Variables
 
 		// Position/size

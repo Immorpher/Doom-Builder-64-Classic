@@ -172,7 +172,6 @@
     <Compile Include="Geometry\Vector3D.cs" />
     <Compile Include="Geometry\Line3D.cs" />
     <Compile Include="Data\ImageDataFormat.cs" />
-    <Compile Include="Data\DataReader.cs" />
     <Compile Include="Data\DataLocationList.cs" />
     <Compile Include="Data\DataManager.cs" />
     <Compile Include="Data\WADReader.cs" />
@@ -181,6 +180,7 @@
     <Compile Include="IO\UniversalParser.cs" />
     <Compile Include="IO\UniversalStreamReader.cs" />
     <Compile Include="IO\UniversalStreamWriter.cs" />
+    <Compile Include="IO\GeometryStreamFields.cs" />
     <Compile Include="Map\MapElement.cs" />
     <Compile Include="Map\EnhancedSurfaceEditor.cs" />
     <Compile Include="Map\SelectableElement.cs" />

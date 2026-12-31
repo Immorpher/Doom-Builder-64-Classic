@@ -337,21 +337,6 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			General.Editing.CancelMode();
 		}
 
-		private void tbSectorDepth_TextChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
-		private void rdbFront_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
-		private void rdbBack_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
 		private void tabcontrol_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			if (General.Map.Map.GetSelectedLinedefs(true).Count == 1)
@@ -380,11 +365,6 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 
 			DoRedrawDisplay();
 			ComputeHeights();
-		}
-
-		private void tbAutoNumSectors_TextChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
 		}
 
 		private void numberofsectors_WhenTextChanged(object sender, EventArgs e)
@@ -536,11 +516,6 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			DoRedrawDisplay();
 		}
 
-		private void onecontrolpoint_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
 		private void StairSectorBuilderForm_Shown(object sender, EventArgs e)
 		{
 			if (General.Map.Map.GetSelectedLinedefs(true).Count == 1 || General.Map.Map.SelectedSectorsCount > 0)
@@ -660,11 +635,6 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			}
         }
 
-		private void firstisback_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
 		private void StairSectorBuilderForm_FormClosing(object sender, FormClosingEventArgs e)
 		{
 			// User closing the window?
@@ -675,26 +645,6 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
                 // Let WM_CLOSE finish before the mode disposes this form.
                 BeginInvoke(new MethodInvoker(delegate { if (!IsDisposed) General.Editing.CancelMode(); }));
 			}
-		}
-
-		private void lastisback_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
-		private void acflipping1_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
-		private void acflipping2_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
-		}
-
-		private void acflipping3_CheckedChanged(object sender, EventArgs e)
-		{
-			DoRedrawDisplay();
 		}
 
 		private void floorbase_WhenTextChanged(object sender, EventArgs e)
@@ -957,14 +907,5 @@ namespace CodeImp.DoomBuilder.StairSectorBuilderMode
 			}
 		}
 
-		private void floorbasegetter_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-		{
-			floorbase.Text = originalfloorbase.ToString();
-		}
-
-		private void ceilingbasegetter_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-		{
-			ceilingbase.Text = originalceilingbase.ToString();
-		}
 	}
 }

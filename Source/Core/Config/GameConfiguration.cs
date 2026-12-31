@@ -60,7 +60,6 @@ namespace CodeImp.DoomBuilder.Config
         private string invisibleflag;   // villsa
         private string monsterblockflag;    // villsa
         private string secretflag;  // villsa
-        private string tagonlyflag; // villsa
         private string noblockmapflag;      // "No Blockmap (BSP64 En.)" flag
         private string hideonautomapflag;   // "Hide on Automap" flag
         private string showonautomapflag;   // "Show on Automap" flag
@@ -118,7 +117,7 @@ namespace CodeImp.DoomBuilder.Config
 		// Sectors
         private Dictionary<string, string> sectorflags; // villsa
         private List<string> sortedsectorflags; // villsa
-        private List<FlagTranslation> sectorflagstranslation; // villsa
+
 		private Dictionary<int, SectorEffectInfo> sectoreffects;
 		private List<SectorEffectInfo> sortedsectoreffects;
 		private StepsList brightnesslevels;
@@ -150,7 +149,8 @@ namespace CodeImp.DoomBuilder.Config
         public string InvisibleFlag { get { return invisibleflag; } }   // villsa
         public string MonsterblockFlag { get { return monsterblockflag; } }   // villsa
         public string SecretFlag { get { return secretflag; } }   // villsa
-        public string TagonlyFlag { get { return tagonlyflag; } }   // villsa
+        // Compatibility property; tag-only status is calculated by Linedef.
+        public string TagonlyFlag { get { return null; } }
         public string NoBlockmapFlag { get { return noblockmapflag; } }
         public string HideOnAutomapFlag { get { return hideonautomapflag; } }
         public string ShowOnAutomapFlag { get { return showonautomapflag; } }
@@ -183,8 +183,8 @@ namespace CodeImp.DoomBuilder.Config
 		public IDictionary MapLumpNames { get { return maplumpnames; } }
 		public Dictionary<string, MapLumpInfo> MapLumps { get { return maplumps; } }
 
-		// Texture and sprite sources. Legacy range properties are kept for
-		// plugin compatibility, but the core Doom 64 loader no longer uses them.
+		// Texture and sprite ranges are used by the WAD reader. The other range
+		// properties are retained only for plugin compatibility.
 		public IDictionary TextureRanges { get { return textureranges; } }
 		public IDictionary FlatRanges { get { return flatranges; } }
 		public IDictionary PatchRanges { get { return patchranges; } }
@@ -207,7 +207,7 @@ namespace CodeImp.DoomBuilder.Config
 		// Sectors
         public IDictionary<string, string> SectorFlags { get { return sectorflags; } } // villsa
         public List<string> SortedSectorFlags { get { return sortedsectorflags; } } // villsa
-        public List<FlagTranslation> SectorFlagsTranslation { get { return sectorflagstranslation; } } // villsa
+
 		public IDictionary<int, SectorEffectInfo> SectorEffects { get { return sectoreffects; } }
 		public List<SectorEffectInfo> SortedSectorEffects { get { return sortedsectoreffects; } }
 		public StepsList BrightnessLevels { get { return brightnesslevels; } }
@@ -226,8 +226,6 @@ namespace CodeImp.DoomBuilder.Config
 		// Constructor
 		internal GameConfiguration(Configuration cfg)
 		{
-			object obj;
-			
 			// Initialize
 			this.cfg = cfg;
 			this.thingflags = new Dictionary<string, string>();
@@ -253,7 +251,7 @@ namespace CodeImp.DoomBuilder.Config
 			this.brightnesslevels = new StepsList();
             this.sectorflags = new Dictionary<string, string>(); // villsa
             this.sortedsectorflags = new List<string>(); // villsa
-            this.sectorflagstranslation = new List<FlagTranslation>(); // villsa
+
 			
 			// Read general settings
 			configname = cfg.ReadSetting("game", "<unnamed game>");
@@ -264,6 +262,7 @@ namespace CodeImp.DoomBuilder.Config
 			defaultflatscale = cfg.ReadSetting("defaultflatscale", 1f);
 			scaledtextureoffsets = cfg.ReadSetting("scaledtextureoffsets", true);
 			formatinterface = cfg.ReadSetting("formatinterface", "");
+			MapSetIO.Create(formatinterface); // Validate the configured map format.
 			mixtexturesflats = cfg.ReadSetting("mixtexturesflats", false);
 			testparameters = cfg.ReadSetting("testparameters", "");
 			testshortpaths = cfg.ReadSetting("testshortpaths", false);
@@ -278,36 +277,19 @@ namespace CodeImp.DoomBuilder.Config
 			bottomboundary = cfg.ReadSetting("bottomboundary", -32768);
 			doomlightlevels = cfg.ReadSetting("doomlightlevels", true);
 			
-			// Flags have special (invariant culture) conversion
-			// because they are allowed to be written as integers in the configs
-            obj = cfg.ReadSettingObject("invisibleflag", 0);    // villsa
-            if (obj is int) invisibleflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else invisibleflag = obj.ToString(); // villsa
-            obj = cfg.ReadSettingObject("blockmonsterflag", 0);    // villsa
-            if (obj is int) monsterblockflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else monsterblockflag = obj.ToString(); // villsa
-            obj = cfg.ReadSettingObject("secretflag", 0);    // villsa
-            if (obj is int) secretflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else secretflag = obj.ToString(); // villsa
-            obj = cfg.ReadSettingObject("noblockmapflag", 0);
-            if (obj is int) noblockmapflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else noblockmapflag = obj.ToString();
-            obj = cfg.ReadSettingObject("hideonautomapflag", 0);
-            if (obj is int) hideonautomapflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else hideonautomapflag = obj.ToString();
-            obj = cfg.ReadSettingObject("showonautomapflag", 0);
-            if (obj is int) showonautomapflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else showonautomapflag = obj.ToString();
-            obj = cfg.ReadSettingObject("invisibleflag", 0);    // villsa
-            if (obj is int) invisibleflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else invisibleflag = obj.ToString(); // villsa
+			invisibleflag = ReadFlagSetting("invisibleflag");
+			monsterblockflag = ReadFlagSetting("blockmonsterflag");
+			secretflag = ReadFlagSetting("secretflag");
+			noblockmapflag = ReadFlagSetting("noblockmapflag");
+			hideonautomapflag = ReadFlagSetting("hideonautomapflag");
+			showonautomapflag = ReadFlagSetting("showonautomapflag");
+			soundlinedefflag = ReadFlagSetting("soundlinedefflag");
+			singlesidedflag = ReadFlagSetting("singlesidedflag");
+			doublesidedflag = ReadFlagSetting("doublesidedflag");
+			impassableflag = ReadFlagSetting("impassableflag");
+			upperunpeggedflag = ReadFlagSetting("upperunpeggedflag");
+			lowerunpeggedflag = ReadFlagSetting("lowerunpeggedflag");
 
-			obj = cfg.ReadSettingObject("soundlinedefflag", 0);
-			if(obj is int) soundlinedefflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else soundlinedefflag = obj.ToString();
-			obj = cfg.ReadSettingObject("singlesidedflag", 0);
-			if(obj is int) singlesidedflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else singlesidedflag = obj.ToString();
-			obj = cfg.ReadSettingObject("doublesidedflag", 0);
-			if(obj is int) doublesidedflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else doublesidedflag = obj.ToString();
-			obj = cfg.ReadSettingObject("impassableflag", 0);
-			if(obj is int) impassableflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else impassableflag = obj.ToString();
-			obj = cfg.ReadSettingObject("upperunpeggedflag", 0);
-			if(obj is int) upperunpeggedflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else upperunpeggedflag = obj.ToString();
-			obj = cfg.ReadSettingObject("lowerunpeggedflag", 0);
-			if(obj is int) lowerunpeggedflag = ((int)obj).ToString(CultureInfo.InvariantCulture); else lowerunpeggedflag = obj.ToString();
-			
 			// Get map lumps
 			maplumpnames = cfg.ReadSetting("maplumpnames", new Hashtable());
 
@@ -366,11 +348,7 @@ namespace CodeImp.DoomBuilder.Config
 		// This loads the map lumps
 		private void LoadMapLumps()
 		{
-			IDictionary dic;
-			
-			// Get map lumps list
-			dic = cfg.ReadSetting("maplumpnames", new Hashtable());
-			foreach(DictionaryEntry de in dic)
+			foreach(DictionaryEntry de in maplumpnames)
 			{
 				// Make map lumps
 				MapLumpInfo lumpinfo = new MapLumpInfo(de.Key.ToString(), cfg);
@@ -427,21 +405,36 @@ namespace CodeImp.DoomBuilder.Config
 			}
 		}
 		
+		// Flag values can be integers or strings in configuration files.
+		private string ReadFlagSetting(string name)
+		{
+			object value = cfg.ReadSettingObject(name, 0);
+			return value is int ? ((int)value).ToString(CultureInfo.InvariantCulture) : value.ToString();
+		}
+
+		private void LoadFlags(string name, Dictionary<string, string> flags)
+		{
+			IDictionary dic = cfg.ReadSetting(name, new Hashtable());
+			foreach(DictionaryEntry de in dic)
+				flags.Add(de.Key.ToString(), de.Value.ToString());
+		}
+
+		private void LoadFlagTranslations(string name, List<FlagTranslation> translations)
+		{
+			IDictionary dic = cfg.ReadSetting(name, new Hashtable());
+			foreach(DictionaryEntry de in dic)
+				translations.Add(new FlagTranslation(de));
+
+			// Legacy prefab aliases are compared highest first.
+			translations.Sort();
+		}
+
 		// Linedef flags
 		private void LoadLinedefFlags()
 		{
-			IDictionary dic;
-			
-			// Get linedef flags
-			dic = cfg.ReadSetting("linedefflags", new Hashtable());
-			foreach(DictionaryEntry de in dic)
-				linedefflags.Add(de.Key.ToString(), de.Value.ToString());
-			
-			// Get translations
-			dic = cfg.ReadSetting("linedefflagstranslation", new Hashtable());
-			foreach(DictionaryEntry de in dic)
-				linedefflagstranslation.Add(new FlagTranslation(de));
-			
+			LoadFlags("linedefflags", linedefflags);
+			LoadFlagTranslations("linedefflagstranslation", linedefflagstranslation);
+
 			// Sort the numeric flags
 			{
 				// Make list for integers that we can sort
@@ -461,8 +454,6 @@ namespace CodeImp.DoomBuilder.Config
 					sortedlinedefflags.Add(i.ToString(CultureInfo.InvariantCulture));
 			}
 			
-			// Sort the flags, because they must be compared highest first!
-			linedefflagstranslation.Sort();
 		}
 
 		// Linedef actions and action categories
@@ -534,23 +525,10 @@ namespace CodeImp.DoomBuilder.Config
 			actioncategories.Sort();
 		}
 
-        // villsa - sector flags
+        // Sector flags
         private void LoadSectorFlags()
         {
-            IDictionary dic;
-
-            // Get sector flags
-            dic = cfg.ReadSetting("sectorflags", new Hashtable());
-            foreach (DictionaryEntry de in dic)
-                sectorflags.Add(de.Key.ToString(), de.Value.ToString());
-
-            // Get translations
-            dic = cfg.ReadSetting("sectorflagstranslation", new Hashtable());
-            foreach (DictionaryEntry de in dic)
-                sectorflagstranslation.Add(new FlagTranslation(de));
-
-            // Sort flags?
-            MapSetIO.Create(formatinterface);
+            LoadFlags("sectorflags", sectorflags);
 
             // Make list for integers that we can sort
             List<int> sortlist = new List<int>(sectorflags.Count);
@@ -567,8 +545,6 @@ namespace CodeImp.DoomBuilder.Config
             foreach (int i in sortlist)
                 sortedsectorflags.Add(i.ToString(CultureInfo.InvariantCulture));
 
-            // Sort the flags, because they must be compared highest first!
-            sectorflagstranslation.Sort();
         }
 
 		// Sector effects
@@ -634,20 +610,8 @@ namespace CodeImp.DoomBuilder.Config
 		// Thing flags
 		private void LoadThingFlags()
 		{
-			IDictionary dic;
-
-			// Get linedef flags
-			dic = cfg.ReadSetting("thingflags", new Hashtable());
-			foreach(DictionaryEntry de in dic)
-				thingflags.Add(de.Key.ToString(), de.Value.ToString());
-			
-			// Get translations
-			dic = cfg.ReadSetting("thingflagstranslation", new Hashtable());
-			foreach(DictionaryEntry de in dic)
-				thingflagstranslation.Add(new FlagTranslation(de));
-
-			// Sort the translation flags, because they must be compared highest first!
-			thingflagstranslation.Sort();
+			LoadFlags("thingflags", thingflags);
+			LoadFlagTranslations("thingflagstranslation", thingflagstranslation);
 		}
 
 		// Default thing flags

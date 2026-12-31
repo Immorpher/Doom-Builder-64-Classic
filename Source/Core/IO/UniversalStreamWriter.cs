@@ -34,91 +34,27 @@ namespace CodeImp.DoomBuilder.IO
 {
 	internal class UniversalStreamWriter
 	{
-		#region ================== Constants
+		// The same managed fields are shared by clipboard and prefab streams.
+		private readonly Configuration config;
 
-		// Name of the UDMF configuration file
-		private const string UDMF_CONFIG_NAME = "UDMF.cfg";
-
-		#endregion
-
-		#region ================== Variables
-
-		private Configuration config;
-		private bool remembercustomtypes;
-		
-		#endregion
-
-		#region ================== Properties
-
-		public bool RememberCustomTypes { get { return remembercustomtypes; } set { remembercustomtypes = value; } }
-
-		#endregion
-
-		#region ================== Constructor / Disposer
-
-		// Constructor
 		public UniversalStreamWriter()
 		{
-			// Make configurations
-			config = new Configuration();
-			
-			// Find a resource named UDMF.cfg
-			string[] resnames = General.ThisAssembly.GetManifestResourceNames();
-			foreach(string rn in resnames)
-			{
-				// Found it?
-				if(rn.EndsWith(UDMF_CONFIG_NAME, StringComparison.InvariantCultureIgnoreCase))
-				{
-					// Get a stream from the resource
-					Stream udmfcfg = General.ThisAssembly.GetManifestResourceStream(rn);
-					StreamReader udmfcfgreader = new StreamReader(udmfcfg, Encoding.ASCII);
-
-					// Load configuration from stream
-					config.InputConfiguration(udmfcfgreader.ReadToEnd());
-
-					// Now we add the linedef flags, activations and thing flags
-					// to this list, so that these don't show up in the custom
-					// fields list either. We use true as dummy value (it has no meaning)
-
-					// Add linedef flags
-					foreach(KeyValuePair<string, string> flag in General.Map.Config.LinedefFlags)
-						config.WriteSetting("managedfields.linedef." + flag.Key, true);
-
-					// Add thing flags
-					foreach(KeyValuePair<string, string> flag in General.Map.Config.ThingFlags)
-						config.WriteSetting("managedfields.thing." + flag.Key, true);
-
-					// Done
-					udmfcfgreader.Dispose();
-					udmfcfg.Dispose();
-					break;
-				}
-			}
+			config = GeometryStreamFields.Create(false);
 		}
 
-		#endregion
 
 		#region ================== Writing
 
-		// This writes the structures to a stream
-		// writenamespace may be null to omit writing the namespace to the stream
-		public void Write(MapSet map, Stream stream, string writenamespace)
+		// Write the existing clipboard/prefab text format. All geometry except
+		// optional sidedefs must be present in the selected map.
+		public void Write(MapSet map, Stream stream)
 		{
-			Write(map.Vertices, map.Linedefs, map.Sidedefs, map.Sectors, map.Things, stream, writenamespace);
-		}
-
-		// This writes the structures to a stream
-		// NOTE: writenamespace may be null to omit writing the namespace to the stream.
-		// NOTE: The given structures must be complete, with the exception of the sidedefs.
-		// If there are missing sidedefs, their reference will be removed from the linedefs.
-		public void Write(ICollection<Vertex> vertices, ICollection<Linedef> linedefs,
-						  ICollection<Sidedef> sidedefs, ICollection<Sector> sectors,
-						  ICollection<Thing> things, Stream stream, string writenamespace)
-		{
+			ICollection<Vertex> vertices = map.Vertices;
+			ICollection<Linedef> linedefs = map.Linedefs;
+			ICollection<Sidedef> sidedefs = map.Sidedefs;
+			ICollection<Sector> sectors = map.Sectors;
+			ICollection<Thing> things = map.Things;
 			UniversalParser textmap = new UniversalParser();
-
-			// Begin with fields that must be at the top
-			if(writenamespace != null) textmap.Root.Add("namespace", writenamespace);
 
 			Dictionary<Vertex, int> vertexids = new Dictionary<Vertex, int>();
 			Dictionary<Sidedef, int> sidedefids = new Dictionary<Sidedef, int>();
@@ -128,10 +64,6 @@ namespace CodeImp.DoomBuilder.IO
 			foreach(Vertex v in vertices) vertexids.Add(v, vertexids.Count);
 			foreach(Sidedef sd in sidedefs) sidedefids.Add(sd, sidedefids.Count);
 			foreach(Sector s in sectors) sectorids.Add(s, sectorids.Count);
-
-			// If we write the custom field types again, then forget
-			// all previous field types (this gets rid of unused field types)
-			if(remembercustomtypes) General.Map.Options.ForgetUniversalFieldTypes();
 
 			// Write the data structures to textmap
 			WriteVertices(vertices, textmap);
@@ -216,8 +148,6 @@ namespace CodeImp.DoomBuilder.IO
 			// Go for all sidedefs
 			foreach(Sidedef s in sidedefs)
 			{
-				int sectorid = (s.Sector != null) ? sectorids[s.Sector] : -1;
-
 				// Make collection
 				UniversalCollection coll = new UniversalCollection();
 				if(s.OffsetX != 0) coll.Add("offsetx", s.OffsetX);
@@ -329,10 +259,6 @@ namespace CodeImp.DoomBuilder.IO
 				// Not a managed field?
 				if(!config.SettingExists("managedfields." + elementname + "." + f.Key))
 				{
-					// Add type information to DBS file for map
-					if(remembercustomtypes)
-						General.Map.Options.SetUniversalFieldType(elementname, f.Key, f.Value.Type);
-
 					// Store field
 					collection.Add(f.Key, f.Value.Value);
 				}

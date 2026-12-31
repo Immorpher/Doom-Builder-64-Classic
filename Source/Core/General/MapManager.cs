@@ -479,7 +479,7 @@ namespace CodeImp.DoomBuilder
             // texture hash table needs to be initialized first
             General.WriteLogLine("Loading data resources...");
             data = new DataManager();
-            maplocation = new DataLocation(DataLocation.RESOURCE_WAD, filepathname, false, false, false);
+            maplocation = new DataLocation(DataLocation.RESOURCE_WAD, filepathname, false);
             data.Load(configinfo.Resources, options.Resources, maplocation);
 
 			// Remove unused sectors
@@ -2214,7 +2214,7 @@ namespace CodeImp.DoomBuilder
 			data = new DataManager();
 			if(!string.IsNullOrEmpty(filepathname))
 			{
-				maplocation = new DataLocation(DataLocation.RESOURCE_WAD, filepathname, false, false, false);
+				maplocation = new DataLocation(DataLocation.RESOURCE_WAD, filepathname, false);
 				data.Load(configinfo.Resources, options.Resources, maplocation);
 			}
 			else

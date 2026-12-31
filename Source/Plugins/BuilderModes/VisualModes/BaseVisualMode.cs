@@ -1170,18 +1170,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// Apply texture offsets
 		public void ApplyTextureOffsetChange(int dx, int dy)
 		{
-			Dictionary<Sidedef, int> donesides = new Dictionary<Sidedef, int>(selectedobjects.Count);
+			HashSet<Sidedef> donesides = new HashSet<Sidedef>();
 			List<IVisualEventReceiver> objs = GetSelectedObjects(false, true, false);
 			foreach(IVisualEventReceiver i in objs)
 			{
-				if(i is BaseVisualGeometrySidedef)
-				{
-					if(!donesides.ContainsKey((i as BaseVisualGeometrySidedef).Sidedef))
-					{
-						i.OnChangeTextureOffset(dx, dy);
-						donesides.Add((i as BaseVisualGeometrySidedef).Sidedef, 0);
-					}
-				}
+				BaseVisualGeometrySidedef side = i as BaseVisualGeometrySidedef;
+				if(side != null && donesides.Add(side.Sidedef))
+					i.OnChangeTextureOffset(dx, dy);
 			}
 		}
 
@@ -1254,122 +1249,52 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			return objs;
 		}
 
-		// This returns all selected sectors, no doubles
+		// Collect unique native map elements in selection order. Only use the
+		// highlighted object when there is no selection, even if the selected
+		// objects are of another type.
+		private List<TElement> GetSelectedElements<TVisual, TElement>(Func<TVisual, TElement> getElement)
+			where TVisual : class, IVisualEventReceiver
+			where TElement : MapElement
+		{
+			List<TElement> elements = new List<TElement>();
+			if(selectedobjects.Count == 0)
+			{
+				TVisual highlighted = target.picked as TVisual;
+				if(highlighted != null) elements.Add(getElement(highlighted));
+				return elements;
+			}
+
+			HashSet<TElement> added = new HashSet<TElement>();
+			foreach(IVisualEventReceiver receiver in selectedobjects)
+			{
+				TVisual visual = receiver as TVisual;
+				if(visual == null) continue;
+				TElement element = getElement(visual);
+				if(added.Add(element)) elements.Add(element);
+			}
+			return elements;
+		}
+
 		public List<Sector> GetSelectedSectors()
 		{
-			Dictionary<Sector, int> added = new Dictionary<Sector, int>();
-			List<Sector> sectors = new List<Sector>();
-			foreach(IVisualEventReceiver i in selectedobjects)
-			{
-				if(i is BaseVisualGeometrySector)
-				{
-					Sector s = (i as BaseVisualGeometrySector).Sector.Sector;
-					if(!added.ContainsKey(s))
-					{
-						sectors.Add(s);
-						added.Add(s, 0);
-					}
-				}
-			}
-
-			// Add highlight?
-			if((selectedobjects.Count == 0) && (target.picked is BaseVisualGeometrySector))
-			{
-				Sector s = (target.picked as BaseVisualGeometrySector).Sector.Sector;
-				if(!added.ContainsKey(s))
-					sectors.Add(s);
-			}
-			
-			return sectors;
+			return GetSelectedElements<BaseVisualGeometrySector, Sector>(v => v.Sector.Sector);
 		}
 
-		// This returns all selected linedefs, no doubles
 		public List<Linedef> GetSelectedLinedefs()
 		{
-			Dictionary<Linedef, int> added = new Dictionary<Linedef, int>();
-			List<Linedef> linedefs = new List<Linedef>();
-			foreach(IVisualEventReceiver i in selectedobjects)
-			{
-				if(i is BaseVisualGeometrySidedef)
-				{
-					Linedef l = (i as BaseVisualGeometrySidedef).Sidedef.Line;
-					if(!added.ContainsKey(l))
-					{
-						linedefs.Add(l);
-						added.Add(l, 0);
-					}
-				}
-			}
-
-			// Add highlight?
-			if((selectedobjects.Count == 0) && (target.picked is BaseVisualGeometrySidedef))
-			{
-				Linedef l = (target.picked as BaseVisualGeometrySidedef).Sidedef.Line;
-				if(!added.ContainsKey(l))
-					linedefs.Add(l);
-			}
-
-			return linedefs;
+			return GetSelectedElements<BaseVisualGeometrySidedef, Linedef>(v => v.Sidedef.Line);
 		}
 
-		// This returns all selected sidedefs, no doubles
 		public List<Sidedef> GetSelectedSidedefs()
 		{
-			Dictionary<Sidedef, int> added = new Dictionary<Sidedef, int>();
-			List<Sidedef> sidedefs = new List<Sidedef>();
-			foreach(IVisualEventReceiver i in selectedobjects)
-			{
-				if(i is BaseVisualGeometrySidedef)
-				{
-					Sidedef sd = (i as BaseVisualGeometrySidedef).Sidedef;
-					if(!added.ContainsKey(sd))
-					{
-						sidedefs.Add(sd);
-						added.Add(sd, 0);
-					}
-				}
-			}
-
-			// Add highlight?
-			if((selectedobjects.Count == 0) && (target.picked is BaseVisualGeometrySidedef))
-			{
-				Sidedef sd = (target.picked as BaseVisualGeometrySidedef).Sidedef;
-				if(!added.ContainsKey(sd))
-					sidedefs.Add(sd);
-			}
-
-			return sidedefs;
+			return GetSelectedElements<BaseVisualGeometrySidedef, Sidedef>(v => v.Sidedef);
 		}
 
-		// This returns all selected things, no doubles
 		public List<Thing> GetSelectedThings()
 		{
-			Dictionary<Thing, int> added = new Dictionary<Thing, int>();
-			List<Thing> things = new List<Thing>();
-			foreach(IVisualEventReceiver i in selectedobjects)
-			{
-				if(i is BaseVisualThing)
-				{
-					Thing t = (i as BaseVisualThing).Thing;
-					if(!added.ContainsKey(t))
-					{
-						things.Add(t);
-						added.Add(t, 0);
-					}
-				}
-			}
-
-			// Add highlight?
-			if((selectedobjects.Count == 0) && (target.picked is BaseVisualThing))
-			{
-				Thing t = (target.picked as BaseVisualThing).Thing;
-				if(!added.ContainsKey(t))
-					things.Add(t);
-			}
-
-			return things;
+			return GetSelectedElements<BaseVisualThing, Thing>(v => v.Thing);
 		}
-		
+
 		// This returns the IVisualEventReceiver on which the action must be performed
 		private IVisualEventReceiver GetTargetEventReceiver(bool targetonly)
 		{

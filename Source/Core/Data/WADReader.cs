@@ -26,13 +26,14 @@ using System.Drawing.Imaging;
 using System.IO;
 using CodeImp.DoomBuilder.Map;
 using CodeImp.DoomBuilder.IO;
+using CodeImp.DoomBuilder.Config;
 using CodeImp.DoomBuilder.Rendering;
 
 #endregion
 
 namespace CodeImp.DoomBuilder.Data
 {
-	internal sealed class WADReader : DataReader
+	internal sealed class WADReader : IDisposable
 	{
 		#region ================== Constants
 
@@ -52,6 +53,10 @@ namespace CodeImp.DoomBuilder.Data
 
 		// Source
 		private WAD file;
+		private readonly DataLocation location;
+		private ResourceTextureSet textureset;
+		private bool isdisposed;
+		private bool issuspended;
 		private bool is_iwad;
 		
 		// Lump ranges
@@ -63,14 +68,18 @@ namespace CodeImp.DoomBuilder.Data
 		#region ================== Properties
 
 		public bool IsIWAD { get { return is_iwad; } }
+		public DataLocation Location { get { return location; } }
+		public ResourceTextureSet TextureSet { get { return textureset; } }
 
 		#endregion
 
 		#region ================== Constructor / Disposer
 
 		// Constructor
-		public WADReader(DataLocation dl) : base(dl)
+		public WADReader(DataLocation dl)
 		{
+			location = dl;
+			textureset = new ResourceTextureSet(Path.GetFileName(location.location), dl);
 			General.WriteLogLine("Opening WAD resource '" + location.location + "'");
 
 			// Initialize
@@ -88,7 +97,7 @@ namespace CodeImp.DoomBuilder.Data
 		}
 
 		// Disposer
-		public override void Dispose()
+		public void Dispose()
 		{
 			// Not already disposed?
 			if(!isdisposed)
@@ -99,7 +108,8 @@ namespace CodeImp.DoomBuilder.Data
 				file.Dispose();
 				
 				// Done
-				base.Dispose();
+				textureset = null;
+				isdisposed = true;
 			}
 		}
 
@@ -107,25 +117,19 @@ namespace CodeImp.DoomBuilder.Data
 
 		#region ================== Management
 
-		// Return a short name for this data location
-		public override string GetTitle()
-		{
-			return Path.GetFileName(location.location);
-		}
-
 		// This suspends use of this resource
-		public override void Suspend()
+		public void Suspend()
 		{
 			file.Dispose();
-			base.Suspend();
+			issuspended = true;
 		}
 
 		// This resumes use of this resource
-		public override void Resume()
+		public void Resume()
 		{
 			file = new WAD(location.location, true);
 			is_iwad = (file.Type == WAD.TYPE_IWAD);
-			base.Resume();
+			issuspended = false;
 		}
 
 		// This fills a ranges list
@@ -163,34 +167,19 @@ namespace CodeImp.DoomBuilder.Data
 
 		#region ================== Palette
 
-        // villsa
-        public override Playpal LoadThingPalette(string palname)
-        {
-            Lump lump;
-
-            // Error when suspended
-            if (issuspended) throw new Exception("Data reader is suspended");
-
-            // Look for a lump named PLAYPAL
-            lump = file.FindLump(palname);
-            if (lump != null)
-            {
-                // Read the PLAYPAL from stream
-                return new Playpal(new MemoryStream(lump.Stream.ReadAllBytes()));
-            }
-            else
-            {
-                // No palette
-                return null;
-            }
-        }
+		// Load a Doom 64 thing palette from its own resource lump.
+		public Playpal LoadThingPalette(string palname)
+		{
+			using(Stream data = GetLumpData(palname))
+				return data == null ? null : new Playpal(data);
+		}
 
 		#endregion
 
 		#region ================== Lumps
 
 		// This returns the data of a lump by name
-		public override Stream GetLumpData(string name)
+		public Stream GetLumpData(string name)
 		{
 			// Error when suspended
 			if(issuspended) throw new Exception("Data reader is suspended");
@@ -243,7 +232,7 @@ namespace CodeImp.DoomBuilder.Data
 		}
 
 		// This loads the textures
-		public override ICollection<ImageData> LoadTextures()
+		public ICollection<ImageData> LoadTextures()
 		{
 			List<ImageData> images = new List<ImageData>();
 
@@ -287,48 +276,37 @@ namespace CodeImp.DoomBuilder.Data
 			}
 		}
 
-		// This finds and returns a texture stream
-		public override Stream GetTextureData(string pname)
+		// The returned bytes belong to the caller; palette variants may modify them.
+		public byte[] GetTextureBytes(string name)
 		{
-			Lump lump;
+			Lump lump = FindRangeLump(textureranges, name);
+			return lump == null ? null : lump.Stream.ReadAllBytes();
+		}
 
-			// Error when suspended
+		public byte[] GetSpriteBytes(string name)
+		{
+			Lump lump = FindRangeLump(spriteranges, name);
+			return lump == null ? null : lump.Stream.ReadAllBytes();
+		}
+
+		private Lump FindRangeLump(List<LumpRange> ranges, string name)
+		{
 			if(issuspended) throw new Exception("Data reader is suspended");
 
-			// Find the lump in ranges
-			foreach(LumpRange range in textureranges)
+			foreach(LumpRange range in ranges)
 			{
-				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
+				Lump lump = file.FindLump(name, range.start, range.end);
+				if(lump != null) return lump;
 			}
-
 			return null;
 		}
 
-        #endregion
+		#endregion
 
 		#region ================== Sprite
 
-		// This finds and returns a sprite stream
-		public override Stream GetSpriteData(string pname)
-		{
-			Lump lump;
-
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Find the lump in ranges
-			foreach(LumpRange range in spriteranges)
-			{
-				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return new MemoryStream(lump.Stream.ReadAllBytes());
-			}
-
-			return null;
-		}
-		
 		// This returns the names of all lumps in the sprite ranges
-		public override IEnumerable<string> GetSpriteNames()
+		public IEnumerable<string> GetSpriteNames()
 		{
 			// Error when suspended
 			if(issuspended) throw new Exception("Data reader is suspended");
@@ -343,24 +321,12 @@ namespace CodeImp.DoomBuilder.Data
 			return names;
 		}
 
-		// This checks if the given sprite exists
-		public override bool GetSpriteExists(string pname)
+		// Check the directory without allocating or reading the image data.
+		public bool GetSpriteExists(string name)
 		{
-			Lump lump;
-			
-			// Error when suspended
-			if(issuspended) throw new Exception("Data reader is suspended");
-
-			// Find the lump in ranges
-			foreach(LumpRange range in spriteranges)
-			{
-				lump = file.FindLump(pname, range.start, range.end);
-				if(lump != null) return true;
-			}
-
-			return false;
+			return FindRangeLump(spriteranges, name) != null;
 		}
-		
+
 		#endregion
 
 	}

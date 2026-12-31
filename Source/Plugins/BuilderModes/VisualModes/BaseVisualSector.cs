@@ -161,12 +161,13 @@ namespace CodeImp.DoomBuilder.BuilderModes
 			base.AddGeometry(ceiling);
 
 			// Go for all sidedefs
-			Dictionary<Sidedef, VisualSidedefParts> oldsides = sides ?? new Dictionary<Sidedef, VisualSidedefParts>(1);
+			Dictionary<Sidedef, VisualSidedefParts> oldsides = sides;
 			sides = new Dictionary<Sidedef, VisualSidedefParts>(base.Sector.Sidedefs.Count);
             foreach(Sidedef sd in base.Sector.Sidedefs)
             {
                 // VisualSidedef already exists?
-                VisualSidedefParts parts = oldsides.ContainsKey(sd) ? oldsides[sd] : new VisualSidedefParts();
+                VisualSidedefParts parts = default(VisualSidedefParts);
+                if(oldsides != null) oldsides.TryGetValue(sd, out parts);
 
                 // styd: prepare the switch decal if applicable
                 VisualSwitchDecal vsw = null;
@@ -221,10 +222,9 @@ namespace CodeImp.DoomBuilder.BuilderModes
 		// This returns the visual sidedef parts for a given sidedef
 		public VisualSidedefParts GetSidedefParts(Sidedef sd)
 		{
-			if(sides.ContainsKey(sd))
-				return sides[sd];
-			else
-				return new VisualSidedefParts();
+			VisualSidedefParts parts;
+			sides.TryGetValue(sd, out parts);
+			return parts;
 		}
 		
 		#endregion

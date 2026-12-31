@@ -105,8 +105,7 @@ namespace CodeImp.DoomBuilder.Editing
 			// Write data to stream
 			MemoryStream memstream = new MemoryStream();
 			UniversalStreamWriter writer = new UniversalStreamWriter();
-			writer.RememberCustomTypes = false;
-			writer.Write(copyset, memstream, null);
+			writer.Write(copyset, memstream);
 			return memstream;
 		}
 
@@ -118,7 +117,6 @@ namespace CodeImp.DoomBuilder.Editing
 
 			// Read data stream
 			UniversalStreamReader reader = new UniversalStreamReader();
-			reader.StrictChecking = false;
 			General.Map.Map.BeginAddRemove();
 			reader.Read(General.Map.Map, memstream);
 			General.Map.Map.EndAddRemove();

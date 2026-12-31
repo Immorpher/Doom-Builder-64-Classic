@@ -67,24 +67,17 @@ namespace CodeImp.DoomBuilder.Data
 		{
 			IImageReader reader;
 			MemoryStream mem;
-			Stream patchdata;
-			byte[] membytes;
 
 			// Checks
 			lock(this)
 			{
 				if(this.IsImageLoaded) return;
-				// Get the patch data stream
+				// The WAD reader already returns a private copy of the image bytes.
 				if(bitmap != null) bitmap.Dispose(); bitmap = null;
-				patchdata = General.Map.Data.GetTextureData(lumpname);
-				if(patchdata != null)
+				byte[] membytes = General.Map.Data.GetTextureBytes(lumpname);
+				if(membytes != null)
 				{
-					// Copy patch data to memory
-					patchdata.Seek(0, SeekOrigin.Begin);
-					membytes = new byte[(int)patchdata.Length];
-					patchdata.Read(membytes, 0, (int)patchdata.Length);
 					mem = new MemoryStream(membytes);
-					mem.Seek(0, SeekOrigin.Begin);
 
 					// Get a reader for the data
 					reader = ImageDataFormat.GetImageReader(mem);

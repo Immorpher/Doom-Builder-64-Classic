@@ -34,107 +34,36 @@ namespace CodeImp.DoomBuilder.IO
 {
 	internal class UniversalStreamReader
 	{
-		#region ================== Constants
+		// The same managed fields are shared by clipboard and prefab streams.
+		private readonly Configuration config;
 
-		// Name of the UDMF configuration file
-		private const string UDMF_CONFIG_NAME = "UDMF.cfg";
-
-		#endregion
-
-		#region ================== Variables
-
-		private Configuration config;
-		private bool setknowncustomtypes;
-		private bool strictchecking = true;
-		
-		#endregion
-
-		#region ================== Properties
-
-		public bool SetKnownCustomTypes { get { return setknowncustomtypes; } set { setknowncustomtypes = value; } }
-		public bool StrictChecking { get { return strictchecking; } set { strictchecking = value; } }
-		
-		#endregion
-
-		#region ================== Constructor / Disposer
-
-		// Constructor
 		public UniversalStreamReader()
 		{
-			// Make configuration
-			config = new Configuration();
-			
-			// Find a resource named UDMF.cfg
-			string[] resnames = General.ThisAssembly.GetManifestResourceNames();
-			foreach(string rn in resnames)
-			{
-				// Found it?
-				if(rn.EndsWith(UDMF_CONFIG_NAME, StringComparison.InvariantCultureIgnoreCase))
-				{
-					// Get a stream from the resource
-					Stream udmfcfg = General.ThisAssembly.GetManifestResourceStream(rn);
-					StreamReader udmfcfgreader = new StreamReader(udmfcfg, Encoding.ASCII);
-
-					// Load configuration from stream
-					config.InputConfiguration(udmfcfgreader.ReadToEnd());
-
-					// Now we add the linedef flags, activations and thing flags
-					// to this list, so that these don't show up in the custom
-					// fields list either. We use true as dummy value (it has no meaning)
-
-					// Add linedef flags
-					foreach(KeyValuePair<string, string> flag in General.Map.Config.LinedefFlags)
-						config.WriteSetting("managedfields.linedef." + flag.Key, true);
-
-					// Add linedef flag translations
-					foreach(FlagTranslation f in General.Map.Config.LinedefFlagsTranslation)
-					{
-						foreach(string fn in f.Fields)
-							config.WriteSetting("managedfields.linedef." + fn, true);
-					}
-
-					// Add thing flags
-					foreach(KeyValuePair<string, string> flag in General.Map.Config.ThingFlags)
-						config.WriteSetting("managedfields.thing." + flag.Key, true);
-
-					// Add thing flag translations
-					foreach(FlagTranslation f in General.Map.Config.ThingFlagsTranslation)
-					{
-						foreach(string fn in f.Fields)
-							config.WriteSetting("managedfields.thing." + fn, true);
-					}
-
-					// Done
-					udmfcfgreader.Dispose();
-					udmfcfg.Dispose();
-					break;
-				}
-			}
+			config = GeometryStreamFields.Create(true);
 		}
 
-		#endregion
 
 		#region ================== Reading
 
 		// This reads from a stream
-		public MapSet Read(MapSet map, Stream stream)
+		public void Read(MapSet map, Stream stream)
 		{
 			StreamReader reader = new StreamReader(stream, Encoding.ASCII);
 			Dictionary<int, Vertex> vertexlink;
 			Dictionary<int, Sector> sectorlink;
 			UniversalParser textmap = new UniversalParser();
-			textmap.StrictChecking = strictchecking;
+			textmap.StrictChecking = false; // Legacy clipboard fields include numeric flag names.
 			
 			try
 			{
-				// Read UDMF from stream
+				// Read clipboard or prefab geometry from stream
 				textmap.InputConfiguration(reader.ReadToEnd());
 
 				// Check for errors
 				if(textmap.ErrorResult != 0)
 				{
 					// Show parse error
-					General.ShowErrorMessage("Error on line " + textmap.ErrorLine + " while parsing UDMF map data:\n" + textmap.ErrorDescription, MessageBoxButtons.OK);
+					General.ShowErrorMessage("Error on line " + textmap.ErrorLine + " while parsing clipboard or prefab geometry:\n" + textmap.ErrorDescription, MessageBoxButtons.OK);
 				}
 				else
 				{
@@ -147,10 +76,9 @@ namespace CodeImp.DoomBuilder.IO
 			}
 			catch(Exception e)
 			{
-				General.ShowErrorMessage("Unexpected error reading UDMF map data. " + e.GetType().Name + ": " + e.Message, MessageBoxButtons.OK);
+				General.ShowErrorMessage("Unexpected error reading clipboard or prefab geometry. " + e.GetType().Name + ": " + e.Message, MessageBoxButtons.OK);
 			}
 
-			return map;
 		}
 
 		// This reads the things
@@ -174,15 +102,8 @@ namespace CodeImp.DoomBuilder.IO
 				int type = GetCollectionEntry<int>(c, "type", true, 0, where);
 				int special = GetCollectionEntry<int>(c, "special", false, 0, where);
 
-				// Flags
-				Dictionary<string, bool> stringflags = new Dictionary<string, bool>();
-				foreach(KeyValuePair<string, string> flag in General.Map.Config.ThingFlags)
-					stringflags[flag.Key] = GetCollectionEntry<bool>(c, flag.Key, false, false, where);
-				foreach(FlagTranslation ft in General.Map.Config.ThingFlagsTranslation)
-				{
-					foreach(string field in ft.Fields)
-						stringflags[field] = GetCollectionEntry<bool>(c, field, false, false, where);
-				}
+				Dictionary<string, bool> stringflags = ReadFlags(c, where,
+					General.Map.Config.ThingFlags, General.Map.Config.ThingFlagsTranslation);
 
 				// Create new item
 				Thing t = map.CreateThing();
@@ -220,17 +141,9 @@ namespace CodeImp.DoomBuilder.IO
 				int s1 = GetCollectionEntry<int>(lc, "sidefront", true, -1, where);
 				int s2 = GetCollectionEntry<int>(lc, "sideback", false, -1, where);
 
-				// Flags
-				Dictionary<string, bool> stringflags = new Dictionary<string, bool>();
-				foreach(KeyValuePair<string, string> flag in General.Map.Config.LinedefFlags)
-					stringflags[flag.Key] = GetCollectionEntry<bool>(lc, flag.Key, false, false, where);
+				Dictionary<string, bool> stringflags = ReadFlags(lc, where,
+					General.Map.Config.LinedefFlags, General.Map.Config.LinedefFlagsTranslation);
 
-				foreach(FlagTranslation ft in General.Map.Config.LinedefFlagsTranslation)
-				{
-					foreach(string field in ft.Fields)
-						stringflags[field] = GetCollectionEntry<bool>(lc, field, false, false, where);
-				}
-				
 				// Create new linedef
 				if(vertexlink.ContainsKey(v1) && vertexlink.ContainsKey(v2))
 				{
@@ -341,10 +254,7 @@ namespace CodeImp.DoomBuilder.IO
                 colors[3] = GetCollectionEntry<int>(c, "color4", false, 0, where);
                 colors[4] = GetCollectionEntry<int>(c, "color5", false, 0, where);
 
-                // villsa 9/13/11 - Flags
-                Dictionary<string, bool> stringflags = new Dictionary<string, bool>();
-                foreach (KeyValuePair<string, string> flag in General.Map.Config.SectorFlags)
-                    stringflags[flag.Key] = GetCollectionEntry<bool>(c, flag.Key, false, false, where);
+				Dictionary<string, bool> stringflags = ReadFlags(c, where, General.Map.Config.SectorFlags, null);
 
 				// Create new item
 				Sector s = map.CreateSector();
@@ -401,6 +311,21 @@ namespace CodeImp.DoomBuilder.IO
 			return link;
 		}
 
+		// Preserve native numeric flags and legacy named flags in old prefabs.
+		// The sector reader historically has no name-translation table.
+		private Dictionary<string, bool> ReadFlags(UniversalCollection c, string where,
+			IDictionary<string, string> flags, IEnumerable<FlagTranslation> translations)
+		{
+			Dictionary<string, bool> result = new Dictionary<string, bool>();
+			foreach(KeyValuePair<string, string> flag in flags)
+				result[flag.Key] = GetCollectionEntry<bool>(c, flag.Key, false, false, where);
+			if(translations != null)
+				foreach(FlagTranslation translation in translations)
+					foreach(string field in translation.Fields)
+						result[field] = GetCollectionEntry<bool>(c, field, false, false, where);
+			return result;
+		}
+
 		// This reads custom fields from a collection and adds them to a map element
 		private void ReadCustomFields(UniversalCollection collection, MapElement element, string elementname)
 		{
@@ -441,10 +366,6 @@ namespace CodeImp.DoomBuilder.IO
 					else if(e.Value.GetType() == typeof(float)) type = (int)UniversalType.Float;
 					else if(e.Value.GetType() == typeof(bool)) type = (int)UniversalType.Boolean;
 					else if(e.Value.GetType() == typeof(string)) type = (int)UniversalType.String;
-
-					// Try to find the type from configuration
-					if(setknowncustomtypes)
-						type = General.Map.Options.GetUniversalFieldType(elementname, e.Key, type);
 
 					// Make custom field
 					element.Fields[e.Key] = new UniValue(type, e.Value);
@@ -491,7 +412,7 @@ namespace CodeImp.DoomBuilder.IO
 			{
 				// Report error when entry is required!
 				if(required)
-					General.ErrorLogger.Add(ErrorType.Error, "Error while reading UDMF map data: Missing required field '" + entryname + "' at " + where + ".");
+					General.ErrorLogger.Add(ErrorType.Error, "Error while reading clipboard or prefab geometry: Missing required field '" + entryname + "' at " + where + ".");
 
 				// Make default entry
 				result = defaultvalue;

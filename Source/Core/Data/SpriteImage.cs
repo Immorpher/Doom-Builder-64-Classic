@@ -63,7 +63,6 @@ namespace CodeImp.DoomBuilder.Data
 
 		#region ================== Methods
 
-		private static readonly object lumpreadlock = new object();
 		private static volatile uint[] crctable;
 
 		// CRC32 as used by PNG chunks
@@ -134,28 +133,17 @@ namespace CodeImp.DoomBuilder.Data
 		// This loads the image
 		protected override void LocalLoadImage()
 		{
-			Stream lumpdata;
 			MemoryStream mem;
 			IImageReader reader;
-			byte[] membytes;
 
 			// Leave when already loaded
 			lock(this)
 			{
 				if(this.IsImageLoaded) return;
-				// Get the lump data stream
-				lumpdata = General.Map.Data.GetSpriteData(Name);
-				if(lumpdata != null)
+				// Read a fresh buffer, safe to modify for an alternate palette.
+				byte[] membytes = General.Map.Data.GetSpriteBytes(Name);
+				if(membytes != null)
 				{
-					// Copy lump data to memory. Different sprite images (such as palette variants)
-					// can share the same lump stream and may be loaded by different threads at the
-					// same time, so only one of them can read from a lump stream at a time.
-					lock(lumpreadlock)
-					{
-						lumpdata.Seek(0, SeekOrigin.Begin);
-						membytes = new byte[(int)lumpdata.Length];
-						lumpdata.Read(membytes, 0, (int)lumpdata.Length);
-					}
 					// Doom 64 palette swap (Nightmare Imp, Spectre, Player 2-4, etc.):
 					// sprites are indexed PNGs, so swap in the alternate palette lump
 					// directly. This is exact, unlike guessing indexes from RGB values.

@@ -345,65 +345,6 @@ namespace CodeImp.DoomBuilder.BuilderModes.Editing
 			}
 		}
 
-		// This shows a point
-		private void ShowPoint(Vector2D v, int c)
-		{
-			for(int a = 0; a < 6; a++)
-			{
-				OnRedrawDisplay();
-				Thread.Sleep(20);
-				Application.DoEvents();
-				
-				// Start with a clear display
-				if(renderer.StartPlotter(true))
-				{
-					// Render lines and vertices
-					renderer.PlotLinedefSet(General.Map.Map.Linedefs);
-					renderer.PlotVerticesSet(General.Map.Map.Vertices);
-
-					// Show the point
-					renderer.PlotVertexAt(v, c);
-
-					// Done
-					renderer.Finish();
-					renderer.Present();
-				}
-
-				// Wait a bit
-				Thread.Sleep(60);
-			}
-		}
-
-		// This shows a line
-		private void ShowLine(Vector2D v1, Vector2D v2, PixelColor c)
-		{
-			for(int a = 0; a < 3; a++)
-			{
-				OnRedrawDisplay();
-				Thread.Sleep(20);
-				Application.DoEvents();
-				
-				// Start with a clear display
-				if(renderer.StartPlotter(true))
-				{
-					// Render lines and vertices
-					renderer.PlotLinedefSet(General.Map.Map.Linedefs);
-					renderer.PlotVerticesSet(General.Map.Map.Vertices);
-
-					// Show the line
-					renderer.PlotLine(v1, v2, c);
-
-					// Done
-					renderer.Finish();
-					renderer.Present();
-				}
-
-				// Wait a bit
-				Thread.Sleep(50);
-				Application.DoEvents();
-			}
-		}
-
 		// This shows a polygon
 		private void ShowPolygon(LinkedList<EarClipVertex> p)
 		{

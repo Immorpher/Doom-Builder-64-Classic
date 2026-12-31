@@ -129,17 +129,11 @@ namespace CodeImp.DoomBuilder.Data
 
 		#region ================== Loading
 
-		// This loads the animations from the resource with the highest priority that has an ANIMDEFS lump
-		public void Load(List<DataReader> containers, List<TextureIndexInfo> textureindex)
-		{
-			Load(containers, textureindex, null, null);
-		}
-
-		// Same as above, but with changes that are made in the script editor and are not saved to the PWAD yet:
+		// Load ANIMDEFS, including changes that are made in the script editor and are not saved to the PWAD yet:
 		// - When 'editeddata' is not null, these are the ANIMDEFS to use and the resources are not used at all.
 		// - Otherwise the resource with the location 'excludelocation' (when not null) is ignored. This is used
 		//   when the ANIMDEFS lump was removed from the PWAD in the script editor, but the PWAD was not saved yet.
-		public void Load(List<DataReader> containers, List<TextureIndexInfo> textureindex, byte[] editeddata, string excludelocation)
+		public void Load(List<WADReader> containers, List<TextureIndexInfo> textureindex, byte[] editeddata, string excludelocation)
 		{
 			defs.Clear();
 			order.Clear();
@@ -580,14 +574,11 @@ namespace CodeImp.DoomBuilder.Data
 				bitmap = null;
 
 				// Doom 64 walls and flats share the same texture resource ranges.
-				Stream lumpdata = General.Map.Data.GetTextureData(Name);
+				byte[] bytes = General.Map.Data.GetTextureBytes(Name);
 
-				if(lumpdata != null)
+				if(bytes != null)
 				{
-					// NOTE: Do not dispose this stream, it is the stream of the lump in the resource and
-					// other images read from it too
-					byte[] bytes = ReadAll(lumpdata);
-
+					// Each read owns its bytes, so applying a palette cannot change other images.
 					if(ApplyPalette(bytes))
 					{
 						MemoryStream mem = new MemoryStream(bytes);

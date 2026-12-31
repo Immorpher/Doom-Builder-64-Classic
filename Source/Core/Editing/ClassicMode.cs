@@ -224,21 +224,6 @@ namespace CodeImp.DoomBuilder.Editing
 			General.MainWindow.UpdateCoordinates(mousemappos);
 		}
 
-        // This sets the view to be centered at x,y
-        private void ScrollTo(float x, float y)
-        {
-            // Scroll now
-            renderer2d.PositionView(x, y);
-            this.OnViewChanged();
-
-            // Redraw
-            General.MainWindow.RedrawDisplay();
-
-            // Determine new unprojected mouse coordinates
-            mousemappos = renderer2d.DisplayToMap(mousepos);
-            General.MainWindow.UpdateCoordinates(mousemappos);
-        }
-
 		// This zooms
 		private void ZoomBy(float deltaz)
 		{

@@ -40,7 +40,6 @@ namespace CodeImp.DoomBuilder.IO
 
 		#region ================== Variables
 
-		private Stream stream;
 		private BinaryWriter writer;
 		private Dictionary<string, ushort> stringstable;
 
@@ -58,7 +57,6 @@ namespace CodeImp.DoomBuilder.IO
 		public SerializerStream(Stream stream)
 		{
 			// Initialize
-			this.stream = stream;
 			this.writer = new BinaryWriter(stream);
 			this.stringstable = new Dictionary<string, ushort>();
 		}
@@ -97,12 +95,7 @@ namespace CodeImp.DoomBuilder.IO
 
 		public void rwString(ref string v)
 		{
-			ushort index;
-			if(stringstable.ContainsKey(v))
-				index = stringstable[v];
-			else
-				index = stringstable[v] = (ushort)stringstable.Count;
-			writer.Write(index);
+			wString(v);
 		}
 
 		public void rwLong(ref long v) { writer.Write(v); }
@@ -153,9 +146,7 @@ namespace CodeImp.DoomBuilder.IO
 		public void wString(string v)
 		{
 			ushort index;
-			if(stringstable.ContainsKey(v))
-				index = stringstable[v];
-			else
+			if(!stringstable.TryGetValue(v, out index))
 				index = stringstable[v] = (ushort)stringstable.Count;
 			writer.Write(index);
 		}
